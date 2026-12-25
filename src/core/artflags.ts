@@ -39,11 +39,20 @@ export const ART: { set: ArtSet; ext: ArtSet; light: LightSet; tm: ToneSet } = {
 /**
  * FLW-VISUAL-EVOLUTION-01 pilot (arrival → entrance → hall). `?ve=0` is the previous look; `?ve=field,relief` builds only
  * the listed parts, so each can be judged on its own. `?field=0` leaves only the baked light field out (used by its bake).
+ *   field    baked light          relief   joints that catch light        sheen   polished floors
+ *   joinery  hall panelling and mouldings, forecourt gravel
+ * `?lean=0` keeps the first, dearer shaders (VIS-01B comparison); `?lean=pos,foyer,…` uses only those savings.
+ * The review build (review/) flips these between world rebuilds.
  */
 const veList = q.get('ve')?.split(',');
 const part = (n: string) => !veList || veList.includes(n);
 export const VE = {
   field: part('field') && q.get('field') !== '0',
   relief: part('relief'),
+  sheen: part('sheen'),
   joinery: part('joinery'),
 };
+const leanList = q.get('lean')?.split(',');
+const lean = (n: string) => !leanList || leanList.includes(n);
+/** Shader savings, see lightField.ts and relief.ts. */
+export const LEAN = { pos: lean('pos'), foyer: lean('foyer'), relief: lean('relief') };

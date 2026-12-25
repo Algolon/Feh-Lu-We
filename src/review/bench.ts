@@ -1,0 +1,149 @@
+// VIS-01B — measuring, without the display's refresh rate in the way.
+//   cost   the frame loop is stopped and the same frame is drawn again and again; a one-pixel read-back after each frame
+//          makes the GPU finish it. Gives milliseconds per frame even on a phone that shows every version at 60 FPS.
+//   route  a fixed camera flight in the normal frame loop: what the player notices (FPS, hitches).
+import * as THREE from 'three';
+import type { Game } from '../core/game';
+import { LEAN, VE } from '../core/artflags';
+import { getKit } from '../world/kit';
+
+export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean };
+export const CONFIGS = {
+  A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
+  B: { name: 'Pilot', field: true, relief: true, sheen: true, joinery: true, lean: true },
+  B0: { name: 'Pilot, eerste shaders', field: true, relief: true, sheen: true, joinery: true, lean: false },
+  F: { name: 'Alleen lichtveld', field: true, relief: false, sheen: false, joinery: false, lean: true },
+  R: { name: 'Alleen reliëf', field: false, relief: true, sheen: false, joinery: false, lean: true },
+  S: { name: 'Alleen glans', field: false, relief: false, sheen: true, joinery: false, lean: true },
+  J: { name: 'Alleen timmerwerk', field: false, relief: false, sheen: false, joinery: true, lean: true },
+} satisfies Record<string, Cfg>;
+export type CfgId = keyof typeof CONFIGS;
+
+/** at: plan x, plan z, feet height; look: x, y, z (as scripts/ve-poses.mjs). */
+export const SPOTS: { name: string; at: [number, number, number]; look: [number, number, number] }[] = [
+  { name: 'Voorplein', at: [79, 66, 0], look: [92, 3.6, 78] },
+  { name: 'Portiek', at: [90, 71.6, 0], look: [90, 2.3, 78] },
+  { name: 'Hal', at: [90, 85.4, 0.15], look: [89, 2.4, 97] },
+  { name: 'Woonkamer', at: [80.6, 84.4, 0.15], look: [72.6, 1.2, 86.9] },
+  { name: 'Bibliotheek', at: [82.4, 97.5, 0.15], look: [76, 1.6, 103] },
+];
+const ROUTE: [number, number, number, number, number, number][] = [ // x, z, feet, look x, y, z
+  [80, 60, 0, 92, 4, 80], [85.5, 65, 0, 90, 3, 79], [89.6, 72.6, 0, 90, 2, 80], [90, 78.6, 0.15, 90, 1.9, 92],
+  [90, 85.4, 0.15, 90, 2.2, 95], [87.6, 88.4, 0.15, 80, 1.4, 88], [82.6, 88, 0.15, 73, 1.2, 86.5], [79, 85.5, 0.15, 71, 1.1, 87],
+];
+export const ROUTE_S = 16;
+
+const priv = (g: Game) => g as unknown as {
+  running: boolean; last: number; frame: (t: number) => void; tick(dt: number): void; indoor: number; time: number;
+  mushroomVision: { render(...a: unknown[]): void }; camera: THREE.PerspectiveCamera; dusk: number;
+  player: { x: number; y: number; z: number; yaw: number; pitch: number; setPose(p: object): void; pose(): { x: number; y: number; z: number; yaw: number; pitch: number } };
+};
+export const nap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+export const quantile = (a: number[], q: number) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))] ?? 0;
+
+export function pause(g: Game) { priv(g).running = false; }
+export function resume(g: Game) {
+  const p = priv(g);
+  if (p.running) return;
+  p.running = true; p.last = performance.now(); requestAnimationFrame(p.frame);
+}
+export function draw(g: Game) {
+  const p = priv(g);
+  p.mushroomVision.render(g.renderer, g.world!.scene, p.camera, p.time, true, false, g.settings.quality === 'high');
+}
+
+export function select(c: Cfg) {
+  VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
+  LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
+}
+/** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
+export async function apply(g: Game, c: Cfg) {
+  select(c);
+  pause(g);
+  g.state.player.estate = priv(g).player.pose();
+  await g.loadScene('estate');
+  const t0 = performance.now();
+  while (g.world!.scene.userData.lightField === 'loading' && performance.now() - t0 < 20000) await nap(50);
+  if (c.field && g.world!.scene.userData.lightField !== 'ready') throw new Error('het lichtveld kon niet worden geladen');
+  await nap(800); // texture atlases
+  for (let i = 0; i < 40; i++) priv(g).tick(1 / 30); // light field fades in, doors and lamps settle
+}
+
+function aim(g: Game, at: number[], look: number[]) {
+  const p = priv(g).player;
+  p.setPose({ x: at[0], y: at[2], z: at[1], yaw: 0, pitch: 0 });
+  const dx = look[0] - p.x, dz = look[2] - p.z;
+  p.yaw = Math.atan2(dx, dz); p.pitch = Math.atan2(look[1] - (p.y + 1.65), Math.hypot(dx, dz));
+}
+export function goTo(g: Game, s: (typeof SPOTS)[number]) {
+  const p = priv(g);
+  aim(g, s.at, s.look);
+  for (let i = 0; i < 90; i++) p.tick(1 / 30);
+  aim(g, s.at, s.look);
+  p.time = 41.7; p.tick(1 / 1000);
+}
+
+export interface Cost { spot: string; ms: number; min: number; submit: number; calls: number; tris: number }
+export async function cost(g: Game, s: (typeof SPOTS)[number], batchMs = 220, batches = 7): Promise<Cost> {
+  const gl = g.renderer.getContext(), px = new Uint8Array(4);
+  const one = () => { draw(g); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  goTo(g, s);
+  const w = performance.now(); let warm = 0;
+  while (warm < 3 || (performance.now() - w < 400 && warm < 60)) { one(); warm++; } // programs compile, textures upload, clocks rise
+  await nap(60);
+  let t = performance.now(); one(); one(); one();
+  const n = Math.max(2, Math.min(60, Math.round(batchMs / Math.max(0.5, (performance.now() - t) / 3)))); // long enough for a 1 ms clock
+  const all: number[] = [], sub: number[] = [];
+  for (let b = 0; b < batches; b++) {
+    let submit = 0;
+    t = performance.now();
+    for (let i = 0; i < n; i++) { const u = performance.now(); draw(g); submit += performance.now() - u; gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    all.push((performance.now() - t) / n); sub.push(submit / n);
+    await nap(16); // let the page breathe
+  }
+  const i = g.renderer.info.render;
+  return { spot: s.name, ms: median(all), min: Math.min(...all), submit: median(sub), calls: i.calls, tris: i.triangles };
+}
+
+/** Frame times of the normal loop. One subscription, no allocation per frame. */
+export class FrameLog {
+  private buf = new Float32Array(4096); private n = 0; private last = 0;
+  constructor() { const f = (t: number) => { if (this.last && t - this.last < 1000) this.buf[this.n++ % 4096] = t - this.last; this.last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); }
+  reset() { this.n = 0; }
+  get(k = 4096) { const m = Math.min(this.n, 4096, k); return Array.from({ length: m }, (_, i) => this.buf[(this.n - 1 - i) % 4096]); }
+}
+export interface Frames { fps: number; median: number; p95: number; slow: number; frames: number }
+export const summary = (a: number[]): Frames => {
+  if (!a.length) return { fps: 0, median: 0, p95: 0, slow: 0, frames: 0 };
+  const mean = a.reduce((x, y) => x + y, 0) / a.length;
+  return { fps: 1000 / mean, median: median(a), p95: quantile(a, 0.95), slow: a.filter((x) => x > 34).length / a.length, frames: a.length };
+};
+
+export async function route(g: Game, log: FrameLog): Promise<Frames> {
+  const p = priv(g), n = ROUTE.length;
+  const at = new THREE.CatmullRomCurve3(ROUTE.map((r) => new THREE.Vector3(r[0], r[2], r[1]))), to = new THREE.CatmullRomCurve3(ROUTE.map((r) => new THREE.Vector3(r[3], r[4], r[5])));
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  const place = (u: number) => { at.getPoint(u, a); to.getPoint(u, b); aim(g, [a.x, a.z, a.y], [b.x, b.y, b.z]); };
+  // first a silent pass: every program on the way is compiled before the clock starts
+  pause(g);
+  for (let i = 0; i <= n * 3; i++) { place(i / (n * 3)); p.tick(0.1); p.tick(0.1); draw(g); if (i % 4 === 0) await nap(0); }
+  place(0); resume(g); await nap(500); log.reset();
+  const t0 = performance.now();
+  await new Promise<void>((done) => {
+    const step = () => { const u = (performance.now() - t0) / 1000 / ROUTE_S; if (u >= 1) return done(); place(u); requestAnimationFrame(step); };
+    step();
+  });
+  const r = summary(log.get()); pause(g);
+  return r;
+}
+
+export function device(g: Game) {
+  const r = g.renderer, gl = r.getContext(), size = r.getDrawingBufferSize(new THREE.Vector2());
+  const x = gl.getExtension('WEBGL_debug_renderer_info');
+  return {
+    gpu: x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'onbekend', browser: navigator.userAgent, resolution: `${size.x}×${size.y}`,
+    screenDpr: devicePixelRatio, gameDpr: r.getPixelRatio(), quality: g.settings.quality, antialias: !!gl.getContextAttributes()?.antialias, shadows: r.shadowMap.enabled,
+    textures: r.info.memory.textures, tile: !!getKit().M.tile.defines?.FLW_FIELD,
+  };
+}

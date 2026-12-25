@@ -92,7 +92,7 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
 
   const tmp = new THREE.Vector3();
   const phase: PhaseSample = { a: LIGHTING_PHASES[0], b: LIGHTING_PHASES[1], blend: 0 };
-  const inSky = new THREE.Color(), inGround = new THREE.Color(), day = new THREE.Color();
+  const inSky = new THREE.Color(), inGround = new THREE.Color();
   const skyFill = new THREE.Color(), earthFill = new THREE.Color(), woodFog = new THREE.Color();
   let shadows = false;
   let compiledClouds: CloudVariant = 'procedural';
@@ -176,7 +176,7 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
         hemi.color.lerp(skyFill, 0.7 * kl);
         hemi.groundColor.lerp(earthFill, 0.7 * kl);
         hemi.intensity = fill * (1 - 0.38 * kl) * (1 - 0.04 * woodland);
-        setFieldLight(inSky, inGround, day.copy(uni.uHorizon.value).multiplyScalar(fill), elevation);
+        setFieldLight(inSky, inGround, elevation);
         const n = HAZE.open[0] + (HAZE.wood[0] - HAZE.open[0]) * woodland;
         const far = HAZE.open[1] + (HAZE.wood[1] - HAZE.open[1]) * woodland;
         fog.near = THREE.MathUtils.lerp(n, HAZE.inside[0], k); fog.far = THREE.MathUtils.lerp(far, HAZE.inside[1], k);

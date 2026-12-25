@@ -211,11 +211,15 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   };
   // LIGHT-R08 live: scope authored room materials before opaque aggregation;
   // sync lamp-state uniforms after the estate is built.
+  // the material response comes first: the next step clones materials per room, with their defines
+  const undo: ((() => void) | undefined)[] = [];
+  for (const [m, r] of [[getKit().M.tile, { relief: 0.006, sheen: 1, low: true }], [getKit().M.wood, { relief: 0.004, sheen: 1 }], [getKit().M.slate, { relief: 0.02 }],
+    [exteriorMats().wall, { relief: 0.02, low: true }], [exteriorMats().gravel, { relief: 0.014 }], [exteriorMats().dressed, { relief: 0.004 }]] as const) undo.push(respond(m, r));
+  const dispose = w.dispose.bind(w);
+  w.dispose = () => { dispose(); for (const u of undo) u?.(); }; // after the light field has let go of the same materials
   installStableLivingMaterials(w);
   installOpaqueBatches(w);
   bindStableLiving(w);
-  for (const [m, r] of [[getKit().M.tile, { relief: 0.006, sheen: 1, low: true }], [getKit().M.wood, { relief: 0.004, sheen: 0.3 }], [getKit().M.slate, { relief: 0.02 }],
-    [exteriorMats().wall, { relief: 0.02, low: true }], [exteriorMats().gravel, { relief: 0.014 }], [exteriorMats().dressed, { relief: 0.004 }]] as const) respond(m, r);
   installLightField(w, () => (g.state.open['door.front'] ? 1 : 0));
   return { world: w, extras: { env, isIndoor, surfaceAt, rooms: R } };
 }

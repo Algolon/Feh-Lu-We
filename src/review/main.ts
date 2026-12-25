@@ -1,0 +1,179 @@
+// VIS-01B — entry of the review build (vite.review.config.ts). Not part of the production bundle.
+// The panel only reads frame times that the browser hands out anyway; it repaints once per second and only when open.
+import '../ui/style.css';
+import './review.css';
+import { BUILD, Game } from '../core/game';
+import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
+import { apply, CONFIGS, cost, device, draw, FrameLog, goTo, nap, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+
+type Memo = { quality: 'low' | 'high'; cfg: CfgId; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
+const memo: Memo = { quality: 'low', cfg: 'B' };
+try { Object.assign(memo, JSON.parse(window.name || '{}')); } catch { /* a fresh tab */ }
+if (!(memo.cfg in CONFIGS)) memo.cfg = 'B';
+const remember = () => { window.name = JSON.stringify(memo); };
+
+storage.set(SETTINGS_KEY, JSON.stringify({ quality: memo.quality, muted: true })); // before the renderer: anti-aliasing is fixed at creation
+storage.remove(SAVE_KEY);
+const game = new Game(document.getElementById('game') as HTMLCanvasElement);
+if (game.settings.quality !== memo.quality) { game.settings.quality = memo.quality; game.applyQuality(); } // no storage: High without AA
+game.settings.muted = true;
+const s = (game.state = defaultState());
+s.scene = 'estate'; s.flags = { leftHome: true }; s.clues = ['c.invitation'];
+s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
+s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
+s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
+(window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+const app = document.getElementById('app')!;
+const log = new FrameLog();
+let busy = false;
+
+// ---------------------------------------------------------------- start card
+const start = document.getElementById('start')!;
+const card = el('div', 'card');
+card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: huidige versie en visuele pilot naast elkaar'));
+const go = el('button', 'btn primary', 'Meting starten'), play = el('button', 'btn', 'Eerst rondlopen');
+const row = el('div', 'row'); row.append(go, play);
+card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing uit en laat dit scherm open. De meting duurt een paar minuten; je hoeft niets te doen.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
+start.append(card);
+const begin = async (measure: boolean) => {
+  if (busy) return;
+  busy = true; go.disabled = play.disabled = true; go.textContent = 'Laden…';
+  await nap(30);
+  try {
+    // the world is built once, with the chosen version
+    select(CONFIGS[memo.cfg]);
+    void game.audio.unlock().catch(() => {});
+    await game.start(false);
+    mount(); busy = false;
+    if (measure) await run('quick');
+  } catch (e) { busy = false; fail(e); }
+};
+go.onclick = () => begin(true); play.onclick = () => begin(false);
+const fail = (e: unknown) => { console.error(e); say(`Er ging iets mis: ${e instanceof Error ? e.message : e}`); };
+
+// ---------------------------------------------------------------- panel
+const panel = el('section', 'rv'), bar = el('button', 'rv-tab', 'Meten'), body = el('div', 'rv-body'), live = el('pre', 'rv-live');
+const cover = el('div', 'rv-cover'), msg = el('p'), sub = el('p', 'rv-sub'), acts = el('div', 'rv-row'), table = el('div', 'rv-table');
+panel.setAttribute('aria-label', 'Meetpaneel'); cover.setAttribute('role', 'status');
+const box = el('div', 'rv-box'); box.append(msg, sub, table, acts); cover.append(box); cover.hidden = true;
+const say = (t: string, small = '') => { cover.hidden = false; msg.textContent = t; sub.textContent = small; table.replaceChildren(); acts.replaceChildren(btn('Sluiten', () => { cover.hidden = true; resume(game); })); };
+function btn(t: string, f: () => void) { const b = el('button', '', t); b.type = 'button'; b.onclick = f; return b; }
+
+const boxes: Record<'field' | 'relief' | 'sheen' | 'joinery', HTMLInputElement> = {} as never;
+let current: Cfg = { ...CONFIGS[memo.cfg] };
+function mount() {
+  bar.type = 'button'; bar.setAttribute('aria-expanded', 'false');
+  bar.onclick = () => { const o = panel.classList.toggle('open'); bar.setAttribute('aria-expanded', String(o)); bar.textContent = o ? 'Sluiten' : 'Meten'; paint(); };
+  const ab = btn('', () => void swap()); ab.id = 'rv-ab'; ab.title = 'Wissel tussen de huidige versie en de pilot';
+  const parts = el('div', 'rv-parts');
+  for (const [k, t] of [['field', 'Lichtveld'], ['relief', 'Reliëf in steen en tegels'], ['sheen', 'Glans op vloeren'], ['joinery', 'Timmerwerk']] as const) {
+    const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = current[k]; i.id = `rv-${k}`; boxes[k] = i;
+    i.onchange = () => void change({ ...current, name: 'Eigen keuze', field: boxes.field.checked, relief: boxes.relief.checked, sheen: boxes.sheen.checked, joinery: boxes.joinery.checked });
+    l.append(i, document.createTextNode(t)); parts.append(l);
+  }
+  const spots = el('div', 'rv-row');
+  for (const p of SPOTS) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
+  const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
+  const tests = el('div', 'rv-row');
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')));
+  const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
+  body.append(live, tests, parts, spots, more);
+  const top = el('div', 'rv-top'); top.append(bar, ab);
+  panel.append(top, body); app.append(panel, cover); label(); setInterval(paint, 1000);
+}
+function label() {
+  const old = !current.field && !current.relief && !current.sheen && !current.joinery;
+  document.getElementById('rv-ab')!.textContent = old ? 'Nu: huidige versie' : current.name === 'Eigen keuze' ? 'Nu: eigen keuze' : 'Nu: pilot';
+  for (const k of Object.keys(boxes) as (keyof typeof boxes)[]) boxes[k].checked = current[k];
+}
+const now = () => { const i = game.renderer.info.render, f = summary(log.get(300)); return { build: BUILD, versie: current.name, ...device(game), fps: +f.fps.toFixed(1), median: +f.median.toFixed(1), p95: +f.p95.toFixed(1), calls: i.calls, triangles: i.triangles }; };
+function paint() {
+  if (!panel.classList.contains('open') || busy) return;
+  const n = now();
+  live.textContent = `${n.fps} FPS   mediaan ${n.median} ms   P95 ${n.p95} ms\n${n.calls} draw calls   ${n.triangles.toLocaleString('nl')} driehoeken\n${n.resolution}   DPR ${n.gameDpr} (scherm ${n.screenDpr})   ${n.quality === 'low' ? 'laag' : 'hoog'}`;
+}
+const change = async (c: Cfg) => {
+  if (busy) return;
+  busy = true; cover.hidden = false; msg.textContent = 'De wereld wordt opnieuw opgebouwd…'; sub.textContent = ''; table.replaceChildren(); acts.replaceChildren();
+  await nap(40);
+  try { await apply(game, c); current = { ...c }; draw(game); cover.hidden = true; busy = false; label(); resume(game); log.reset(); } catch (e) { busy = false; fail(e); }
+};
+const swap = () => change({ ...(current.field || current.relief || current.sheen || current.joinery ? CONFIGS.A : CONFIGS.B) });
+
+// ---------------------------------------------------------------- automatic measurement
+type Run = { cfg: CfgId; costs: Cost[]; route?: Frames };
+const PLANS: Record<'quick' | 'parts', CfgId[]> = {
+  quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
+  parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
+};
+async function run(kind: 'quick' | 'parts') {
+  if (busy) return;
+  busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false');
+  const before = { ...current }, plan = PLANS[kind], runs: Run[] = [], t0 = performance.now();
+  let hidden = document.hidden; const onHide = () => { hidden = true; };
+  document.addEventListener('visibilitychange', onHide);
+  let lock: { release(): Promise<void> } | null = null;
+  try { lock = await (navigator as unknown as { wakeLock?: { request(k: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* the player keeps the screen on */ }
+  const size0 = device(game).resolution;
+  try {
+    cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren();
+    for (let i = 0; i < plan.length; i++) {
+      const id = plan[i], r: Run = { cfg: id, costs: [] };
+      const step = (t: string) => { msg.textContent = `Ronde ${i + 1} van ${plan.length}: ${CONFIGS[id].name.toLowerCase()}`; sub.textContent = t; };
+      step('Wereld opbouwen'); await nap(40);
+      await apply(game, CONFIGS[id]); current = { ...CONFIGS[id] };
+      for (const p of SPOTS) { step(p.name); await nap(20); r.costs.push(await cost(game, p)); }
+      if (kind === 'quick') { step('Vaste route'); r.route = await route(game, log); }
+      runs.push(r);
+    }
+    const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : device(game).resolution !== size0 ? 'Het scherm is tijdens de meting gedraaid of verkleind. Doe de meting opnieuw.' : '';
+    report(kind, runs, problem, Math.round((performance.now() - t0) / 1000));
+  } catch (e) { fail(e); } finally {
+    cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); void lock?.release().catch(() => {});
+    busy = false; label();
+    if (current.name !== before.name) sub.textContent += sub.textContent ? '' : `Je staat nu in: ${current.name.toLowerCase()}.`;
+  }
+}
+
+const f1 = (n: number) => n.toLocaleString('nl', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function report(kind: string, runs: Run[], problem: string, seconds: number) {
+  const ids = [...new Set(runs.map((r) => r.cfg))];
+  const mean = (id: CfgId, k: number) => { const m = runs.filter((r) => r.cfg === id).map((r) => r.costs[k].ms); return m.reduce((a, b) => a + b, 0) / m.length; };
+  const total = (id: CfgId) => SPOTS.reduce((t, _, k) => t + mean(id, k), 0) / SPOTS.length;
+  const as = runs.filter((r) => r.cfg === 'A'), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
+  const drift = sum(as[as.length - 1]) / sum(as[0]) - 1; // the same version, first and last: heat and noise
+  const result = { soort: kind, datum: new Date().toISOString(), build: BUILD, seconden: seconds, probleem: problem, verloop: +drift.toFixed(3), toestel: device(game), rondes: runs.map((r) => ({ versie: r.cfg, naam: CONFIGS[r.cfg].name, route: r.route, plekken: r.costs.map((c) => ({ ...c, ms: +c.ms.toFixed(2), min: +c.min.toFixed(2), submit: +c.submit.toFixed(2) })) })) };
+  (window as unknown as { __result: object }).__result = result;
+  const extra = total('B') / total('A') - 1;
+  msg.textContent = problem || `De pilot kost ${extra >= 0 ? `${Math.round(extra * 100)}% meer` : `${Math.round(-extra * 100)}% minder`} rekentijd per beeld`;
+  sub.textContent = `${f1(total('A'))} → ${f1(total('B'))} ms gemiddeld. Verloop tijdens de meting: ${Math.round(drift * 100)}%${Math.abs(drift) > 0.1 ? ', dus laat je telefoon afkoelen en meet nog eens' : ''}.`;
+  const t = el('table'), head = el('tr'); head.append(el('th', '', 'ms per beeld'), ...ids.map((i) => el('th', '', CONFIGS[i].name))); t.append(head);
+  SPOTS.forEach((p, k) => { const tr = el('tr'); tr.append(el('td', '', p.name), ...ids.map((i) => el('td', '', f1(mean(i, k))))); t.append(tr); });
+  const routes = (id: CfgId) => runs.filter((r) => r.cfg === id && r.route).map((r) => r.route!);
+  if (kind === 'quick') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95]] as const) {
+    const tr = el('tr'); tr.append(el('td', '', n), ...ids.map((i) => el('td', '', f1(routes(i).reduce((a, r) => a + g(r), 0) / routes(i).length)))); t.append(tr);
+  }
+  table.replaceChildren(t);
+  const json = JSON.stringify(result);
+  const send = btn('Bewaar voor Claude', () => void save(result, send));
+  acts.replaceChildren(send, btn('Kopieer', () => void copy(json)), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
+}
+async function copy(text: string) {
+  try { await navigator.clipboard.writeText(text); toast('Gekopieerd'); } catch {
+    const a = el('textarea'); a.value = text; a.readOnly = true; table.replaceChildren(a); cover.hidden = false; a.focus(); a.select(); // copy by hand
+  }
+}
+const toast = (t: string) => game.ui.toast(t);
+async function save(result: object, b: HTMLButtonElement) {
+  b.disabled = true; b.textContent = 'Bewaren…';
+  try {
+    type Db = { doc(p: string): { set(v: object): Promise<void> } };
+    const claude = (window as unknown as { claude?: { use(n: string): Promise<Db | null> } }).claude;
+    const db = claude && await Promise.race([claude.use('db'), nap(15000).then(() => null)]);
+    if (!db) throw new Error('geen opslag');
+    await db.doc(`metingen/m${Date.now()}`).set({ json: JSON.stringify(result) });
+    b.textContent = 'Bewaard';
+  } catch { b.disabled = false; b.textContent = 'Bewaren lukt hier niet: gebruik Kopieer'; }
+}

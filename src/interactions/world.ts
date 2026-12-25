@@ -445,6 +445,8 @@ export class World {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (g && !seen.has(g) && !g.userData.shared) g.dispose();
       if (g) seen.add(g);
+      const b = o as THREE.BatchedMesh & THREE.InstancedMesh;
+      if (b.isBatchedMesh || b.isInstancedMesh) b.dispose(); // their matrix / colour data textures are not reachable any other way
     });
     for (const m of this.ownMaterials) m.dispose();
     for (const t of this.ownTextures) t.dispose();

@@ -1,0 +1,19 @@
+.rv { position: absolute; z-index: 30; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); width: min(430px, calc(100vw - 24px)); font: 14px/1.35 system-ui, sans-serif; color: #fff; pointer-events: none; }
+.rv button, .rv label, .rv-box button { min-height: 40px; padding: 6px 12px; border: 1px solid #ffffff59; border-radius: 8px; background: #26302d; color: #fff; font: 600 14px/1.2 system-ui, sans-serif; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.rv button:focus-visible, .rv-box button:focus-visible, .rv input:focus-visible { outline: 3px solid #ffd27a; outline-offset: 2px; }
+.rv-top { display: flex; justify-content: center; gap: 6px; }
+.rv-top button { min-height: 36px !important; background: #14201ed9 !important; }
+.rv-body { display: none; margin-top: 6px; padding: 10px; border-radius: 12px; background: #14201ef2; pointer-events: auto; max-height: calc(100dvh - 60px); overflow-y: auto; touch-action: pan-y; }
+.rv.open .rv-body { display: grid; gap: 8px; }
+.rv-live { margin: 0; font: 13px/1.45 ui-monospace, monospace; white-space: pre-wrap; }
+.rv-row, .rv-parts { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-parts label { display: flex; align-items: center; gap: 7px; }
+.rv-parts input { width: 20px; height: 20px; margin: 0; accent-color: #ffd27a; }
+.rv-cover { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: 12px; background: #14201ecc; color: #fff; font: 15px/1.4 system-ui, sans-serif; }
+.rv-cover[hidden] { display: none; }
+.rv-cover.thin { background: none; place-items: end center; }
+.rv-box { max-width: min(620px, 100%); max-height: calc(100dvh - 24px); overflow: auto; padding: 14px 16px; border-radius: 12px; background: #14201ef5; }
+.rv-box p { margin: 0 0 6px; font-size: 18px; font-weight: 700; } .rv-box .rv-sub { font-size: 14px; font-weight: 400; color: #d5dcd2; }
+.rv-table table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rv-table th, .rv-table td { padding: 4px 8px 4px 0; text-align: left; border-bottom: 1px solid #ffffff26; vertical-align: bottom; }
+.rv-table textarea { width: 100%; height: 40vh; font: 12px ui-monospace, monospace; }

@@ -33,7 +33,7 @@ export function arrivalGravel(c: Ctx) {
       const wheel=Math.exp(-Math.pow((Math.abs(x-90)-1.0)/.5,2))*Math.max(0,(67-z)/5);
       const edge=1-Math.min(1,Math.min(x-r.x0,r.x1-x,z-r.z0,r.z1-z)/.7);
       const v=1-wheel*.09-edge*.035;
-      if(VE.relief) {
+      if(VE.joinery) {
         // cars circle the planter and leave a compacted, warmer ring; the unused edges stay darker and a little mossy
         const ring=Math.exp(-Math.pow((Math.hypot(x-90,z-70)-7.6)/1.3,2))*.8, lane=Math.exp(-Math.pow((Math.abs(x-90)-1.0)/.8,2))*Math.max(0,Math.min(1,(66-z)/4));
         const worn=Math.max(ring,lane), moss=Math.pow(edge,1.5), k=.86-worn*.13-moss*.16;

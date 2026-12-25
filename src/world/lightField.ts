@@ -12,7 +12,7 @@
 // Position-bound only (same rule as LIGHT-R06/R08): nothing here depends on where the player stands or looks.
 import * as THREE from 'three';
 import type { World } from '../interactions/world';
-import { VE } from '../core/artflags';
+import { LEAN, VE } from '../core/artflags';
 
 export interface FieldBox { x0: number; y0: number; z0: number; nx: number; ny: number; nz: number; dx: number; dy: number; dz: number }
 /** Plan metres; must equal scripts/lightfield/regions.mjs (unit-tested). */
@@ -34,7 +34,6 @@ const U = {
   flwFieldK: { value: new THREE.Vector4(0, 0, 0, 0) }, // x: on (0..1), y: front door open (0..1), z: 47° → 24° mix
   flwInSky: { value: new THREE.Color(0, 0, 0) }, // indoor fill (colour × intensity) facing up / down
   flwInGround: { value: new THREE.Color(0, 0, 0) },
-  flwDay: { value: new THREE.Color(0, 0, 0) }, // sky colour × intensity, for reflections in polished floors
 };
 
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -43,7 +42,7 @@ export function fieldGlsl(b: FieldBox) {
 #ifdef FLW_FIELD
 uniform highp sampler3D flwFieldMap;
 uniform vec4 flwFieldK;
-uniform vec3 flwInSky, flwInGround, flwDay;
+uniform vec3 flwInSky, flwInGround;
 vec3 flwN = vec3(0.0, 1.0, 0.0);
 float flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
@@ -97,12 +96,16 @@ function installChunks(box: FieldBox) {
 irradiance = flwAo * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));`));
 }
 
+let undo: (() => void)[] = [];
+const foyerBox = new THREE.Box3(new THREE.Vector3(FOYER.x0, -1, -FOYER.z1), new THREE.Vector3(FOYER.x1, FOYER.y1, -FOYER.z0));
 /** Give a lit material the field (once). Keeps earlier shader hooks. */
 function attach(m: THREE.Material, foyer: boolean) {
   const mm = m as THREE.Material & { defines?: Record<string, unknown> };
   if (mm.defines?.FLW_FIELD) return;
-  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}) };
-  const before = m.onBeforeCompile, key = m.customProgramCacheKey.call(m);
+  const old = mm.defines, before = m.onBeforeCompile, beforeKey = m.customProgramCacheKey, key = beforeKey.call(m);
+  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}) };
+  // some materials outlive the world: hand them back as they were, so a rebuilt world decides for itself
+  undo.push(() => { mm.defines = old; m.onBeforeCompile = before; m.customProgramCacheKey = beforeKey; m.needsUpdate = true; });
   m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); Object.assign(sh.uniforms, U); };
   m.customProgramCacheKey = () => `${key}|field`;
   m.needsUpdate = true;
@@ -123,8 +126,8 @@ export function fieldAuthority(x: number, y: number, z: number): number {
 }
 
 /** Hand the environment's indoor fill and the sun elevation to the shader. Called by env.ts every frame. */
-export function setFieldLight(inSky: THREE.Color, inGround: THREE.Color, day: THREE.Color, elevation: number) {
-  U.flwInSky.value.copy(inSky); U.flwInGround.value.copy(inGround); U.flwDay.value.copy(day);
+export function setFieldLight(inSky: THREE.Color, inGround: THREE.Color, elevation: number) {
+  U.flwInSky.value.copy(inSky); U.flwInGround.value.copy(inGround);
   U.flwFieldK.value.z = 1 - THREE.MathUtils.clamp((elevation - 24) / (47 - 24), 0, 1);
 }
 
@@ -151,18 +154,22 @@ export function installLightField(w: World, doorOpen: () => number) {
   installChunks(b);
   region.min.set(b.x0, b.y0, -(b.z0 + b.nz * b.dz)); region.max.set(b.x0 + b.nx * b.dx, b.y0 + b.ny * b.dy + 2, -b.z0);
   w.scene.updateMatrixWorld(true);
+  const inFoyer = new Set<THREE.Material>(), all = new Set<THREE.Material>();
   w.scene.traverse((o) => {
     const m = o as THREE.Mesh & { isBatchedMesh?: boolean };
     if (!m.isMesh) return;
+    let foyer = true;
     if (!m.isBatchedMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh) {
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       if (!tmpBox.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).intersectsBox(region)) return;
+      foyer = !LEAN.foyer || tmpBox.intersectsBox(foyerBox);
     }
     for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
       const lit = mat as THREE.Material & { isMeshLambertMaterial?: boolean; isMeshPhongMaterial?: boolean };
-      if ((lit.isMeshLambertMaterial || lit.isMeshPhongMaterial) && !mat.transparent && mat.visible) attach(mat, mat.userData.surface !== 'tree');
+      if ((lit.isMeshLambertMaterial || lit.isMeshPhongMaterial) && !mat.transparent && mat.visible) { all.add(mat); if (foyer && mat.userData.surface !== 'tree') inFoyer.add(mat); }
     }
   });
+  for (const m of all) attach(m, inFoyer.has(m));
   active = b; loaded = false; fade = 0; U.flwFieldK.value.set(0, doorOpen(), 0, 0);
   const tex = w.texture(new THREE.Data3DTexture(null, b.nx, b.nz, b.ny));
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.minFilter = tex.magFilter = THREE.LinearFilter;
@@ -180,5 +187,5 @@ export function installLightField(w: World, doorOpen: () => number) {
     U.flwFieldK.value.y += (doorOpen() - U.flwFieldK.value.y) * Math.min(1, dt * 3); // light follows the leaf
   });
   const dispose = w.dispose.bind(w);
-  w.dispose = () => { gone = true; loaded = false; active = null; U.flwFieldMap.value = blank; dispose(); };
+  w.dispose = () => { gone = true; loaded = false; active = null; U.flwFieldMap.value = blank; for (const u of undo) u(); undo = []; dispose(); };
 }

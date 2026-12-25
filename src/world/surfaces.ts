@@ -45,8 +45,10 @@ function profileGlsl() {
 }
 
 const COMMON = /* glsl */ `
-#if defined(FLW_SURFACE) || defined(FLW_FIELD)
+#if (defined(FLW_SURFACE) || defined(FLW_FIELD)) && !defined(FLW_LEANPOS)
 varying vec3 vFlwP;
+#elif defined(FLW_LEANPOS)
+vec3 vFlwP; // fragment: rebuilt from the view position that lit materials already carry, so no extra varying per vertex
 #endif
 #ifdef FLW_SURFACE
 ${profileGlsl()}
@@ -75,7 +77,7 @@ const WORLDPOS = /* glsl */ `
 #elif defined(FLW_FIELD) // the light field (lightField.ts) reads the same world position
   #define FLW_WORLDPOS
 #endif
-#ifdef FLW_WORLDPOS
+#if defined(FLW_WORLDPOS) && !defined(FLW_LEANPOS)
   vec4 flwW = vec4(transformed, 1.0);
   #ifdef USE_BATCHING
     flwW = batchingMatrix * flwW;
@@ -88,6 +90,9 @@ const WORLDPOS = /* glsl */ `
 `;
 
 const COLOR = /* glsl */ `
+#ifdef FLW_LEANPOS
+  vFlwP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+#endif
 #ifdef FLW_SURFACE
   diffuseColor.rgb = flwSurface(diffuseColor.rgb, vFlwP);
 #endif

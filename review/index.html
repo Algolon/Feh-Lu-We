@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Feh Lu We testversie</title>
+    <meta name="claude:search" content="Speelbare testversie van Feh Lu We met een inklapbaar meetpaneel. De speler wisselt tussen de huidige versie en de visuele pilot, zet licht, reliëf en glans los aan en uit, en start een automatische snelheidsmeting voor telefoon of computer." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <link rel="icon" href="favicon-32.png" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game" aria-label="Spelwereld"></canvas>
+      <div id="zone-move" class="zone" aria-hidden="true"></div>
+      <div id="zone-look" class="zone" aria-hidden="true"></div>
+      <div id="stick" aria-hidden="true"><div id="stick-knob"></div></div>
+      <div id="hud" hidden></div>
+      <div id="overlay" hidden></div>
+      <div id="start"></div>
+    </div>
+    <script type="module" src="../src/review/main.ts"></script>
+  </body>
+</html>
