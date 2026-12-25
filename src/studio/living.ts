@@ -14,6 +14,7 @@ import { bakeOcclusion, type Piece } from './sculpt';
 import { put, glazeC } from './variants';
 import * as F from './families';
 import { FORGED, TINT } from './forged';
+import { made } from './pack';
 
 const WOOD = '#5d3a22', WALNUT = '#4e3320', DADO = '#757865', CREAM = '#e4dac2', RED = '#7d2a26', MOSS = '#5d6b47', OCHRE = '#b3813f', INK = '#33505c', CHINA = '#dfe3dc';
 export interface LivingStyle { level: 'B' | 'C' }
@@ -30,8 +31,8 @@ export const HEAVY: Record<string, (q: number, wood: string) => Piece[]> = {
   sideChair: (q, wood) => bakeOcclusion(F.sideChairParts({ e: q > 0.7 ? 2e-4 : 1.2e-3, wood, color: '#ffffff', q }), { cell: 0.012, reach: 0.2 }),
 };
 const memo = new Map<string, Piece[]>();
-const heavy = (k: string, lv: 'B' | 'C', color: THREE.ColorRepresentation) => {
-  const id = `${k}${lv}`; let p = (lv === 'B' && FORGED.get(k)) || memo.get(id); if (!p) memo.set(id, (p = HEAVY[k](lv === 'C' ? 1 : 0.4, TINT[k])));
+export const heavy = (k: string, lv: 'B' | 'C', color: THREE.ColorRepresentation) => {
+  const id = `${k}${lv}`; let p = (lv === 'B' && FORGED.get(k)) || memo.get(id); if (!p) memo.set(id, (p = made(`${k} ${lv}`, () => HEAVY[k](lv === 'C' ? 1 : 0.4, TINT[k]))));
   const M = artMats().upholstery; return p.map((x) => ({ ...x, color: x.mat === M ? new THREE.Color(color).multiply(new THREE.Color(x.color)) : x.color }));
 };
 
@@ -40,7 +41,7 @@ export function dressLiving(st: LivingStyle) {
     LAMPS.length = 0; F.GLAZE.mat = glazeC;
     const C = st.level === 'C', e = C ? 1.5e-4 : 1.2e-3;
     const place = (parts: Piece[], x: number, z: number, yaw = 0, y = GF) => put(c.b, parts, c.chunk, x, y, z, yaw);
-    const ao = (parts: Piece[], cell = 0.016, reach = 0.24) => bakeOcclusion(parts, { cell, reach, strength: 0.75 });
+    const ao = (key: string, parts: () => Piece[], cell = 0.016, reach = 0.24) => made(`${key} ${st.level}`, () => bakeOcclusion(parts(), { cell, reach, strength: 0.75 }));
     const solid = ([x0, z0, x1, z1]: Box, h: number) => c.col.addBoxC((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, GF, GF + h);
     const on = () => g.state.lit['lamp.livingFloor'] ?? true;
     const W = 72.425, S = 80.425, E = 84.915, N = 93.915;
@@ -76,23 +77,23 @@ export function dressLiving(st: LivingStyle) {
     // a throw over the south arm, the way it was left
     const arm: [number, number][] = [[0.125, 0.2], [0.12, 0.34], [0.118, 0.46], [0.142, 0.52], [0.144, 0.56], [0.108, 0.602], [0.062, 0.614], [0.018, 0.584], [-0.008, 0.52], [-0.01, 0.46], [-0.04, 0.437], [-0.14, 0.436]], ac = new THREE.CatmullRomCurve3(arm.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal'); ac.arcLengthDivisions = 300; ac.getLengths();
     const thr = F.throwParts((t) => { const p = ac.getPointAt(t); return [p.x, p.y]; }, 0.46, e, '#d8c7a3', '#8d4a3c'); place(thr.map((p) => ({ ...p, g: F.at(p.g, 0.995, 0, 0.02) })), 79.0, 86.7, -Math.PI / 2);
-    place(ao(F.tableParts({ w: 1.5, d: 0.9, h: 0.45, e, wood: WOOD, shelf: true, r: 0.032 })), 77.3, 86.7, Math.PI / 2); sh.add(77.3, fy(77.3, 86.7), 86.7, 1.75, 1.15, Math.PI / 2, 0.7);
-    place(ao(F.bookPile([[0.2, 0.28, 0.034, '#6b2f2a', 0.1], [0.18, 0.25, 0.028, INK, -0.12], [0.15, 0.22, 0.024, '#b08a4a', 0.25]], e), 0.008, 0.1), 77.2, 86.12, 0.3, GF + 0.45);
+    place(ao('table1', () => F.tableParts({ w: 1.5, d: 0.9, h: 0.45, e, wood: WOOD, shelf: true, r: 0.032 })), 77.3, 86.7, Math.PI / 2); sh.add(77.3, fy(77.3, 86.7), 86.7, 1.75, 1.15, Math.PI / 2, 0.7);
+    place(ao('bookPile1', () => F.bookPile([[0.2, 0.28, 0.034, '#6b2f2a', 0.1], [0.18, 0.25, 0.028, INK, -0.12], [0.15, 0.22, 0.024, '#b08a4a', 0.25]], e), 0.008, 0.1), 77.2, 86.12, 0.3, GF + 0.45);
     place(F.ceramic('bowl', INK, e, 1.05), 77.32, 86.75, 0, GF + 0.45); place(F.ceramic('mug', CHINA, e), 77.5, 87.22, 2.2, GF + 0.45); place(F.ceramic('mug', CHINA, e), 77.02, 87.3, 0.4, GF + 0.45);
     for (const [px, pz, py, pc] of [[0.03, 0.02, 0.075, '#8f3a22'], [-0.05, 0.03, 0.073, '#9a7a2a'], [0.0, -0.055, 0.073, '#7f2f20'], [0.0, 0.0, 0.118, '#8a6a26']] as const) place([F.paint(F.turned([[0, 0.006, 1], [0.014, 0.001], [0.036, 0.03], [0.026, 0.062], [0.007, 0.058], [0, 0.052, 1]], e), pc)], 77.32 + px, 86.75 + pz, px * 40, GF + 0.45 + py - 0.03);
     place(F.openBook(e, '#5a2a26'), 77.05, 86.55, 1.3, GF + 0.45 + 0.002);
-    const cx = 79.69; place(ao(F.tableParts({ w: 1.7, d: 0.38, h: 0.76, e, wood: WALNUT, drawers: 3 })), cx, 86.7, Math.PI / 2); solid([cx - 0.19, 85.85, cx + 0.19, 87.55], 0.76); sh.add(cx, GF + 0.004, 86.7, 1.95, 0.66, Math.PI / 2, 0.75);
+    const cx = 79.69; place(ao('table2', () => F.tableParts({ w: 1.7, d: 0.38, h: 0.76, e, wood: WALNUT, drawers: 3 })), cx, 86.7, Math.PI / 2); solid([cx - 0.19, 85.85, cx + 0.19, 87.55], 0.76); sh.add(cx, GF + 0.004, 86.7, 1.95, 0.66, Math.PI / 2, 0.75);
     const y1 = lamp('gourd', INK, cx, 86.12, GF + 0.76); lamp('gourd', INK, cx, 87.28, GF + 0.76); light('ve.livingConsole', cx + 0.25, y1 + 0.12, 86.7, 5);
-    place(ao(F.bookPile([[0.17, 0.24, 0.03, '#3f5a43', 0], [0.16, 0.23, 0.026, '#7a5a34', 0.1]], e), 0.008, 0.1), cx, 86.62, 0.1, GF + 0.76); place(F.ceramic('jar', CHINA, e, 0.62), cx, 86.88, 0, GF + 0.76);
+    place(ao('bookPile2', () => F.bookPile([[0.17, 0.24, 0.03, '#3f5a43', 0], [0.16, 0.23, 0.026, '#7a5a34', 0.1]], e), 0.008, 0.1), cx, 86.62, 0.1, GF + 0.76); place(F.ceramic('jar', CHINA, e, 0.62), cx, 86.88, 0, GF + 0.76);
 
     // ---- west of the door: the sideboard, blue-and-white plates above it
-    const bx = 75.3, bz = N - 0.05 - 0.23; place(ao(F.sideboardParts({ w: 2.1, d: 0.46, h: 0.92, e, wood: WOOD, bays: 3 }), 0.018, 0.2), bx, bz, Math.PI); solid([bx - 1.05, bz - 0.23, bx + 1.05, N], 0.92); sh.add(bx, GF + 0.004, bz, 2.35, 0.8, 0, 0.8);
+    const bx = 75.3, bz = N - 0.05 - 0.23; place(ao('sideboard1', () => F.sideboardParts({ w: 2.1, d: 0.46, h: 0.92, e, wood: WOOD, bays: 3 }), 0.018, 0.2), bx, bz, Math.PI); solid([bx - 1.05, bz - 0.23, bx + 1.05, N], 0.92); sh.add(bx, GF + 0.004, bz, 2.35, 0.8, 0, 0.8);
     const y2 = lamp('jar', CHINA, bx - 0.78, bz, GF + 0.92, 1.1); lamp('jar', CHINA, bx + 0.78, bz, GF + 0.92, 1.1); light('ve.livingSideboard', bx, y2 + 0.05, bz - 0.62, 3.4);
     place(F.ceramic('bottle', INK, e, 1.05), bx - 0.34, bz + 0.02, 0, GF + 0.92); place(F.ceramic('bowl', CHINA, e, 1.2), bx + 0.06, bz - 0.02, 0, GF + 0.92); place(F.ceramic('jar', '#8a4a38', e, 0.7), bx + 0.4, bz + 0.04, 0, GF + 0.92);
     for (const [dx, y, r, k] of [[0, 2.17, 0.19, 0], [-0.44, 2.02, 0.15, 1], [0.44, 2.02, 0.15, 1], [-0.8, 2.2, 0.12, 0], [0.8, 2.2, 0.12, 0]] as const) place(F.plate(r, CHINA, k ? '#8a4a38' : INK, e), bx + dx, N - 0.004, Math.PI, y);
 
     // ---- the reading corner beside the bookcase, with the photograph on its table
-    place(ao(F.tableParts({ w: 0.6, d: 0.6, h: 0.62, e, wood: WOOD, drawers: 1 })), 83.9, 92.4, -Math.PI / 2); sh.add(83.9, GF + 0.004, 92.4, 0.86, 0.86, 0, 0.65);
+    place(ao('table3', () => F.tableParts({ w: 0.6, d: 0.6, h: 0.62, e, wood: WOOD, drawers: 1 })), 83.9, 92.4, -Math.PI / 2); sh.add(83.9, GF + 0.004, 92.4, 0.86, 0.86, 0, 0.65);
     place(heavy('chair', st.level, '#8a4636'), 84.05, 91.2, -Math.PI / 2 + 0.18 * 0); solid([83.6, 90.76, 84.5, 91.64], 0.9); sh.add(84.05, GF + 0.004, 91.2, 1.24, 1.22, -Math.PI / 2, 0.9);
     place(heavy('stool', st.level, '#8a4636'), 82.95, 91.05, -Math.PI / 2 + 0.2); solid([82.72, 90.76, 83.18, 91.34], 0.38); sh.add(82.95, GF + 0.004, 91.05, 0.8, 0.66, -Math.PI / 2 + 0.2, 0.8);
     place(F.openBook(e, INK), 82.95, 91.05, -Math.PI / 2 + 0.5, GF + 0.385); place(F.ceramic('mug', '#8a4a38', e), 83.78, 92.18, 1, GF + 0.62);
@@ -104,7 +105,7 @@ export function dressLiving(st: LivingStyle) {
     for (const [i, dz] of [-0.86, -0.43, 0, 0.43, 0.86].entries()) place(F.pressedParts(0.32, 0.42, [0, 1, 2, 1, 0][i], e, WALNUT), E - 0.002, 85.0 + dz, -Math.PI / 2, GF + 1.72);
 
     // ---- tea by the south window
-    const tx = 82.5, tz = 82.0; place(ao(F.pedestalParts({ r: 0.43, h: 0.73, e, wood: WALNUT }), 0.014), tx, tz, 0.3); solid([tx - 0.34, tz - 0.34, tx + 0.34, tz + 0.34], 0.73); sh.add(tx, GF + 0.004, tz, 1.15, 1.15, 0, 0.6);
+    const tx = 82.5, tz = 82.0; place(ao('pedestal1', () => F.pedestalParts({ r: 0.43, h: 0.73, e, wood: WALNUT }), 0.014), tx, tz, 0.3); solid([tx - 0.34, tz - 0.34, tx + 0.34, tz + 0.34], 0.73); sh.add(tx, GF + 0.004, tz, 1.15, 1.15, 0, 0.6);
     for (const [x, z, yaw] of [[tx - 0.66, tz + 0.06, Math.PI / 2 + 0.05], [tx + 0.62, tz + 0.18, -Math.PI / 2 - 0.35]] as const) { place(heavy('sideChair', st.level, '#6d7a55'), x, z, yaw); solid([x - 0.23, z - 0.23, x + 0.23, z + 0.23], 0.9); sh.add(x, GF + 0.004, z, 0.68, 0.68, yaw, 0.7); }
     place([...F.ceramic('mug', CHINA, e)], tx - 0.18, tz + 0.12, 1.2, GF + 0.73); place(F.ceramic('mug', CHINA, e), tx + 0.2, tz + 0.1, 4, GF + 0.73); place(F.ceramic('jar', CHINA, e, 0.55), tx + 0.02, tz - 0.14, 0, GF + 0.73);
 

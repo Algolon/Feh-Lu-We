@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { v3 } from '../world/kit';
 import { define, ENV } from './response';
 import { LAMPS } from './living';
-import type { Dir } from './variants';
+import type { Room } from './variants';
 
 const target = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
 export const PROBE = { on: true };
 const woodDistance = define(new THREE.MeshDistanceMaterial(), { FLW_WOOD: 1 }); // the boards are a texture array: the shadow pass has to know
 type Lit = THREE.Material & { defines?: Record<string, unknown> };
-export function finishLiving(r: THREE.WebGLRenderer, scene: THREE.Scene, dir: Dir) {
+export function finishLiving(r: THREE.WebGLRenderer, scene: THREE.Scene, dir: Room) {
   const use = dir !== 'A' && PROBE.on, lamps = scene.userData.livingLamps as THREE.PointLight[] | undefined;
   if (dir === 'C' && !lamps) scene.userData.livingLamps = LAMPS.map((l) => { const p = new THREE.PointLight('#ffc27a', 2.6, 6.5, 2); p.position.copy(v3(l.x, l.y, l.z)); p.castShadow = r.shadowMap.enabled; p.shadow.mapSize.set(512, 512); p.shadow.camera.near = 0.06; p.shadow.camera.far = 7; p.shadow.bias = -0.004; p.shadow.radius = 3; p.shadow.autoUpdate = false; p.shadow.needsUpdate = true; scene.add(p); return p; });
   for (const [i, p] of ((scene.userData.livingLamps as THREE.PointLight[] | undefined) ?? []).entries()) p.intensity = LAMPS[i].on() ? 2.6 : 0;

@@ -15,4 +15,8 @@ export const STUDY: {
   newel: ((c: Ctx, x: number, y: number, z: number, color: THREE.ColorRepresentation, h: number) => boolean) | null;
   /** VIS-02E: the living room's furniture, curtains and joinery. Colliders, clues, lamp and painting stay in livingRoomV2. */
   living: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, onFloor: (x: number, z: number) => number) => void) | null;
-} = { part: null, armchair: null, bookcase: null, newel: null, living: null };
+  /** VIS-02H: `living` brings its own layout too: rug, seats, tables, beams and their colliders. */
+  livingOwn: boolean;
+  /** VIS-02H: return true when the study built the living room's surround, firebox and hearth (same footprint, shelf and mantel slots). */
+  hearth: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, o: { x: number; z: number; y: number; facing: number; ceil: number; lit: () => boolean }) => boolean) | null;
+} = { part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };

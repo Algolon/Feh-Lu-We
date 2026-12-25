@@ -12,12 +12,12 @@ export const at = (g: THREE.BufferGeometry, x = 0, y = 0, z = 0, rx = 0, ry = 0,
   g.applyMatrix4(m); if (l) g.userData = { ...g.userData, lod: { from: l.from, levels: l.levels.map((k) => { const c = k.clone(); c.applyMatrix4(m); return c; }) } }; return g; };
 /** Segments of a full circle of radius r within error e. */
 export const round = (r: number, e: number, min = 6, max = 64) => Math.min(max, Math.max(min, Math.ceil(Math.PI / Math.acos(Math.max(0, 1 - e / Math.max(r, e * 1.01))))));
-const timber = (g: THREE.BufferGeometry, color: Col, grain: 0 | 1 | 2 = 1): Piece => { g.userData.grain = grain; return { mat: artMats().timber, color, g: projectUV(g, 1, grain === 1 ? 'y' : grain === 2 ? 'z' : 'x') }; };
-const brass = (g: THREE.BufferGeometry, color: Col = '#c9a14e'): Piece => ({ mat: artMats().brass, color, g });
+export const timber = (g: THREE.BufferGeometry, color: Col, grain: 0 | 1 | 2 = 1): Piece => { g.userData.grain = grain; return { mat: artMats().timber, color, g: projectUV(g, 1, grain === 1 ? 'y' : grain === 2 ? 'z' : 'x') }; };
+export const brass = (g: THREE.BufferGeometry, color: Col = '#c9a14e'): Piece => ({ mat: artMats().brass, color, g });
 export const paint = (g: THREE.BufferGeometry, color: Col): Piece => ({ mat: getKit().M.paint, color, g });
 export const GLAZE: { mat: (() => THREE.Material) | null } = { mat: null };
-const glazed = (g: THREE.BufferGeometry, color: Col): Piece => ({ mat: GLAZE.mat?.() ?? getKit().M.paint, color, g });
-const cloth = (g: THREE.BufferGeometry, color: Col): Piece => ({ mat: artMats().upholstery, color, g: projectUV(g, 0.25) });
+export const glazed = (g: THREE.BufferGeometry, color: Col): Piece => ({ mat: GLAZE.mat?.() ?? getKit().M.paint, color, g });
+export const cloth = (g: THREE.BufferGeometry, color: Col): Piece => ({ mat: artMats().upholstery, color, g: projectUV(g, 0.25) });
 
 // ---------------------------------------------------------------------------------------------- profiles
 /** [out, up] or [out, up, 1] where the profile has a sharp edge. Between edges the line is a smooth curve. */
@@ -36,7 +36,7 @@ export function profile(pts: Pt[], e: number): PV[] {
   }
   return out;
 }
-const mesh = (pos: number[], nor: number[], ix: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(ix); return g; };
+export const mesh = (pos: number[], nor: number[], ix: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(ix); return g; };
 /** Family TURNED: legs, balusters, lamp bases, vases, bowls, knobs, plates. Profile from the bottom up; `wave` pleats it (lamp shades, flutes). */
 export function turned(pts: Pt[], e: number, wave?: { n: number; k: (y: number) => number }): THREE.BufferGeometry {
   const P = profile(pts, e), S = wave ? wave.n * 4 : round(Math.max(...pts.map((p) => p[0])), e), pos: number[] = [], nor: number[] = [], ix: number[] = [];
@@ -58,9 +58,9 @@ export function framed(pts: Pt[], w: number, h: number, e: number): THREE.Buffer
     for (let i = 0; i + 1 < P.length; i++) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     return at(mesh(pos, nor, ix), 0, 0, 0, 0, 0, k * Math.PI / 2); });
 }
-const quad = (x0: number, y0: number, x1: number, y1: number, z: number) => mesh([x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z], [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], [0, 2, 1, 0, 3, 2]);
+export const quad = (x0: number, y0: number, x1: number, y1: number, z: number) => mesh([x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z], [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], [0, 2, 1, 0, 3, 2]);
 /** Several surfaces of one piece of wood (or one coat of paint), each with its own baked shade. */
-function joined(list: [THREE.BufferGeometry, number][]) {
+export function joined(list: [THREE.BufferGeometry, number][]) {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], ix: number[] = [];
   for (const [g, k] of list) { const b = pos.length / 3, P = g.attributes.position; pos.push(...(P.array as Float32Array)); nor.push(...(g.attributes.normal.array as Float32Array)); for (let i = 0; i < P.count; i++) col.push(k, k, k); for (const i of g.index!.array) ix.push(b + i); }
   const g = mesh(pos, nor, ix); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.userData.keepColor = true; return g;
@@ -75,7 +75,7 @@ export function panel(w: number, h: number, e: number, make: (g: THREE.BufferGeo
     make(joined([[quad(-w / 2, -ih / 2, -iw / 2 + u, ih / 2, 0), 1], [quad(iw / 2 - u, -ih / 2, w / 2, ih / 2, 0), 1], [mo[1], 0.86], [mo[3], 0.86]]), 1),
     make(joined([...framed(rise, a, b, e).map((g): [THREE.BufferGeometry, number] => [g, 0.93]), [quad(-a / 2 + f, -b / 2 + f, a / 2 - f, b / 2 - f, dp * 0.1), 1.02]]), o.field ?? 1)];
 }
-const shadeOf = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
+export const shadeOf = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
 
 // ---------------------------------------------------------------------------------------------- wood
 const LEG = (h: number, r: number): Pt[] => { const s = h - 0.05; return [[0, 0, 1], [r * 0.55, 0, 1], [r * 0.8, 0.012], [r * 0.62, 0.03], [r * 0.5, 0.045], [r * 0.95, 0.06], [r * 0.95, 0.07, 1], [r * 0.7, 0.078, 1], [r * 0.78, s * 0.45], [r, s * 0.74], [r * 0.8, s * 0.86], [r * 0.55, s * 0.9, 1], [r * 1.08, s * 0.93], [r * 0.6, s * 0.965, 1], [r * 0.9, s], [r * 0.9, h, 1]]; };
@@ -167,20 +167,24 @@ export function bookPile(list: [w: number, d: number, h: number, color: Col, tur
 export function openBook(e: number, cover: Col): Piece[] { const n = Math.max(5, round(0.12, e * 0.6, 6, 28) >> 1), P = [paint(at(softBox(0.31, 0.005, 0.215, 0.002, 1), 0, 0.0025, 0), cover)]; for (const s of [-1, 1]) { const f = (u: number) => 0.007 + 0.02 * Math.sin(Math.pow(u, 0.55) * Math.PI) * (1 - 0.35 * u); P.push(paint(patch((u, v, o) => o.set(s * u * 0.148, f(u), (v - 0.5) * 0.205), n, 1, { dir: [0, 1, 0] }), '#efe5cb')); for (const z of [-1, 1]) P.push(paint(patch((u, v, o) => o.set(s * u * 0.148, 0.004 + (f(u) - 0.004) * v, z * 0.1025), n, 1, { dir: [0, 0, z] }), '#d9ccab')); } return P; }
 
 // ---------------------------------------------------------------------------------------------- textiles
-export interface CurtainOpts { w: number; h: number; e: number; color: Col; side: 1 | -1; seed: number; folds?: number }
+export interface CurtainOpts { w: number; h: number; e: number; color: Col; side: 1 | -1; seed: number; folds?: number; /** no cord: the cloth hangs as it was pushed aside, breaks on the floor, no two folds alike */ loose?: boolean }
 /** One curtain panel from its rail (y = 0 at the floor, top = h): pinch pleats, folds that open out, held back by a cord. */
 export function curtainParts(o: CurtainOpts): Piece[] {
   const { w, h, e, color, side } = o, F = o.folds ?? 5, tie = 0.98, amp = 0.05, fine = e < 5e-4, r = (k: number) => { const s = Math.sin(o.seed * 91.7 + k * 47.3) * 4375.5; return s - Math.floor(s); };
-  const wide = (y: number) => { const a = sst(y, tie - 0.85, tie), b = 1 - sst(y, tie, h - 0.25); return 1 - 0.56 * Math.min(1, a) * (0.25 + 0.75 * b) * (y < tie ? 1 : 1); };
+  const wide = (y: number) => { if (o.loose) return 0.86 + 0.14 * sst(y, h * 0.55, h) + 0.05 * Math.sin(y * 2.3 + o.seed); const a = sst(y, tie - 0.85, tie), b = 1 - sst(y, tie, h - 0.25); return 1 - 0.56 * Math.min(1, a) * (0.25 + 0.75 * b) * (y < tie ? 1 : 1); };
   const f = (u: number, v: number, out: THREE.Vector3) => { // u across, v up
     const y = v * h, k = wide(y), W = w * k, i = u * F, id = Math.floor(i), pin = sst(y, h - 0.16, h - 0.02), grow = 0.75 + 0.45 * r(id), wander = 0.35 * Math.sin(y * 1.9 + o.seed) * (1 - pin);
     const ph = (i + 0.12 * wander) * Math.PI * 2, sharp = Math.sin(ph) + 0.22 * Math.sin(2 * ph + 0.7), a = amp * (0.75 + 0.6 * (1 - k)) * THREE.MathUtils.lerp(grow, 0.55, pin) * (1 - 0.25 * sst(y, h * 0.5, h));
+    if (o.loose) { // wool: a few deep folds of unequal width run the whole length, soft between, and swing out over the floor
+      const q = (u + 0.045 * Math.sin(u * 9.4 + o.seed * 2.1) * (1 - pin)) * F, j = Math.floor(q), g2 = 0.55 + 0.85 * r(j + 20), p2 = (q + 0.1 * wander) * Math.PI * 2, lift = 1 - sst(y, 0, 0.45), z2 = -0.052 * g2 * (Math.sin(p2) + 0.18 * Math.sin(2 * p2 + r(j) * 5)) * THREE.MathUtils.lerp(1 + 0.35 * lift, 0.5, pin);
+      out.set(side * ((u - 0.5) * W + (w - W) / 2) + Math.cos(p2) * 0.016 * (1 - pin) + side * 0.03 * lift * Math.sin(u * 5 + o.seed), Math.max(0.004, y), z2 - 0.075 * lift * lift * (0.4 + 0.6 * r(j + 7))); return; }
     const x = side * ((u - 0.5) * W + (w - W) / 2) + Math.cos(ph) * 0.012 * (1 - pin); out.set(x, y + (y < 0.05 ? 0.006 * Math.sin(ph * 0.5) : 0), -a * sharp - 0.02 * (1 - sst(y, 0, 0.35)) - 0.03 * (1 - k)); };
   const per = fine ? 14 : 4, us = Array.from({ length: F * per + 1 }, (_, i) => i / (F * per)), vs = fine ? Array.from({ length: 61 }, (_, i) => i / 60) : [0, 0.12, 0.24, 0.315, 0.345, 0.375, 0.47, 0.62, 0.78, 0.94, 1];
   const g = patch(f, 0, 0, { us, vs, dir: [0, 0, -1] }), P = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(P.count * 3), b = new V(); // valleys see less light: known from the fold itself
   for (let i = 0; i < P.count; i++) { const y = P.getY(i), z = P.getZ(i); f(us[Math.floor(i / vs.length)], vs[i % vs.length], b); const mid = -0.03 * (1 - wide(y)) - 0.02 * (1 - sst(y, 0, 0.35)), k = THREE.MathUtils.clamp(0.82 - (z - mid) * 7.5, 0.42, 1.08) * (0.82 + 0.18 * sst(y, 0, 0.4)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.userData.keepColor = true;
   const back = g.clone(); { const ix = back.index!; for (let t = 0; t < ix.count; t += 3) { const a = ix.getX(t + 1); ix.setX(t + 1, ix.getX(t + 2)); ix.setX(t + 2, a); } const N = back.attributes.normal; for (let i = 0; i < N.array.length; i++) N.array[i] *= -1; }
+  if (o.loose) return [cloth(g, color), cloth(back, shadeOf(color, 0.7))];
   const L = [cloth(g, color), cloth(back, shadeOf(color, 0.7))], tx = side * (w - w * wide(tie)) / 2, tw = w * wide(tie) / 2 + 0.012, S = round(0.2, e, 12, 40);
   L.push(cloth(patch((u, v, out) => { const a = u * Math.PI * 2, y = tie + (v - 0.5) * 0.055 + 0.05 * Math.cos(a) * -side * -1; out.set(tx + Math.cos(a) * tw, y, -0.035 + Math.sin(a) * 0.062); }, S, fine ? 4 : 1, { closeU: true }), shadeOf(color, 1.25)));
   return L;

@@ -10,11 +10,15 @@ import { define } from './response';
 import { stoneTexture } from './stone';
 import { armchairParts, bookcaseParts, newelParts } from './assets';
 import type { Piece } from './sculpt';
-import { dressLiving } from './living';
+import { dressLiving, heavy } from './living';
 import { FORGED } from './forged';
+import { blockout } from './blockout';
+import { made as packed } from './pack';
 
 export type Dir = 'A' | 'B' | 'C';
-export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Dir, low: false, q: 1 };
+/** The living room knows more versions: X1…X3 = layout blockouts, D = "a place that remembers". */
+export type Room = Dir | 'D' | 'X1' | 'X2' | 'X3' | 'X4';
+export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();
@@ -50,16 +54,19 @@ export function put(b: Batcher, parts: Piece[], chunk: string, x: number, y0: nu
 class Contents { constructor(private b: Batcher) {} add(...a: Parameters<Batcher['add']>) { const hex = new THREE.Color(a[2] && a[3]).getHexString(); if (a[0] === getKit().M.wood || (a[0] === artMats().timber && hex !== '6e4a2c')) return; this.b.add(...a); } }
 const qOf = () => CHOICE.q;
 const memo = new Map<string, Piece[]>();
-const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) memo.set(k, (p = f())); return p.map((x) => ({ ...x, g: x.g.clone() })).map((x, i) => { x.g.userData = { ...p![i].g.userData }; return x; }); };
+const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) memo.set(k, (p = packed(k, f))); return p.map((x) => ({ ...x, g: x.g.clone() })).map((x, i) => { x.g.userData = { ...p![i].g.userData }; return x; }); };
 
 export function applyChoice() {
   placed.length = 0;
-  STUDY.living = CHOICE.living === 'A' ? null : dressLiving({ level: CHOICE.living });
+  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'X'; STUDY.hearth = null;
+  STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? dressLiving({ level: lr }) : blockout(lr);
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;
   else if (m === 'B') STUDY.part = partB;
   else { const wp = woodPart(woodC); STUDY.part = (mat, geo, mx, color) => { const M = artMats(); return mat === M.stone ? { mat: stoneC(), geo, color } : mat === M.upholstery ? { mat: clothC(), geo, color } : mat === M.brass ? { mat: metalC(), geo, color } : wp(mat, geo, mx, color); }; }
-  STUDY.armchair = ac === 'A' ? null : (c, x, z, y0, yaw, w, d, color) => { put(c.b, parts(`a${ac}${w}${d}${qOf()}${color}`, () => armchairParts({ w, d, color, level: ac as 'B' | 'C', q: ac === 'B' ? 0.42 : qOf() })), c.chunk, x, y0, z, yaw); return true; };
+  STUDY.armchair = ac === 'A' ? null : (c, x, z, y0, yaw, w, d, color) => {
+    if (ac === 'C' && qOf() < 1 && w === 0.88 && d === 0.86 && FORGED.has('chair')) { put(c.b, heavy('chair', 'B', color), c.chunk, x, y0, z, yaw); return true; } // the same chair, already made
+    put(c.b, parts(`a${ac}${w}${d}${qOf()}${color}`, () => armchairParts({ w, d, color, level: ac as 'B' | 'C', q: ac === 'B' ? 0.42 : qOf() })), c.chunk, x, y0, z, yaw); return true; };
   STUDY.bookcase = bc === 'A' ? null : (c, x, z, y0, yaw, w, h, d, palette, mix) => {
     put(c.b, parts(`b${bc}${w}${h}${d}${qOf()}`, () => bookcaseParts({ w, h, d, level: bc as 'B' | 'C', q: bc === 'B' ? 0.4 : qOf() })), c.chunk, x, y0, z, yaw);
     const keep = STUDY.bookcase; STUDY.bookcase = null; const none = { addBox() {}, addOBB() {}, addCircle() {} };

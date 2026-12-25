@@ -6,13 +6,15 @@ import * as THREE from 'three';
 import type { Game } from '../core/game';
 import { LEAN, VE } from '../core/artflags';
 import { getKit } from '../world/kit';
-import { applyChoice, CHOICE, type Dir } from '../studio/variants';
+import { applyChoice, CHOICE, type Dir, type Room } from '../studio/variants';
 import { finishLiving } from '../studio/ambitious';
 import { loadForged } from '../studio/forged';
+import { loadPack } from '../studio/pack';
+import { loadWood } from '../studio/wood';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
-export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Dir; q: number }>;
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; q: number }>;
 const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
   A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
@@ -29,6 +31,10 @@ export const CONFIGS = {
   N: { ...PILOT, name: 'Voorstel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', q: 0.4 } },
   LB: { ...PILOT, name: 'Woonkamer B (efficiënt)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'B', q: 0.4 } },
   LC: { ...PILOT, name: 'Woonkamer C (kwaliteitsgrens)', study: { material: 'C', armchair: 'C', bookcase: 'C', newel: 'C', living: 'C', q: 1 } },
+  X1: { ...PILOT, name: 'Indeling 1: haardkring', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X1', q: 0.4 } },
+  X2: { ...PILOT, name: 'Indeling 2: tegenover elkaar', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X2', q: 0.4 } },
+  X4: { ...PILOT, name: 'Indeling 4: haardkring en lange tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X4', q: 0.4 } },
+  X3: { ...PILOT, name: 'Indeling 3: grote tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X3', q: 0.4 } },
 } satisfies Record<string, Cfg>;
 export type CfgId = keyof typeof CONFIGS;
 
@@ -73,9 +79,11 @@ export function select(c: Cfg) {
   Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', q: 1, low: quality.low }, c.study);
   applyChoice();
 }
+/** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C')) await Promise.all([loadForged(), loadPack(), s.material === 'C' && loadWood(quality.low)]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
-  if (c.study?.living && c.study.living !== 'A') await loadForged();
+  await prepare(c);
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();

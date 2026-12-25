@@ -101,12 +101,22 @@ function paintLayer(out: Uint8Array, at: number, W: number, H: number, layer: La
   }
 }
 
+/** All layers as raw RGBA, computed from scratch. */
+export function makeWood(low: boolean) { const W = low ? 512 : 1024, H = W / 2, d = new Uint8Array(W * H * 4 * LAYERS.length); LAYERS.forEach((l, i) => paintLayer(d, i * W * H * 4, W, H, l)); return { d, W, H }; }
+/** VIS-02G: the same layers from a picture made beforehand (scripts/assets/pack.mjs): colour left, polish right, layers from top to bottom. */
+const shipped: { low?: Uint8Array; high?: Uint8Array } = {};
+export async function loadWood(low: boolean) {
+  const id = low ? 'low' : 'high'; if (shipped[id] || (low ? texLow : texHigh)) return;
+  const r = await fetch(low ? new URL('./wood-low.webp', import.meta.url).href : new URL('./wood-high.webp', import.meta.url).href); if (!r.ok) return; // then it is computed, as before
+  const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), W = low ? 512 : 1024, H = W / 2, cv = document.createElement('canvas'); cv.width = 2 * W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true })!, d = new Uint8Array(W * H * 4 * LAYERS.length);
+  for (let l = 0; l < LAYERS.length; l++) { x.drawImage(im, 0, -l * H); const p = x.getImageData(0, 0, 2 * W, H).data; for (let j = 0, o = l * W * H * 4; j < H; j++) for (let i = 0, a = j * 2 * W * 4, b = a + W * 4; i < W; i++, a += 4, b += 4, o += 4) { d[o] = p[a]; d[o + 1] = p[a + 1]; d[o + 2] = p[a + 2]; d[o + 3] = p[b + 1]; } }
+  im.close(); shipped[id] = d;
+}
 let texLow: THREE.DataArrayTexture | null = null, texHigh: THREE.DataArrayTexture | null = null;
 export function woodTexture(low = false) {
   const had = low ? texLow : texHigh; if (had) return had;
-  const W = low ? 512 : 1024, H = W / 2, d = new Uint8Array(W * H * 4 * LAYERS.length);
-  LAYERS.forEach((l, i) => paintLayer(d, i * W * H * 4, W, H, l));
-  const t = new THREE.DataArrayTexture(d, W, H, LAYERS.length);
+  const W = low ? 512 : 1024, H = W / 2, d = shipped[low ? 'low' : 'high'] ?? makeWood(low).d;
+  const t = new THREE.DataArrayTexture(d as Uint8Array<ArrayBuffer>, W, H, LAYERS.length);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   if (low) texLow = t; else texHigh = t;
   return t;

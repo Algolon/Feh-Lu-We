@@ -559,21 +559,21 @@ export function floorLampV2(w: World, x: number, y0: number, z: number) {
 export function livingRoomV2(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   const k = c.k;
   // rug (calm pattern) on the floor
-  rug(c, 77.4, 86.7, GF + 0.004, 4.2, 5.4, 0, '#ffffff', 'medallion', true);
+  if (!STUDY.livingOwn) rug(c, 77.4, 86.7, GF + 0.004, 4.2, 5.4, 0, '#ffffff', 'medallion', true);
   // seating group facing the fire: sofa (same footprint as before), two armchairs angled in
   // contact shadows sit just above whatever is underneath: the rug (top around GF + 0.030) or the bare floor
   const RUG = { x0: 75.3, x1: 79.5, z0: 84.0, z1: 89.4 };
   const onRug = (x: number, z: number) => x > RUG.x0 - 0.3 && x < RUG.x1 + 0.3 && z > RUG.z0 - 0.3 && z < RUG.z1 + 0.3;
   const fy = (x: number, z: number) => GF + (onRug(x, z) ? 0.033 : 0.004);
   if (!STUDY.living) upholstered(c, sh, 79.0, 86.7, GF, -Math.PI / 2, { width: 2.3, depth: 0.9, seats: 3, color: LIV.sofa, pillows: [LIV.pillowA, LIV.pillowB], shadowY: fy(79.0, 86.7) });
-  c.col.addBoxC(79.0, 86.7, 0.9, 2.6, GF, GF + 0.9); // == furniture.sofa collide() with yaw -PI/2 (swapped)
-  for (const [x, z, yaw] of [[76.4, 83.0, -0.35], [76.4, 90.4, Math.PI + 0.35]] as const) {
+  if (!STUDY.livingOwn) c.col.addBoxC(79.0, 86.7, 0.9, 2.6, GF, GF + 0.9); // == furniture.sofa collide() with yaw -PI/2 (swapped)
+  if (!STUDY.livingOwn) for (const [x, z, yaw] of [[76.4, 83.0, -0.35], [76.4, 90.4, Math.PI + 0.35]] as const) {
     if (!STUDY.living) upholstered(c, sh, x, z, GF, yaw, { width: 0.88, depth: 0.86, seats: 1, color: LIV.chair, shadowY: fy(x, z) });
     c.col.addBoxC(x, z, 1.0, 0.9, GF, GF + 0.9); // == armchair() → sofa(w 1.0) collide(), no swap for these yaws
   }
   // coffee table (with a lower shelf) and the side table carrying the memory photo
   if (!STUDY.living) occasionalTable(c, sh, 77.3, 86.7, GF, 0.9, 1.5, 0.45, 0, true, fy(77.3, 86.7));
-  c.col.addBoxC(77.3, 86.7, 0.9, 1.5, GF, GF + 0.45);
+  if (!STUDY.livingOwn) c.col.addBoxC(77.3, 86.7, 0.9, 1.5, GF, GF + 0.45);
   if (!STUDY.living) occasionalTable(c, sh, 83.9, 92.4, GF, 0.6, 0.6, 0.62, 0);
   c.col.addBoxC(83.9, 92.4, 0.6, 0.6, GF, GF + 0.62);
   // unchanged supporting pieces (bookshelf, plant, painting) — they get contact shadows only
@@ -607,7 +607,7 @@ export function livingRoomV2(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
     for (const z of [83, 90.5]) windowCurtains(c, W, z, Math.PI / 2);
   }
   // South-facing windows need no duplicate dressing: the shared WINDOW-R02 assembly owns it.
-  for (const x of [74, 76.4, 78.8, 81.2, 83.6]) beam(c, x, S0, N);
+  if (!STUDY.livingOwn) for (const x of [74, 76.4, 78.8, 81.2, 83.6]) beam(c, x, S0, N);
   // plastered ceiling between the beams (the bare ceiling was the dark underside of the upstairs floorboards)
   const ceil = projectUV(softBox(E - W, 0.02, N - S0, 0.004, 1), 3);
   new Asm(c.b, c.chunk, (W + E) / 2, LIVING_PLASTER_UNDERSIDE, (S0 + N) / 2, 0).add(k.M.plaster, '#ece3cf', ceil, 0, 0.01, 0);
