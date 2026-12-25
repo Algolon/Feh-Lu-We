@@ -10,7 +10,6 @@ import { softBox } from '../world/artkit';
 import { surface } from '../world/surfaces';
 import { planMatrix, v3 } from '../world/kit';
 import { regionOwned } from '../world/fire';
-import { rug } from '../world/furniture';
 import { GF, CEIL } from '../world/layout';
 import { bakeOcclusion, patch, type Piece } from './sculpt';
 import { put, glazeC, CHOICE } from './variants';
@@ -125,7 +124,9 @@ export function dressPlace(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   // ---- the reading corner, with the photograph on its table
   put1(ao('photoTable', () => F.tableParts({ w: 0.6, d: 0.6, h: 0.62, e, wood: K.oak, drawers: 1 })), 83.9, 92.4, -Math.PI / 2); sh.add(83.9, GF + 0.004, 92.4, 0.86, 0.86, 0, 0.65);
   seat('chair', K.blue, 83.95, 91.15, -Math.PI / 2 - 0.12, 0.88, 0.86, [0.95, 0.95]); put1(heavy('stool', 'B', K.blue), 82.85, 91.0, -Math.PI / 2 + 0.2); solid(82.85, 91.0, 0.46, 0.58, 0.38); sh.add(82.85, GF + 0.004, 91.0, 0.8, 0.66, -Math.PI / 2 + 0.2, 0.8); put1(F.openBook(e, K.forest), 82.85, 91.0, -Math.PI / 2 + 0.5, GF + 0.45); cushion(83.98, 91.24, -Math.PI / 2 - 0.1, K.ochre, 0.6, GF + 0.36, 0.5);
-  light('ve.livingReading', 83.86, lamp('bottle', K.oxblood, 84.07, 92.57, GF + 0.62, 0.92) + 0.1, 92.3, 3.6); rug(c, 82.7, 91.2, GF + 0.004, 3.4, 2.3, 0, '#c9c2ad', 'medallion', true);
+  light('ve.livingReading', 83.86, lamp('bottle', K.oxblood, 84.07, 92.57, GF + 0.62, 0.92) + 0.1, 92.3, 3.6);
+  // one plain weave under the reading corner, quieter than the rug at the fire
+  put1([F.cloth(F.at(softBox(2.9, 0.012, 2.1, 0.005, 1), 0, 0.007, 0), '#8b8468'), F.cloth(F.at(softBox(2.66, 0.004, 1.86, 0.002, 1), 0, 0.0135, 0), '#3f4a3c'), ...[-1, 1].flatMap((q) => V.fringe(2.1, 56, '#cdbd98').map((r) => ({ ...r, g: F.at(r.g, q * 1.45, 0, 0, 0, q * Math.PI / 2, 0) })))], 82.85, 91.2, 0, GF + 0.002);
 
   // ---- the shades glow with the switch
   const all: number[] = [], nn: number[] = []; for (const s of shades) { const t = s.index ? s.toNonIndexed() : s; all.push(...(t.attributes.position.array as Float32Array)); nn.push(...(t.attributes.normal.array as Float32Array)); }

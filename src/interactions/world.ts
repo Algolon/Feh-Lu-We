@@ -366,11 +366,79 @@ export class World {
     }
     return c.open;
   }
+  /** VIS-02F: rooms with solid walls all round, known openings, and what stands wholly outside them (closedRoom). */
+  private closed: { room: string; openings: (Aperture & { door?: string })[]; beyond: { m: THREE.Mesh; r: { on: boolean }; b: PlanBox; bins?: { x0: number; x1: number; from: number }[]; own?: number }[]; was: boolean }[] = [];
+  /** Off = as before VIS-02F (to compare pictures). */
+  static closedRooms = true;
+  /** VIS-02F: seen through panes only, hedges and crowns are drawn one step simpler. */
+  static glassSimple = true;
+  /**
+   * VIS-02F: inside a room with solid walls, the rest of the house shows only through the room's own openings. Meshes
+   * with no triangle in the room are drawn only while an opening in view can show them (the tunnel test of
+   * apertureShows); large merged meshes that lie partly in it are put in two runs, the room's own part first, so the
+   * other part can be left out: same draw call. `sliced` chunks lie behind one doorway and are ordered across it, so
+   * only the strip in the doorway's wedge is drawn. Openings: plan centre, outward normal, half width, optional door.
+   */
+  closedRoom(room: string, box: PlanBox, openings: (Aperture & { door?: string })[], sliced: string[] = []) {
+    const t = new THREE.Box3(), v = new THREE.Vector3(), beyond: World['closed'][number]['beyond'] = [];
+    for (const r of this.regions) {
+      if (r.ext || r.win) continue;
+      for (const o of r.meshes) {
+        const m = o as THREE.Mesh, g = m.geometry, plain = m.isMesh && m.userData.static && !m.userData.detail && !g?.index && !this.sills.some((s) => s.mesh === m);
+        t.setFromObject(m); if (t.isEmpty()) continue;
+        const b: PlanBox = { x0: t.min.x, x1: t.max.x, z0: -t.max.z, z1: -t.min.z, y0: t.min.y, y1: t.max.y };
+        const meets = (p: PlanBox) => p.x1 > box.x0 && p.x0 < box.x1 && p.z1 > box.z0 && p.z0 < box.z1 && p.y1 > box.y0 && p.y0 < box.y1;
+        const at = plain ? g.attributes.position : null, n = at ? at.count / 3 : 0;
+        const order = (key: (p: PlanBox) => number) => { // sort whole triangles by a key, in place
+          const ks = new Float32Array(n), ids = Array.from({ length: n }, (_, i) => i);
+          for (let i = 0; i < n; i++) { t.makeEmpty(); for (let k = 0; k < 3; k++) t.expandByPoint(v.fromBufferAttribute(at!, i * 3 + k)); ks[i] = key({ x0: t.min.x, x1: t.max.x, z0: -t.max.z, z1: -t.min.z, y0: t.min.y, y1: t.max.y }); }
+          ids.sort((p, q) => ks[p] - ks[q] || p - q);
+          for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) { const src = a.array, dst = src.slice(), k = a.itemSize * 3; ids.forEach((q, i) => dst.set(src.subarray(q * k, q * k + k), i * k)); a.array = dst; a.needsUpdate = true; }
+          return ids.map((i) => ks[i]);
+        };
+        if (!meets(b)) {
+          const e: (typeof beyond)[number] = { m, r, b };
+          if (n > 3000 && sliced.includes(m.userData.chunk)) { const ks = order((p) => Math.floor((p.x0 + p.x1) / 2 / 0.5)); const x = g.attributes.position; e.bins = []; ks.forEach((k, i) => { if (i === 0 || k !== ks[i - 1]) e.bins!.push({ x0: Infinity, x1: -Infinity, from: i * 3 }); const l = e.bins!.at(-1)!; for (let j = i * 3; j < i * 3 + 3; j++) { l.x0 = Math.min(l.x0, x.getX(j)); l.x1 = Math.max(l.x1, x.getX(j)); } }); }
+          beyond.push(e);
+        } else if (n > 3000) { const ks = order((p) => (meets(p) ? 0 : 1)), own = ks.lastIndexOf(0) + 1; if (n - own > 1500) beyond.push({ m, r, b, own: own * 3 }); }
+      }
+    }
+    this.closed.push({ room, openings, beyond, was: false });
+  }
+  private updateClosed(eye: THREE.Vector3, cam: THREE.PerspectiveCamera | undefined, glass: () => Aperture[]) {
+    for (const c of this.closed) {
+      const here = World.closedRooms && !!cam && this.hereRoom === c.room; if (!here && !c.was) continue;
+      c.was = here; let show: (Aperture & { door?: string })[] = [];
+      if (here) {
+        const fwd = cam!.getWorldDirection(tmpFwd), yaw = Math.atan2(fwd.x, -fwd.z), level = Math.hypot(fwd.x, fwd.z);
+        // half the view across (wider when looking up or down) and 32 degrees for a turn before the next look
+        const half = level < 0.75 ? Math.PI : Math.atan(Math.tan(THREE.MathUtils.degToRad(cam!.fov / 2)) * cam!.aspect) / level + THREE.MathUtils.degToRad(32);
+        show = c.openings.filter((o) => { if (o.door && !this.doorShows(o.door)) return false; const dx = o.x - eye.x, dz = o.z + eye.z, d = Math.hypot(dx, dz); return d < o.half + 1 || Math.abs(turn(Math.atan2(dx, dz) - yaw)) - Math.asin(Math.min(1, o.half / d)) < half; }).concat(glass());
+      }
+      for (const q of c.beyond) {
+        const seen = here ? show.filter((o) => this.apertureShows(eye, o, q.b, 1.0, 0.6)) : null, on = q.r.on && (!seen || !!q.own || seen.length > 0);
+        q.m.visible = on; q.m.userData.regionOff = !on;
+        if (q.own) q.m.geometry.setDrawRange(0, seen && !seen.length ? q.own : Infinity);
+        if (q.bins && on) {
+          let from = 0, to = Infinity; const o = seen?.length === 1 ? seen[0] : null, e = o ? (eye.x - o.x) * o.nx + (-eye.z - o.z) * o.nz : 0;
+          if (o && o.nz && e < -1.2) { // the strip between the lines through the jambs, for an eye up to 0.4 m to either side
+            const far = 1 + Math.max(...[q.b.z0, q.b.z1].map((z) => (z - o.z) * o.nz)) / (-e - 0.4), h = o.half + 0.25;
+            const x0 = Math.min(o.x - h, eye.x + 0.4 + (o.x - h - eye.x - 0.4) * far) - 0.1, x1 = Math.max(o.x + h, eye.x - 0.4 + (o.x + h - eye.x + 0.4) * far) + 0.1;
+            const show = q.bins.map((b) => b.x1 > x0 && b.x0 < x1), i = show.indexOf(true), j = show.lastIndexOf(true); from = i < 0 ? 0 : q.bins[i].from; to = i < 0 ? 0 : (q.bins[j + 1]?.from ?? Infinity);
+          }
+          q.m.geometry.setDrawRange(from, to === Infinity ? Infinity : to - from);
+        } else if (q.bins) q.m.geometry.setDrawRange(0, Infinity);
+      }
+    }
+  }
   private updateDetail(eye: THREE.Vector3) {
+    // VIS-02F: a clipped hedge seen from inside, over the sill and through the glazing bars: its simplest leaves will do
+    const glazed = World.glassSimple && !!this.glassApertures;
     for (const d of this.details) {
       const dist = d.box.distanceToPoint(eye);
       let at = 0;
       if (World.recover) while (at < d.from.length && dist >= d.from[at] + (d.at > at ? -1 : 0)) at++; // 1 m hysteresis
+      if (glazed && World.recover && String(d.mesh.userData.chunk).startsWith('frontHedge')) at = d.from.length;
       if (at !== d.at) { d.at = at; d.mesh.geometry = d.levels[at]; }
     }
     // cut only well below the lowest sill (the eye may stand on a step or a low bank)
@@ -711,6 +779,7 @@ export class World {
       }
     }
     this.updateDetail(eye);
+    if (World.recover) this.updateClosed(eye, cam, () => (this.rooms ? this.exteriorApertures(eye, cam, this.rooms.portals.filter((p) => p.kind === 'window' && p.seeThrough && this.clearWindowInView(eye, cam, p, new Set([this.hereRoom]), false))) : []));
     for (const v of this.veg) {
       const d = Math.max(0, v.c.distanceTo(eye) - v.r);
       let on = !v.m.userData.regionOff && d < World.VEG_FAR;

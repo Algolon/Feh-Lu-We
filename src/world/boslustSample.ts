@@ -274,7 +274,7 @@ export class TreeBatches {
     const wins = this.w?.outdoorWindows ?? null, wv = this.w?.outdoorWindowsVersion ?? 0;
     if (camPos.distanceTo(this.last) < 0.3 && wv === this.winVersion) return;
     this.last.copy(camPos); this.winVersion = wv;
-    const b = this.batch!;
+    const b = this.batch!, glazed = !!this.w?.glassApertures && (this.w.constructor as typeof World).glassSimple && this.w.hereRoom === 'living'; // VIS-02F: through panes, a crown one step simpler
     for (const it of this.items) {
       const d = it.p.distanceTo(camPos);
       let vis = d < (it.bush ? this.bushFar : this.farDist);
@@ -288,7 +288,7 @@ export class TreeBatches {
       if (vis && this.w?.behindSolid(camPos, it.box)) vis = false; // VIS-02C: wholly behind the house
       // the LOD whose band holds d, with 3 m hysteresis: a tree keeps its current LOD until 3 m past a boundary
       const profile = TREE_LOD_PROFILE;
-      const lod = selectTreeLod(d, it.lod, it.bush || profile.id === 'baseline' ? this.lodDist : profile.distances, it.bush ? 3 : profile.hysteresis);
+      const lod = selectTreeLod(glazed ? d * 1.5 : d, it.lod, it.bush || profile.id === 'baseline' ? this.lodDist : profile.distances, it.bush ? 3 : profile.hysteresis);
       if (lod !== it.lod) { b.setGeometryAt(it.id, this.keys.get(it.key)![lod]); it.lod = lod; }
       if (vis !== it.vis) { b.setVisibleAt(it.id, vis); it.vis = vis; }
     }

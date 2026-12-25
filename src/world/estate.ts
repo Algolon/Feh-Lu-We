@@ -178,6 +178,12 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   // PERF-R03-B: seen from inside only through glass, the outdoors is drawn per mesh within the windows' wedges
   w.windowConstrained(['ground', 'paths', 'wall', 'fence', 'garden', 'grounds', 'forest', 'outdoor', 'hills', 'wick', 'fireCamp', 'well', 'cottage', 'cons', 'glass']);
 
+  // VIS-02F: the living room's walls are solid but for the hall opening, the library door and the windows
+  w.closedRoom('living', { x0: 72.2, x1: 85.1, z0: 80.2, z1: 94.1, y0: -0.1, y1: 3.4 }, [
+    { x: 84.95, z: 88.5, nx: 1, nz: 0, half: 1.6, y0: 0, y1: 2.9, depth: 0.15 },
+    { x: 79, z: 93.95, nx: 0, nz: 1, half: 0.9, y0: 0, y1: 2.5, depth: 0.15 }, // open or shut: there is a crack of light above the leaf
+  ], ['mLib']);
+
   w.spawn = { x: SITES.gate.x, y: 0, z: 3, yaw: 0, pitch: 0.02 };
   w.checkpoints.push(
     { name: 'gate', pose: { x: SITES.gate.x, y: 0, z: 3, yaw: 0, pitch: 0 } },

@@ -5,6 +5,19 @@ import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
+import { MeshoptSimplifier as S } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
+const ERR = 0.0008; // metres: triangles whose loss moves the surface or its shading less than this go
+/** Error-bounded edge collapse on every packed part (position + shading normal + baked shade), offline. */
+async function lighten(head, body) {
+  await S.ready; const pad = (n) => (n + 3) & ~3, out = []; let p = 0;
+  const b = body.buffer.slice(body.byteOffset, body.byteOffset + body.length), pick = (A, src, k, vs) => { const o = new A(vs.length * k); vs.forEach((v, i) => { for (let a = 0; a < k; a++) o[i * k + a] = src[v * k + a]; }); return Buffer.from(o.buffer); };
+  const parts = head.map((e) => { const q = new Int16Array(b, p, e.n * 3); p += pad(e.n * 6); const nr = new Int8Array(b, p, e.n * 3); p += pad(e.n * 3); const sh = new Uint8Array(b, p, e.n); p += pad(e.n); const ix = new Uint16Array(b, p, e.t * 3); p += pad(e.t * 6);
+    const pos = Float32Array.from(q, (v) => v * e.s), a = new Float32Array(e.n * 4), sc = S.getScale(pos, 3); for (let i = 0; i < e.n; i++) { for (let k = 0; k < 3; k++) a[i * 4 + k] = nr[i * 3 + k] / 127; a[i * 4 + 3] = sh[i] / 255; }
+    const r = S.simplifyWithAttributes(Uint32Array.from(ix), pos, 3, a, 4, [0.012 / sc, 0.012 / sc, 0.012 / sc, 0.035 / sc], null, 0, ERR / sc, [])[0], re = new Map(); for (const v of r) if (!re.has(v)) re.set(v, re.size); const vs = [...re.keys()];
+    for (const u of [pick(Int16Array, q, 3, vs), pick(Int8Array, nr, 3, vs), pick(Uint8Array, sh, 1, vs), Buffer.from(Uint16Array.from(r, (v) => re.get(v)).buffer)]) out.push(u, Buffer.alloc(pad(u.length) - u.length));
+    return { ...e, n: vs.length, t: r.length / 3 }; });
+  return { head: parts, body: Buffer.concat(out) };
+}
 export const SOURCES = ['assets.ts', 'families.ts', 'sculpt.ts', 'veluwe.ts', 'place.ts', 'living.ts'];
 const here = (f) => new URL(`../../src/studio/${f}`, import.meta.url), url = process.env.REVIEW_URL ?? 'http://localhost:4180/', cfgs = (process.argv[2] ?? 'LB').split(',');
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -12,8 +25,9 @@ const b64 = `const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i +=
 const open = async () => { const p = await b.newPage({ viewport: { width: 420, height: 200 } }); await p.route(/room.*\.pack|(wood-|prints|rug|lamps).*\.webp/, (r) => r.fulfill({ status: 404 })); await p.goto(url); await p.waitForFunction(() => window.__bench, null, { timeout: 30000 }); return p; };
 const rooms = async () => { const p = await open(); const r = await p.evaluate(`(async () => { ${b64} const B = __bench; await __game.start(false); B.REC.on = true; for (const c of ${JSON.stringify(cfgs)}) await B.apply(B.CONFIGS[c]);
   const L = [...B.REC.out], x = B.pack(L.map(([k, v]) => [k, v.parts])); return { head: x.head, body: b64(x.body), skipped: x.skipped, ms: L.map(([k, v]) => [k, v.ms]) }; })()`);
+  const was = r.head.reduce((n, e) => n + e.t, 0), light = await lighten(r.head, Buffer.from(r.body, 'base64')); r.head = light.head; console.log('triangles', was, '→', r.head.reduce((n, e) => n + e.t, 0));
   const src = createHash('sha256'); for (const f of SOURCES) src.update(readFileSync(here(f)));
-  const h = Buffer.from(JSON.stringify({ src: src.digest('hex').slice(0, 16), parts: r.head })), len = Buffer.alloc(4); len.writeUInt32LE(h.length); const head = Buffer.concat([len, h, Buffer.alloc((4 - ((4 + h.length) % 4)) % 4)]), out = gzipSync(Buffer.concat([head, Buffer.from(r.body, 'base64')]), { level: 9 });
+  const h = Buffer.from(JSON.stringify({ src: src.digest('hex').slice(0, 16), parts: r.head })), len = Buffer.alloc(4); len.writeUInt32LE(h.length); const head = Buffer.concat([len, h, Buffer.alloc((4 - ((4 + h.length) % 4)) % 4)]), out = gzipSync(Buffer.concat([head, light.body]), { level: 9 });
   writeFileSync(here('room.pack'), out); console.log('room.pack', (out.length / 1024).toFixed(0), 'KB,', r.ms.length, 'pieces,', r.head.reduce((n, e) => n + e.t, 0), 'triangles, saves', Math.round(r.ms.reduce((n, x) => n + x[1], 0)), 'ms; not packed:', r.skipped.join(', ') || 'none'); };
 const wood = async (low) => { const p = await open(); const s = await p.evaluate(`(async () => { ${b64} const { d, W, H } = __bench.makeWood(${low}), n = d.length / (W * H * 4), c = document.createElement('canvas'); c.width = 2 * W; c.height = n * H; const x = c.getContext('2d'), im = x.createImageData(2 * W, n * H);
   for (let j = 0; j < n * H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 4, a = j * 2 * W + i, q = (a + W) * 4; for (let k = 0; k < 3; k++) { im.data[a * 4 + k] = d[o + k]; im.data[q + k] = d[o + 3]; } im.data[a * 4 + 3] = im.data[q + 3] = 255; }

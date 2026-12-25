@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { source, seen, weld, simplify } from './forge.mjs';
-const PLAN = { chair: [4700, 1500], sofa: [9000, 2800], pillow: [560, 160], stool: [1200, 420], sideChair: [1900, 640], newel: [3000, 1000] };
+const PLAN = { chair: [4700, 1500], sofa: [9000, 2800], sofaL: [9600, 3000], pillow: [560, 160], stool: [1200, 420], sideChair: [1900, 640], newel: [3000, 1000] };
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const one = async (asset) => { const p = await b.newPage(); await p.goto((process.env.REVIEW_URL ?? 'http://localhost:4180/') + 'studio.html'); await p.waitForFunction(() => window.studio, null, { timeout: 30000 });
   const src = await source(p, asset), keep = await seen(p, src), w = src.map((x, i) => weld(x, keep[i])), out = []; await p.close();
