@@ -36,6 +36,38 @@ describe('VIS-02C behindSolid', () => {
     }
     expect(hidden).toBeGreaterThan(150);
   });
+  it('keeps a tree that shows through two openings in line, and only that one', () => {
+    const w = house(), door = (z: number, x = 90) => ({ door: `d${z}${x}`, x, y: 1.6, z, r: 0.9 }), e = eye(90, 70);
+    w.exteriorDoors.push(door(80)); expect(w.behindSolid(e, boxAt(90, 118, 1, 4))).toBe(true); // one opening shows a room, not the garden
+    const v = house(); v.exteriorDoors.push(door(80), door(110));
+    expect(v.behindSolid(e, boxAt(90, 118, 1, 4))).toBe(false);
+    expect(v.behindSolid(e, boxAt(100, 118, 1, 4))).toBe(true);
+    const u = house(); u.exteriorDoors.push(door(80), door(110, 104)); expect(u.behindSolid(e, boxAt(90, 118, 1, 4))).toBe(true); // not in line
+  });
+  it('lets an inner wall close the view, a doorway in it open it again', () => {
+    const e = eye(90, 70), b = boxAt(90, 118, 1, 4), make = (gap: boolean) => {
+      const w = house(); for (const z of [80, 110]) w.exteriorDoors.push({ door: `d${z}`, x: 90, y: 1.6, z, r: 0.9 });
+      if (gap) { w.col.addBox(72, 89.5, 94.9, 95.1, 0, 3.1, { occludes: true }); w.col.addBox(90.4, 108, 94.9, 95.1, 0, 3.1, { occludes: true }); } else w.col.addBox(72, 108, 94.9, 95.1, 0, 3.1, { occludes: true });
+      return w; };
+    const shut = make(false); expect(shut.behindSolid(e, b)).toBe(false); // not looked at to the end yet: drawn
+    let n = 0; while (!shut.behindSolid(eye(90, 70 - 0.01 * ++n), b) && n < 20); expect(n).toBeLessThan(5);
+    const gap = make(true); for (let k = 0; k < 6; k++) expect(gap.behindSolid(eye(90, 70 - 0.01 * k), b)).toBe(false);
+  });
+  it('never hides a point that a straight line through two openings reaches', () => {
+    const w = house(), s = w.solid!; let seed = 11, through = 0; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const x of [76, 84, 90, 97, 104]) for (const z of [80, 110]) w.exteriorDoors.push({ door: `${x}${z}`, x, y: 1.6, z, r: 0.9 });
+    for (const z of [85, 95, 105]) for (const x of [72, 108]) w.exteriorDoors.push({ door: `${x}${z}`, x, y: 1.6, z, r: 0.9 });
+    for (let i = 0; i < 60000; i++) { // aim from outside through an opening and follow the line out at the other side
+      const a = rnd() * 6.283, d = 20 + rnd() * 25, e = eye(90 + Math.cos(a) * d, 95 + Math.sin(a) * d), o = w.exteriorDoors[Math.floor(rnd() * w.exteriorDoors.length)];
+      if (s.containsPoint(e)) continue;
+      const wall = o.z === 80 || o.z === 110, to = new THREE.Vector3(o.x + (wall ? (rnd() - 0.5) * 1.8 : 0), 0.2 + rnd() * 2.6, -o.z + (wall ? 0 : (rnd() - 0.5) * 1.8)).sub(e), at = (t: number) => e.clone().addScaledVector(to, t);
+      const hit = w.exteriorDoors.some((q) => { if (q === o) return false; const on = q.z === 80 || q.z === 110, t = on ? (-q.z - e.z) / to.z : (q.x - e.x) / to.x, p = at(t); return t > 1 && Math.abs(on ? p.x - q.x : -p.z - q.z) < 0.9 && p.y > 0.2 && p.y < 2.8; });
+      if (!hit) continue;
+      const p = at(1 + (45 + rnd() * 10) / to.length()); if (s.containsPoint(p) || p.y < 0) continue; through++;
+      expect(w.behindSolid(e, new THREE.Box3(p.clone().addScalar(-0.5), p.clone().addScalar(0.5)))).toBe(false);
+    }
+    expect(through).toBeGreaterThan(300);
+  });
   it('is off with shadow maps, inside the house and with the comparison switch', () => {
     const w = house(), b = boxAt(90, 118, 3, 8), e = eye(90, 60);
     w.shadows = true; expect(w.behindSolid(e, b)).toBe(false); w.shadows = false;

@@ -82,6 +82,22 @@ interface Aperture { x: number; z: number; nx: number; nz: number; half: number;
 export interface WallFace { axis: 'x' | 'z'; at: number; out: 1 | -1; lo: number; hi: number; proud: number; from: number; to: number }
 interface PlanBox { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
 
+/** The part of the view a box fills, seen from an eye: plan angle a (0 = the house's middle) and slope e = height / distance. */
+interface Seen { a0: number; a1: number; e0: number; e1: number }
+const newSeen = (): Seen => ({ a0: 0, a1: 0, e0: 0, e1: 0 }), tmpSeen = newSeen(), tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+const overlap = (p: Seen, q: Seen) => p.a0 <= q.a1 && q.a0 <= p.a1 && p.e0 <= q.e1 && q.e0 <= p.e1;
+const turn = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
+/** `ref` = the plan angle that counts as 0. A box around the eye fills the whole view. */
+function seen(o: Seen, eye: THREE.Vector3, b: THREE.Box3, ref: number): Seen {
+  const x0 = b.min.x - eye.x, x1 = b.max.x - eye.x, z0 = b.min.z - eye.z, z1 = b.max.z - eye.z;
+  const near = Math.hypot(Math.max(x0, 0, -x1), Math.max(z0, 0, -z1)), far = Math.hypot(Math.max(-x0, x1), Math.max(-z0, z1));
+  if (near < 1e-3) { o.a0 = o.e0 = -Infinity; o.a1 = o.e1 = Infinity; return o; }
+  const mid = Math.atan2(z0 + z1, x0 + x1), at = turn(mid - ref), y0 = b.min.y - eye.y, y1 = b.max.y - eye.y;
+  o.a0 = Infinity; o.a1 = -Infinity;
+  for (let k = 0; k < 4; k++) { const a = at + turn(Math.atan2(k & 1 ? z1 : z0, k & 2 ? x1 : x0) - mid); if (a < o.a0) o.a0 = a; if (a > o.a1) o.a1 = a; }
+  o.e0 = Math.min(y0 / near, y0 / far); o.e1 = Math.max(y1 / near, y1 / far);
+  return o;
+}
 export class World {
   readonly scene = new THREE.Scene();
   readonly col = new CollisionWorld();
@@ -287,7 +303,64 @@ export class World {
         if (t0 > t1) return false;
       }
     }
+    // the house has windows: a tree may still show through two openings in line, on two sides of it
+    const holes = this.peepholes(eye);
+    if (holes.length) { seen(tmpSeen, eye, b, this.holesRef); for (const h of holes) if (overlap(h, tmpSeen)) return false; }
     return true;
+  }
+  private holesAt = new THREE.Vector3(NaN, 0, 0);
+  private holes: Seen[] = [];
+  private holesRef = 0;
+  private openings: { box: THREE.Box3; side: string }[] | null = null;
+  /**
+   * What the eye could see right through the house: for every two openings on different sides, the part of the view they
+   * share. Doors count as open, inner walls count once clearBetween has looked at that pair: until then the trees are drawn.
+   * Openings are taken 0.35 m larger, for the 0.3 m the camera may move before the trees are tested again.
+   */
+  private peepholes(eye: THREE.Vector3): Seen[] {
+    if (this.holesAt.equals(eye)) return this.holes;
+    this.holesAt.copy(eye); this.holes = [];
+    const s = this.solid!, ref = this.holesRef = Math.atan2((s.min.z + s.max.z) / 2 - eye.z, (s.min.x + s.max.x) / 2 - eye.x);
+    if (!this.openings) {
+      const near = s.clone().expandByScalar(4), list: { box: THREE.Box3; side: string }[] = [];
+      const add = (x: number, y: number, z: number, hx: number, hy: number, hz: number) => {
+        const c = new THREE.Vector3(x, y, -z); if (!near.containsPoint(c)) return;
+        const d: [number, string][] = [[Math.abs(c.x - s.min.x), 'w'], [Math.abs(c.x - s.max.x), 'e'], [Math.abs(c.z - s.min.z), 'n'], [Math.abs(c.z - s.max.z), 's']];
+        list.push({ box: new THREE.Box3().setFromCenterAndSize(c, new THREE.Vector3(hx, hy, hz).multiplyScalar(2)).expandByScalar(0.35), side: d.sort((p, q) => p[0] - q[0])[0][1] });
+      };
+      for (const { aperture: p, kind, a, b } of this.rooms?.portals ?? []) if (kind === 'window' && p && (a === 'out' || b === 'out')) add(p.x, p.y, p.z, p.axis === 'x' ? p.width / 2 : 0.2, p.height / 2, p.axis === 'z' ? p.width / 2 : 0.2);
+      for (const d of this.exteriorDoors) add(d.x, 1.6, d.z, 1.3, 1.5, 1.3); // with fanlight and side lights; open or shut
+      this.openings = list;
+    }
+    const v = this.openings.map((o) => ({ side: o.side, at: seen(newSeen(), eye, o.box, ref) }));
+    const work = { left: 700 }; // sight lines per step of the camera: well under a millisecond
+    for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) {
+      const p = v[i], q = v[j]; if (p.side === q.side || !overlap(p.at, q.at) || !this.clearBetween(i, j, work)) continue;
+      this.holes.push({ a0: Math.max(p.at.a0, q.at.a0), a1: Math.min(p.at.a1, q.at.a1), e0: Math.max(p.at.e0, q.at.e0), e1: Math.min(p.at.e1, q.at.e1) });
+    }
+    return this.holes;
+  }
+  private clear = new Map<number, { k: number; open: boolean }>();
+  private wallsOnly: ReadonlySet<Collider> | null = null;
+  /** Is there a straight line between two openings past the inner walls and floors? Answered once a pair, a few hundred lines at a time. */
+  private clearBetween(i: number, j: number, work: { left: number }) {
+    const key = i * 1024 + j; let c = this.clear.get(key);
+    if (!c) this.clear.set(key, (c = { k: 0, open: false }));
+    if (!this.wallsOnly) { // doors are open, glass is clear, and what is lower than a wall is looked over
+      const doors = new Set<Collider>(this.visualPassThrough); for (const [id, it] of this.byId) if (id.startsWith('door.')) it.ignore?.forEach((d) => doors.add(d));
+      this.wallsOnly = { has: (d: Collider) => doors.has(d) || d.kind !== 'box' || d.maxY - d.minY < 2.2 } as unknown as ReadonlySet<Collider>;
+    }
+    const A = this.openings![i].box, B = this.openings![j].box, W = 9, H = 3, rim = 0.4, all = (W * H) ** 2, at = (b: THREE.Box3, n: number, o: THREE.Vector3) => {
+      const u = (n % W) / (W - 1), v = Math.floor(n / W) / (H - 1), wide = b.max.x - b.min.x >= b.max.z - b.min.z;
+      return o.set(wide ? b.min.x + rim + u * (b.max.x - b.min.x - 2 * rim) : (b.min.x + b.max.x) / 2, b.min.y + rim + v * (b.max.y - b.min.y - 2 * rim), wide ? (b.min.z + b.max.z) / 2 : b.min.z + rim + u * (b.max.z - b.min.z - 2 * rim));
+    };
+    while (!c.open && c.k < all) {
+      if (work.left-- <= 0) return true; // not known yet: draw
+      const n = (c.k * 176) % all; c.k++; // spread over both openings, so an open pair is found early (176 and 729 share no factor)
+      const p = at(A, n % (W * H), tmpA), q = at(B, Math.floor(n / (W * H)), tmpB);
+      c.open = !this.col.segmentBlocked(p.x, p.y, -p.z, q.x, q.y, -q.z, this.wallsOnly) && !this.floorBetween(p.x, p.y, -p.z, q.x, q.y, -q.z);
+    }
+    return c.open;
   }
   private updateDetail(eye: THREE.Vector3) {
     for (const d of this.details) {

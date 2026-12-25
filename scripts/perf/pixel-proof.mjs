@@ -25,7 +25,7 @@ for (let i = pi; i < poses.length; i += pn) {
     for (let h = 0; h < 4; h++) {
       Object.assign(g.player, { x, z, y, velX: 0, velZ: 0 }); g.player.yaw = (h + (i % 5) / 5) * Math.PI / 2; g.player.pitch = [0, 0.12, -0.15, 0.3][(h + i) % 4];
       W.recover = true; for (let k = 0; k < 3; k++) g.tick(0.13);
-      const shot = (on, buf) => { W.recover = on; g.world.updateCulling(g.camera.position, g.camera); g.world.outdoorWindowsVersion++; g.renderer.info.autoReset = true; g.renderer.render(g.world.scene, g.camera); const t = g.renderer.info.render.triangles; gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, buf); return t; };
+      const shot = (on, buf) => { W.recover = on; g.world.scene.traverse((o) => { if (o.isDirectionalLight) o.shadow.needsUpdate = true; }); g.world.updateCulling(g.camera.position, g.camera); g.world.outdoorWindowsVersion++; g.renderer.info.autoReset = true; g.renderer.render(g.world.scene, g.camera); const t = g.renderer.info.render.triangles; gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, buf); return t; };
       const t1 = shot(true, A), t0 = shot(false, B); let px = 0, mx = 0, vis = 0; for (let k = 0; k < n; k += 4) { const d = Math.max(Math.abs(A[k] - B[k]), Math.abs(A[k + 1] - B[k + 1]), Math.abs(A[k + 2] - B[k + 2])); if (d > 4) px++; if (d > 24) vis++; if (d > mx) mx = d; }
       W.recover = true; res.push({ i, h, room, at: [x, y, z].map((v) => +v.toFixed(2)), yaw: +g.player.yaw.toFixed(2), pitch: g.player.pitch, open, t0, t1, px, vis, mx });
     }
