@@ -35,7 +35,7 @@ soms toch. Nu controleert het spel per paar openingen of er langs de binnenmuren
 
 **Tweede fout: draaiende deuren.** De stand van een deur wisselt meteen, het deurblad doet er 0,6 s over. Bij het sluiten verdween alles achter de deur zodra
 het blad begon te draaien (ook in productie), en bij het openen kwam een kamer soms 0,2 s te laat. Het zicht volgt nu het deurblad (`World.ajar`); licht, geluid en
-spel volgen nog steeds de stand. `scripts/perf/door-swing.mjs`, 33 deuren, 1.188 beelden: 227 afwijkend → 4. Die 4 zijn oude fouten in productie, zie paragraaf 6.
+spel volgen nog steeds de stand. `scripts/perf/door-swing.mjs`, 34 deuren, 1.188 beelden: 227 afwijkend → 4. Die 4 zijn oude fouten in productie, zie paragraaf 6.
 
 **Correctie op een eerdere meting.** De eerste rondes "deuren open" hadden in werkelijkheid dichte deuren: het spel schreef bij herladen zijn eigen stand terug.
 Het script opent de deuren nu in het draaiende spel en stopt als dat niet lukt. Alle cijfers hieronder komen van na die correctie.
@@ -159,7 +159,7 @@ extra vorm van C. Het enige duidelijke verschil tussen C en B is de schaduw van 
 | Unittests | 580 van 580, waarvan 42 nieuw. In één bestaande test (`dev04d-d3b2`) is de eis "precies drie deurgebieden" vervallen, omdat er nu meer zijn; `perf-r02` controleert de volledige lijst |
 | Volledige speelronde (`walkthrough`) | Geslaagd: 72 stappen, 31 aanwijzingen. Alleen de looproute bij de verplaatste ingang is bijgewerkt, geen enkele spelcontrole |
 | Spelcontract (objecten, botsing, klikgebieden) | Gelijk aan productie, volledige editie en familie-editie |
-| Renderbudgetten in de browsertest | 22 van 30, productie 18 van 30. Low: alleen het voorplein faalt nog, op 162 tekenopdrachten (grens 150) |
+| Renderbudgetten in de browsertest | 22 van 30, productie 18 van 30. Low: alleen het voorplein faalt nog, op 161 tekenopdrachten (grens 150) |
 | Overige browsertests | 6 fouten, dezelfde 6 als in productie: L1, L4, L5, twee BOSLUST-controles, een kunstkamercontrole |
 | Productiebundel | Geen studiecode en geen gesmeed bestand |
 | Lopen en bedienen in woonkamer B en C (`scripts/living-reach.mjs`) | Alles bereikbaar; vrij vloeroppervlak 157 → 149 m² |
