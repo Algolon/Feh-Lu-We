@@ -30,8 +30,21 @@ vensterbank overgeslagen. Op High wordt de zonneschaduw binnen elk vierde beeld 
 **perf-r03-b.** De branch bepaalt per raam wat buiten zichtbaar is. Dat klopt nog steeds voor het huidige huis. Hij is niet gemerged: alleen de
 code en tests die hierover gaan zijn overgenomen en op de huidige indeling getest.
 
-**Bewijs.** `scripts/perf/pixel-proof.mjs` tekent hetzelfde beeld met en zonder de besparing (`World.recover`). Binnen verschillen hooguit 3 pixels;
-buiten alleen ruis kleiner dan een pixel in klimop en haag.
+**Fout gevonden en hersteld.** De eerste versie sloeg elke boom achter het huis over, maar door twee ramen of open deuren in één lijn zie je die bomen
+soms toch. Nu controleert het spel per paar openingen of er langs de binnenmuren vrij zicht is; zolang dat onbekend is, wordt de boom getekend.
+
+**Bewijs.** `scripts/perf/pixel-proof.mjs` tekent hetzelfde beeld met en zonder de besparing (`World.recover`), op zelfgekozen loopbare plekken in huis en tuin.
+
+| Low, 824 beelden | Zonder | Met |
+|---|---|---|
+| Beelden boven 750k driehoeken | 162 | 16, alle buiten |
+| Mediaan | 573k | 460k |
+| Hoogste | 1.128k | 877k |
+
+- **Binnen** (548 beelden Low, 384 High): geen zichtbaar verschil. Twee keer wijkt een kier van een pixel breed naast een dichte keukendeur af.
+- **Buiten** (276 Low, 96 High): alleen bladkorrel in klimop en hagen op afstand, met dezelfde omtrek; hooguit 0,4% van het beeld. Met de afstandsversies uit blijven
+  er in de 117 afwijkende beelden hooguit 8 pixels verschil over: er ontbreekt dus niets.
+- Een meting met één getal per beeld is hier niet genoeg: de fout met de bomen was maar enkele tientallen pixels groot en kwam pas aan het licht door de beelden te bekijken.
 
 **Andere kostenposten, woonkamer op Low (productie)**
 
@@ -43,8 +56,8 @@ buiten alleen ruis kleiner dan een pixel in klimop en haag.
 | Doorzichtige vlakken | 28 materialen | Vrijwel alleen glas; niet aangeraakt |
 | Zonneschaduw, High | ongeveer de helft van alle driehoeken, ook binnen | Aangepakt, zie boven |
 
-**Wat overblijft.** De bibliotheek wordt van buiten nog heel getekend (107k). Buiten met uitzicht op het bos komen sommige beelden nog boven
-750k; zie de controles onderaan.
+**Wat overblijft.** Achter het huis, met het gebouw en het bos in één blik, komen enkele standpunten nog boven 750k. De bibliotheek wordt van buiten nog
+heel getekend (107k).
 
 ## 2. VIS-02D: hoe maken we mooie vormen
 
@@ -84,6 +97,8 @@ De 60% is dus haalbaar. Bij de trappaal zonder verlies, bij de fauteuil met een 
 
 De generieke tafelfunctie maakt drie verschillende tafels: salontafel, sofatafel en bijzettafel.
 
+![Driehoeken en vorm](img/20-driehoeken.jpg)
+
 ## 3. VIS-02E: de woonkamer
 
 Alleen in de testversie, via één lege haak in `src/core/study.ts`. Code: `src/studio/living.ts`, `ambitious.ts`.
@@ -98,15 +113,51 @@ bestaande staande lamp. Raadsels, voorwerpen, schilderij, klikgebieden en licht 
 
 | | A | Voorstel vorige ronde | B | C |
 |---|---|---|---|---|
-| Driehoeken (duizend) | 458–651 | 480–690 | COSTB | 572–1.420 |
-| Tekenopdrachten | 91–147 | 89–149 | COSTC | 91–152 |
+| Driehoeken (duizend) | 458–651 | 480–690 | 473–740 | 572–1.434 |
+| Tekenopdrachten | 91–147 | 89–149 | 92–148 | 91–152 |
 | Geometrie in geheugen | 250 MB | 268 MB | 284 MB | 468 MB |
+| Driehoeken op High, zonder / met zonneschaduw | 475–651 / 851–1.151 | 532–690 / 947–1.231 | 576–740 / 1.039–1.322 | 1.317–1.434 / 2.507–2.702 |
 
 De tafellampen horen bij de bestaande schakelaar en delen de bestaande drie (Low) of vier (High) lichtplekken: de dichtstbijzijnde brandt echt, van de andere
 gloeit alleen de kap. Dat houdt B goedkoop, maar het licht verschuift dus zachtjes als je door de kamer loopt.
 
 Beweging: vlam, gloed en vuurlicht bewogen al en volgen de instelling voor minder beweging. Gordijnen voor dichte ramen horen stil te hangen, dus daar is niets toegevoegd.
 
+![Dag](img/16-woonkamer-dag.jpg)
+![Avond](img/17-woonkamer-avond.jpg)
+![Dichtbij](img/18-woonkamer-dichtbij.jpg)
+
+**Wat levert het meeste op?** Zelfde standpunt, telkens één stap erbij: het lichtveld alleen is bescheiden, hout en reliëf duidelijk, inrichting met lampen veruit het meest.
+
+![Stap voor stap](img/19-stap-voor-stap.jpg)
+
+**Zichtbaar tijdens het spelen:** lamplicht, lambrisering, gordijnen, indeling, hout. **Alleen van dichtbij:** knopen en naden, deurprofielen, glans op glazuur, en bijna alle
+extra vorm van C. Het enige duidelijke verschil tussen C en B is de schaduw van de lampen bij het buffet.
+
 ## 4. Controles
 
-CHECKS
+| Controle | Uitkomst |
+|---|---|
+| Typecontrole en builds | Schoon |
+| Unittests | 579 van 579, waarvan 41 nieuw. In één bestaande test (`dev04d-d3b2`) is de eis "precies drie deurgebieden" vervallen, omdat er nu meer zijn; `perf-r02` controleert de volledige lijst |
+| Volledige speelronde (`walkthrough`) | Geslaagd: 72 stappen, 31 aanwijzingen. Alleen de looproute bij de verplaatste ingang is bijgewerkt, geen enkele spelcontrole |
+| Spelcontract (objecten, botsing, klikgebieden) | Gelijk aan productie, volledige editie en familie-editie |
+| Renderbudgetten in de browsertest | 21 van 30, productie 18 van 30. Low: voorplein faalt nog op 162 tekenopdrachten (grens 150) |
+| Overige browsertests | 6 fouten, dezelfde 6 als in productie: L1, L4, L5, twee BOSLUST-controles, een kunstkamercontrole |
+| Productiebundel | Geen studiecode en geen gesmeed bestand |
+| Lopen en bedienen in woonkamer B en C (`scripts/living-reach.mjs`) | Alles bereikbaar; vrij vloeroppervlak 157 → 149 m² |
+
+## 5. Besluiten die ik voorleg
+
+1. **VIS-02C als eerste overnemen.** Staat los van het uiterlijk en maakt ruimte. Terugdraaien kan per onderdeel.
+2. **Meten op een echte telefoon** met de knop "Meting: woonkamer A, B en C" in de testversie.
+3. **Woonkamer B verder brengen**, niet C. Daarna dezelfde aanpak voor hal en bibliotheek.
+
+## 6. Tekortkomingen
+
+- Er is niet op een telefoon gemeten.
+- B zit op zijn duurste plek op 740k van 750k. Meer in deze kamer kan pas als er elders iets af gaat.
+- Drie (Low) of vier (High) lampen schijnen tegelijk. In de leeshoek dooft daardoor een wandlamp in de hal.
+- Laden duurt langer: 13 tegen 6 seconden in de testomgeving. Een deel is hout berekenen en kan vooraf.
+- Op High ververst de zonneschaduw binnen vier keer zo zelden. Een deur die opengaat, kan zijn schaduw tot drie beelden later laten volgen.
+- De avond buiten de ramen oogt in alle versies te licht.
