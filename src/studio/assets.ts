@@ -116,6 +116,7 @@ export function bookcaseParts(o: CaseOpts): Piece[] {
   // back: tongued boards of unequal width instead of one sheet
   const bn = full ? Math.max(4, Math.round(w / 0.19)) : Math.round(w / 0.4); let x0 = -w / 2 + 0.03;
   for (let i = 0; i < bn; i++) { const ww = (w - 0.06) / bn; const jw = i === bn - 1 ? w / 2 - 0.03 - x0 : ww * (1 + 0.22 * Math.sin(i * 2.4 + 1)); T(bs(jw - 0.0025, h - 0.12, 0.014, 0.0025), x0 + jw / 2, h / 2, d / 2 - 0.012 - (full ? 0.001 * (i % 2) : 0), dk, 1); x0 += jw; }
+  T(new THREE.BoxGeometry(w - 0.05, h - 0.1, 0.004), 0, h / 2, d / 2 - 0.002, dk, 1); // closed behind the joints
   // sides; stiles and rails of the face frame, set flush in front of the carcass
   for (const s of [-1, 1]) {
     T(bs(0.028, h - 0.02, d - 0.02), s * (w / 2 - 0.016), h / 2, 0.008, wood, 1);

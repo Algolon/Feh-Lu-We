@@ -106,7 +106,8 @@ const change = async (c: Cfg) => {
   await nap(40);
   try { await apply(game, c); current = { ...c }; draw(game); cover.hidden = true; busy = false; label(); resume(game); log.reset(); } catch (e) { busy = false; fail(e); }
 };
-const swap = () => change({ ...(current.field || current.relief || current.sheen || current.joinery ? CONFIGS.A : CONFIGS.B) });
+let last: Cfg = CONFIGS.B; // the button goes back to what was chosen last, not always to the pilot
+const swap = () => { const on = current.field || current.relief || current.sheen || current.joinery; if (on) last = { ...current }; return change({ ...(on ? CONFIGS.A : last) }); };
 
 // ---------------------------------------------------------------- automatic measurement
 type Kind = 'quick' | 'parts' | 'study';
