@@ -78,12 +78,12 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  for (const id of ['MB', 'MC', 'GB', 'GC', 'N', 'LB', 'LC'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   const spots = el('div', 'rv-row');
   for (const p of SPOTS) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B en C', () => void run('room')));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   body.append(live, tests, parts, study, spots, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
@@ -111,12 +111,13 @@ let last: Cfg = CONFIGS.B; // the button goes back to what was chosen last, not 
 const swap = () => { const on = current.field || current.relief || current.sheen || current.joinery; if (on) last = { ...current }; return change({ ...(on ? CONFIGS.A : last) }); };
 
 // ---------------------------------------------------------------- automatic measurement
-type Kind = 'quick' | 'parts' | 'study';
+type Kind = 'quick' | 'parts' | 'study' | 'room';
 type Run = { cfg: CfgId; costs: Cost[]; route?: Frames };
 const PLANS: Record<Kind, CfgId[]> = {
   quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
   study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
+  room: ['A', 'LB', 'LC', 'LB', 'A'],
 };
 async function run(kind: Kind) {
   if (busy) return;
@@ -135,7 +136,7 @@ async function run(kind: Kind) {
       step('Wereld opbouwen'); await nap(40);
       await apply(game, CONFIGS[id]); current = { ...CONFIGS[id] };
       for (const p of SPOTS) { step(p.name); await nap(20); r.costs.push(await cost(game, p)); }
-      if (kind === 'quick') { step('Vaste route'); r.route = await route(game, log); }
+      if (kind === 'quick' || kind === 'room') { step('Vaste route'); r.route = await route(game, log); }
       runs.push(r);
     }
     const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : device(game).resolution !== size0 ? 'Het scherm is tijdens de meting gedraaid of verkleind. Doe de meting opnieuw.' : '';
@@ -152,17 +153,17 @@ function report(kind: string, runs: Run[], problem: string, seconds: number) {
   const ids = [...new Set(runs.map((r) => r.cfg))];
   const mean = (id: CfgId, k: number) => { const m = runs.filter((r) => r.cfg === id).map((r) => r.costs[k].ms); return m.reduce((a, b) => a + b, 0) / m.length; };
   const total = (id: CfgId) => SPOTS.reduce((t, _, k) => t + mean(id, k), 0) / SPOTS.length;
-  const as = runs.filter((r) => r.cfg === 'A'), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
+  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LB' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
   const drift = sum(as[as.length - 1]) / sum(as[0]) - 1; // the same version, first and last: heat and noise
   const result = { soort: kind, datum: new Date().toISOString(), build: BUILD, seconden: seconds, probleem: problem, verloop: +drift.toFixed(3), toestel: device(game), rondes: runs.map((r) => ({ versie: r.cfg, naam: CONFIGS[r.cfg].name, route: r.route, plekken: r.costs.map((c) => ({ ...c, ms: +c.ms.toFixed(2), min: +c.min.toFixed(2), submit: +c.submit.toFixed(2) })) })) };
   (window as unknown as { __result: object }).__result = result;
-  const extra = total('B') / total('A') - 1;
-  msg.textContent = problem || `De pilot kost ${extra >= 0 ? `${Math.round(extra * 100)}% meer` : `${Math.round(-extra * 100)}% minder`} rekentijd per beeld`;
-  sub.textContent = `${f1(total('A'))} → ${f1(total('B'))} ms gemiddeld. Verloop tijdens de meting: ${Math.round(drift * 100)}%${Math.abs(drift) > 0.1 ? ', dus laat je telefoon afkoelen en meet nog eens' : ''}.`;
+  const extra = total(to) / total(base) - 1;
+  msg.textContent = problem || `${CONFIGS[to].name} kost ${extra >= 0 ? `${Math.round(extra * 100)}% meer` : `${Math.round(-extra * 100)}% minder`} rekentijd per beeld`;
+  sub.textContent = `${f1(total(base))} → ${f1(total(to))} ms gemiddeld. Verloop tijdens de meting: ${Math.round(drift * 100)}%${Math.abs(drift) > 0.1 ? ', dus laat je telefoon afkoelen en meet nog eens' : ''}.`;
   const t = el('table'), head = el('tr'); head.append(el('th', '', 'ms per beeld'), ...ids.map((i) => el('th', '', CONFIGS[i].name))); t.append(head);
   SPOTS.forEach((p, k) => { const tr = el('tr'); tr.append(el('td', '', p.name), ...ids.map((i) => el('td', '', f1(mean(i, k))))); t.append(tr); });
   const routes = (id: CfgId) => runs.filter((r) => r.cfg === id && r.route).map((r) => r.route!);
-  if (kind === 'quick') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95]] as const) {
+  if (kind === 'quick' || kind === 'room') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95]] as const) {
     const tr = el('tr'); tr.append(el('td', '', n), ...ids.map((i) => el('td', '', f1(routes(i).reduce((a, r) => a + g(r), 0) / routes(i).length)))); t.append(tr);
   }
   table.replaceChildren(t);
