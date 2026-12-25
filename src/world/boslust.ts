@@ -29,7 +29,8 @@ const DOOR_X = 63, DOOR_Z = 18.2;
 
 export function buildBoslust(w: World, g: GameApi, c: Ctx, u: Ctx, veg: Vegetation) {
   cut(w, c, veg);
-  entrance(w, g, c, u);
+  // SHELL-R01: the headwall is also the hut's own north wall, so it is a region of its own (estate.ts: outdoors + the rooms behind it)
+  entrance(w, g, { ...c, chunk: 'hutFront' }, u);
   underground(w, g, u);
   w.checkpoints.push(
     { name: 'boslust', pose: { x: DOOR_X, y: 0, z: 13.5, yaw: 0, pitch: 0 } },

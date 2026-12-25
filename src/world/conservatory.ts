@@ -385,7 +385,7 @@ export function buildConservatory(w: World, g: GameApi, c: Ctx) {
   makePickup(w, g, { id: 'pk.tableSeal', item: 'tableSeal', obj: seal, available: () => !!g.state.open['cab.upper'], hit: [0.3, 0.3, 0.3] });
 
   // ---------------------------------------------------------------- barrel sauna (outside, to the right)
-  buildSauna(w, g, c);
+  buildSauna(w, g, { ...c, chunk: 'sauna' }); // SHELL-R01: its floor, benches, stove and lamp belong to the sauna too, not only to the glass room
 
   // Optional inspection vignette on the grass at the south-facing glass facade.
   buildSerreAirco(w, g);

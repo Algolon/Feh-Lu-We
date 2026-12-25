@@ -162,9 +162,11 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   w.roomRegion(['mB'], basementRooms);
   w.roomRegion(['ug'], ugRooms);
   w.roomRegion(['cons', 'glass'], ['cons', 'out', 'corridor'], 95);
+  w.roomRegion(['sauna'], ['cons', 'out', 'corridor', 'sauna'], 95); // SHELL-R01
   w.roomRegion(['cottageIn'], ['cottageEntry', 'cottageRoom'], Infinity, 25);
   w.roomRegion(['cottage'], ['out', 'cottageEntry', 'cottageRoom'], 75); // a landmark across the lake: visible from the terrace and the lawn
   w.roomRegion(['ground', 'paths', 'wall', 'fence', 'garden', 'grounds', 'forest', 'outdoor', 'hills'], ['out', 'cons', 'sauna', 'shed', 'cottageEntry', 'cottageRoom']);
+  w.roomRegion(['hutFront'], ['out', 'cons', 'sauna', 'shed', 'cottageEntry', 'cottageRoom', 'hut', 'descent', 'entry', 'passage']); // SHELL-R01: the BOSLUST headwall, seen from both sides
   w.roomRegion(['wick'], ['out', 'cons', 'sauna', 'shed', 'cottageEntry', 'cottageRoom'], 40);
   for (const ch of ['fireCamp', 'well']) w.roomRegion([ch], ['out', 'shed'], 55); // DEV-04B hero places // DEV-04A: the enclosed wickerman clearing (screened by woodland: drawn within ~47 m of its centre)
 

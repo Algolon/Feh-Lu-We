@@ -122,7 +122,7 @@ export const PORTALS: PortalDef[] = [
   P('route', 'tunnel2', 'door', 'door.tunnelManor'), P('tunnel2', 'tunnel', 'arch'), P('tunnel', 'gathering', 'door', 'door.tunnelGathering'),
   P('gathering', 'passage', 'door', 'door.gathering'), P('passage', 'entry', 'arch'), P('entry', 'descent', 'arch'),
   P('descent', 'hut', 'arch'), P('hut', 'out', 'door', 'door.boslust'),
-  P('sauna', 'out', 'door', 'door.sauna'), P('shed', 'out', 'door', 'door.shed'),
+  P('sauna', 'out', 'door', 'door.sauna', true), P('shed', 'out', 'door', 'door.shed'),
   P('cottageEntry', 'out', 'door', 'door.cottage'), P('cottageEntry', 'cottageRoom', 'arch'),
   // Decorative/non-facade windows remain opaque until their architecture is reviewed.
   ...['landing', 'cottageEntry', 'cottageRoom'].map(r => P(r, 'out', 'window')),
