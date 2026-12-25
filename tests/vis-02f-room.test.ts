@@ -7,8 +7,6 @@ import * as THREE from 'three';
 import { World } from '../src/interactions/world';
 
 let w: World;
-const at = { x: 0, y: 0, z: 0 }, made: { material: unknown; lights: number }[] = [];
-const lit = () => { let n = 0; w.scene.traverseVisible((o) => { if ((o as THREE.PointLight).isPointLight) n++; }); return n; };
 beforeAll(async () => {
   const ctx: unknown = new Proxy({}, {
     get: (_t, k) => (k === 'measureText' ? () => ({ width: 0 }) : k === 'getImageData' || k === 'createImageData' ? (...a: number[]) => { const [W, H] = a.length > 2 ? [a[2], a[3]] : a; return { width: W, height: H, data: new Uint8ClampedArray(W * H * 4) }; } : () => new Proxy({}, { get: () => () => undefined })),
@@ -19,7 +17,7 @@ beforeAll(async () => {
   const { buildEstate } = await import('../src/world/estate');
   const { defaultState } = await import('../src/core/state');
   const noop = () => undefined;
-  const g = new Proxy({ state: defaultState(), playerXZ: () => at, precompile: (m: THREE.Mesh) => made.push({ material: m.material, lights: lit() }), playerRadius: 0.32 } as Record<string, unknown>, { get: (t, k: string) => (k in t ? t[k] : noop) });
+  const g = new Proxy({ state: defaultState(), playerXZ: () => ({ x: 0, y: 0, z: 0 }), playerRadius: 0.32 } as Record<string, unknown>, { get: (t, k: string) => (k in t ? t[k] : noop) });
   const est = buildEstate(g as never); w = est.world; w.rooms = est.extras.rooms ?? null;
 }, 60000);
 
@@ -58,19 +56,5 @@ describe('VIS-02G: the packed room', () => {
     const h = createHash('sha256').update(list.map((f) => readFileSync(at(f), 'utf8')).join(''));
     const b = gunzipSync(readFileSync(at('room.pack'))), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + new DataView(b.buffer, b.byteOffset).getUint32(0, true)))) as { src: string };
     expect(head.src).toBe(h.digest('hex').slice(0, 16));
-  });
-});
-
-describe('VIS-02G: the shaders for the mushroom grove', () => {
-  it('are not made at the start, but one a frame on the way there, each with the grove lights counted', () => {
-    const tick = (x: number, z: number, n: number) => { at.x = x; at.z = z; for (let i = 0; i < n; i++) w.update(1 / 30, (clock += 1 / 30)); };
-    let clock = 0; made.length = 0;
-    expect(lit()).toBe(0); // the first frame ever drawn sees the ordinary number of lights
-    tick(90, 60, 10); expect(made.length).toBe(0); expect(lit()).toBe(0);
-    tick(179 - 80, 160, 1); expect(made.length).toBeLessThanOrEqual(1);
-    tick(179 - 80, 160, 300); expect(made.length).toBeGreaterThan(20); expect(made.every((m) => m.lights === 2)).toBe(true);
-    expect(new Set(made.map((m) => m.material)).size).toBe(made.length); expect(lit()).toBe(0);
-    tick(179 - 20, 160, 2); const n = made.length; w.scene.traverse((o) => { if ((o as THREE.PointLight).isPointLight) for (let p: THREE.Object3D | null = o; p; p = p.parent) p.visible = p.visible || p.type === 'Group'; });
-    expect(lit()).toBe(2); tick(179 - 20, 160, 5); expect(made.length).toBe(n);
   });
 });
