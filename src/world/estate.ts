@@ -41,6 +41,7 @@ import { pressLantern } from '../puzzles/rules';
 import { addClue } from '../core/state';
 import { drawSymbol, SYMBOLS } from '../content/symbols';
 import { mulberry32 } from '../core/rng';
+import { CLIMBERS_CHUNK } from './exteriorGreenery';
 import { estateRooms } from './roomdefs';
 import { ESTATE, SITES, DRIVEWAY, TERRACE, GF, HILL, WOODS, lakeQ, COTTAGE_PAD, WELLNESS } from './layout';
 import { FOREST_PATHS, TCELL, TERRAIN_DIMS, gridAt, gridHeight, inHole, terrainHeight, walkHeight, entranceMound } from './terrain';
@@ -135,7 +136,10 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   // whole-room culling: chunks are shown only while one of their rooms can be seen from the player's room
   const R = estateRooms();
   // Keep dense clipped hedge leaves out of distant woodland views and unrelated coarse garden batches.
-  for(const chunk of ['frontHedge.left','frontHedge.right'])w.roomRegion([chunk],['out',...R.rooms.map(r=>r.id)],25);
+  // PERF-R03-A: the front hedges and the wall climbers are exterior regions: drawn from outside within their distance
+  // (hedges 25 m, climbers 130 m as the manor shell), from inside only through a door or window that shows them
+  for(const chunk of ['frontHedge.left','frontHedge.right'])w.exteriorRegion([chunk],25);
+  w.exteriorRegion([CLIMBERS_CHUNK], 130);
   const manorRooms = R.rooms.filter((r) => r.floor === 'g' || r.floor === 'u' || r.floor === 'a').filter((r) => r.x0 >= 72 && r.x1 <= 116 && r.id !== 'cons').map((r) => r.id);
   const atticRooms = ['atticLanding', 'atticCommon', 'atticStore', 'atticLookout'];
   const basementRooms = ['bstair', 'bLobby', 'archive', 'boiler', 'route', 'tunnel2', 'tunnel'];
@@ -150,11 +154,11 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   w.roomRegion(['mHall'], ['entryExtension', 'vestibule', 'hall', 'living', 'lobby', 'billiard', 'frontGalleryExt', 'frontGallery', 'walkway', 'landing'], Infinity, IN_FAR);
   w.roomRegion(['mLiv'], ['entryExtension', 'vestibule', 'hall', 'living', 'lobby', 'library', 'frontGalleryExt', 'frontGallery', 'walkway', 'landing'], Infinity, 0); // DEV-04B split from mHall: never from outside
   w.roomRegion(['mBil'], ['billiard', 'lobby', 'bstair'], Infinity, IN_FAR); // DEV-04B split from mHall (the stair box overlaps the billiard room's south strip)
-  w.roomRegion(['mLib'], ['library', 'libGallery'], Infinity, IN_FAR); // DEV-03: drawn when the library itself is visible (its doors open), not whenever the living room or lobby is
+  w.roomRegion(['mLib'], ['library', 'libGallery'], Infinity, IN_FAR, ['door.library', 'door.livLib', 'door.libGallery']); // DEV-03: drawn when the library itself is visible (its doors open), not whenever the living room or lobby is; PERF-R02: from another room only while one of its three doorways is seen through (its other openings are windows)
   w.roomRegion(['mWing'], ['dining', 'kitchen', 'corridor', 'workshop', 'pantry', 'utility', 'guestWC', 'lobby'], Infinity, IN_FAR);
   w.roomRegion(['mServ'], ['corridor', 'workshop', 'pantry', 'utility'], Infinity, IN_FAR); // DEV-04B split from mWing
   w.roomRegion(['mUp'], ['frontGalleryExt', 'frontGallery', 'walkway', 'landing', 'libGallery', 'reis', 'sterren', 'bath', 'ucorr', 'study', 'botanic', 'storage', 'library', 'linen', 'rearNook', 'rearNookEast', 'atticStair'], Infinity, IN_FAR);
-  w.roomRegion(['mUpE'], ['study', 'botanic', 'linen'], Infinity, IN_FAR); // DEV-04B split from mUp (D3-b2: the guest room moved to mUpG)
+  w.roomRegion(['mUpE'], ['study', 'botanic', 'linen'], Infinity, IN_FAR, ['door.study', 'door.botanic', 'door.linen']); // DEV-04B split from mUp (D3-b2: the guest room moved to mUpG); PERF-R02: from another room only while one of its doorways is seen through
   w.roomRegion(['mUpR'], ['reis'], Infinity, IN_FAR, ['door.reis']); // DEV-04D D3-b2: the Reiskamer, drawn only while it is visible (release: and its doorway seen through)
   w.roomRegion(['mUpS'], ['sterren'], Infinity, IN_FAR, ['door.sterren']); // DEV-04D release: the Sterrenkamer split from mUpR (the rooms share no door)
   w.roomRegion(['mUpG'], ['storage'], Infinity, IN_FAR, ['door.storage']); // DEV-04D D3-b2: the north guest room, drawn only while it is visible (release: and its doorway seen through)
@@ -167,6 +171,8 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   w.roomRegion(['ground', 'paths', 'wall', 'fence', 'garden', 'grounds', 'forest', 'outdoor', 'hills'], ['out', 'cons', 'sauna', 'shed', 'cottageEntry', 'cottageRoom']);
   w.roomRegion(['wick'], ['out', 'cons', 'sauna', 'shed', 'cottageEntry', 'cottageRoom'], 40);
   for (const ch of ['fireCamp', 'well']) w.roomRegion([ch], ['out', 'shed'], 55); // DEV-04B hero places // DEV-04A: the enclosed wickerman clearing (screened by woodland: drawn within ~47 m of its centre)
+  // PERF-R03-B: seen from inside only through glass, the outdoors is drawn per mesh within the windows' wedges
+  w.windowConstrained(['ground', 'paths', 'wall', 'fence', 'garden', 'grounds', 'forest', 'outdoor', 'hills', 'wick', 'fireCamp', 'well', 'cottage', 'cons', 'glass']);
 
   w.spawn = { x: SITES.gate.x, y: 0, z: 3, yaw: 0, pitch: 0.02 };
   w.checkpoints.push(

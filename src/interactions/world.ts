@@ -74,6 +74,10 @@ const tmpFwd = new THREE.Vector3(), tmpTo = new THREE.Vector3();
 const DOOR_SAMPLES: [number, number][] = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]];
 /** A region doorway (plan centre; `n` = the plan direction into the region's room, found on first use). */
 interface RegionDoor { door: string; x: number; y: number; z: number; r: number; n?: [number, number] | null }
+/** An exterior opening in plan: centre, outward normal, half width, and its height range (world y). */
+interface Aperture { x: number; z: number; nx: number; nz: number; half: number; y0: number; y1: number; depth: number }
+/** A bounding box in plan coordinates (x east, z north) with its world height range. */
+interface PlanBox { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
 
 export class World {
   readonly scene = new THREE.Scene();
@@ -101,7 +105,7 @@ export class World {
   /** Room-based visibility (estate): regions are static chunks that belong to a set of rooms ('out' = outdoors). */
   rooms: RoomGraph | null = null;
   isOpen: (door: string) => boolean = () => false;
-  private regions: { meshes: THREE.Object3D[]; rooms: Set<string>; on: boolean; far: number; outFar: number; sph: THREE.Sphere; shade?: boolean; doors?: RegionDoor[] }[] = [];
+  private regions: { meshes: THREE.Object3D[]; rooms: Set<string>; on: boolean; far: number; outFar: number; sph: THREE.Sphere; shade?: boolean; doors?: RegionDoor[]; ext?: PlanBox[]; win?: (PlanBox | null)[]; meshOn?: boolean[] }[] = [];
   visibleRooms = new Set<string>(['out']);
   hereRoom = 'out';
   constructor(public readonly id: SceneId) {}
@@ -182,6 +186,115 @@ export class World {
     this.regions.push({ meshes, rooms: new Set(rooms), on: true, far, outFar, sph, doors: ds?.length === doors?.length ? ds : undefined });
   }
   /**
+   * PERF-R03-A: an exterior region (plants on or against the house's own walls). From outside it is drawn within `far`,
+   * as before. From inside, it is drawn only while an exterior aperture that can show it is in view: an open (or glass)
+   * exterior door, or a clear window, that passes the usual view-cone and line-of-sight tests (World.outdoorInView,
+   * World.clearWindowInView), with the region's plan footprint inside the wedge the eye sees through that aperture.
+   * The wedge is widened by 0.5 m either side and 0.1 m above and below; a window is a tunnel through the wall, only
+   * ±0.15 m deep here (the manor walls are 0.4 m thick); all conservative. The glass room counts as outdoors.
+   */
+  exteriorRegion(chunks: string[], far = Infinity) {
+    this.roomRegion(chunks, ['out'], far);
+    const r = this.regions[this.regions.length - 1];
+    const plan = (b: THREE.Box3): PlanBox => ({ x0: b.min.x, x1: b.max.x, z0: -b.max.z, z1: -b.min.z, y0: b.min.y, y1: b.max.y });
+    // a mesh may list the world boxes of its separate parts (userData.visibilityBoxes, e.g. one per climber site; the
+    // meshes of one group, one per material, share the same list: each list is used once)
+    const lists = new Set<THREE.Box3[]>();
+    r.ext = r.meshes.flatMap((m) => {
+      const list = m.userData.visibilityBoxes as THREE.Box3[] | undefined;
+      if (list) { if (lists.has(list)) return []; lists.add(list); return list.map(plan); }
+      const b = new THREE.Box3().expandByObject(m);
+      return b.isEmpty() ? [] : [plan(b)];
+    });
+  }
+  /**
+   * PERF-R03-B: outdoor regions whose meshes are culled per mesh while the outdoors is seen ONLY through glass (inside,
+   * no exterior door or glass door in view: World.outdoorInView). Each mesh is then drawn only while its bounds lie in
+   * the wedge the eye sees through one of the clear windows of a reachable room in the view cone (World.clearWindowInView
+   * without its sampled line of sight, which can miss a sliver of glass), tested as
+   * for exterior regions (apertureShows: the opening as a tunnel through the wall, plan and height) with margins for
+   * the eye's movement between culling updates. No distance limit: a mesh in a window's wedge is drawn at any range.
+   * With an exterior door in view, outside, or in the glass room, every mesh follows its region as before.
+   */
+  windowConstrained(chunks: string[]) {
+    const box = new THREE.Box3();
+    for (const r of this.regions) {
+      if (r.ext || !r.meshes.some((m) => chunks.includes(m.userData.chunk) || chunks.includes(m.userData.region))) continue;
+      r.win = r.meshes.map((m) => {
+        box.makeEmpty().expandByObject(m);
+        return box.isEmpty() ? null : { x0: box.min.x, x1: box.max.x, z0: -box.max.z, z1: -box.min.z, y0: box.min.y, y1: box.max.y };
+      });
+      r.meshOn = r.meshes.map(() => r.on);
+    }
+  }
+  /** PERF-R03-B: the clear windows in view while the outdoors is seen only through glass (else null). */
+  glassApertures: Aperture[] | null = null;
+  private glassKey = '';
+  /**
+   * PERF-R03-B: through glass only, can one of the windows in view show this object (world position of its base,
+   * bounding radius)? Its box is ± r across and from r below to 2 r above the base (a crown above its foot), with the
+   * window-constrained margins. Always true while the outdoors is not seen through glass only.
+   */
+  glassShows(eye: THREE.Vector3, p: THREE.Vector3, r: number) {
+    const a = this.glassApertures;
+    if (!a) return true;
+    const b = { x0: p.x - r, x1: p.x + r, z0: -p.z - r, z1: -p.z + r, y0: p.y - r, y1: p.y + 2 * r };
+    return a.some((q) => this.apertureShows(eye, q, b, 1.0, 0.6));
+  }
+  /** The exterior apertures in view from inside (plan centre, outward normal, half width); see exteriorRegion. */
+  private exteriorApertures(eye: THREE.Vector3, cam: THREE.PerspectiveCamera | undefined, clearWindows: PortalDef[], anyDoor = false) {
+    const out: Aperture[] = [];
+    if (!this.rooms) return out;
+    for (const p of clearWindows) {
+      const a = p.aperture!, room = this.rooms.get(p.a === 'out' ? p.b : p.a);
+      if (!room) continue;
+      out.push({ x: a.x, z: a.z, nx: a.axis === 'z' ? Math.sign(a.x - (room.x0 + room.x1) / 2) : 0, nz: a.axis === 'x' ? Math.sign(a.z - (room.z0 + room.z1) / 2) : 0, half: a.width / 2, y0: a.y - a.height / 2, y1: a.y + a.height / 2, depth: 0.15 });
+    }
+    for (const d of this.exteriorDoors) {
+      if (d.door && !d.seeThrough && !this.isOpen(d.door)) continue;
+      // PERF-R03-B (anyDoor): every open doorway in line of sight within 60 m, in any direction, as the tree cones
+      // (outdoorWindows) take them: a turn can bring one into view before the next cull
+      if (anyDoor ? !this.doorSeen(eye, d, 60) : !this.outdoorInView(eye, cam, 26, false, d.door)) continue;
+      const p = this.rooms.portals.find((q) => q.door === d.door);
+      // the house side of the opening (a glass room's door: the room it leads from)
+      const side = p && [p.a, p.b].find((id) => id !== 'out' && !this.rooms!.portals.some((q) => q.kind === 'glass' && (q.a === id || q.b === id)));
+      const n = side ? this.doorInward({ door: d.door, x: d.x, y: d.y, z: d.z, r: d.r }, new Set([side])) : null;
+      // unknown orientation: every direction (conservative)
+      if (!n) { out.push({ x: d.x, z: d.z, nx: 0, nz: 0, half: Infinity, y0: -Infinity, y1: Infinity, depth: 0 }); continue; }
+      // a door's height is not recorded: its leaf centre ± 1.5 m (conservative)
+      out.push({ x: d.x, z: d.z, nx: -n[0], nz: -n[1], half: d.r, y0: d.y - 1.5, y1: d.y + 1.5, depth: 0 });
+    }
+    return out;
+  }
+  /** Can the eye see any of the box through this aperture (the wedge from the eye through its width and height)? */
+  private apertureShows(eye: THREE.Vector3, a: Aperture, b: PlanBox, mw = 0.5, mh = 0.1) {
+    if (a.half === Infinity || (a.nx === 0 && a.nz === 0)) return true;
+    const ex = eye.x, ez = -eye.z, tx = -a.nz, tz = a.nx;
+    const eu = (ex - a.x) * a.nx + (ez - a.z) * a.nz, ev = (ex - a.x) * tx + (ez - a.z) * tz;
+    if (eu > -0.05) return true; // the eye is in the opening (or beyond it)
+    let u0 = Infinity, u1 = -Infinity;
+    // where the eye's rays to the box corners cross the plane at depth p (the opening's inner and outer faces)
+    const across = (p: number) => {
+      let lo = Infinity, hi = -Infinity;
+      for (const cx of [b.x0, b.x1]) for (const cz of [b.z0, b.z1]) {
+        const u = Math.max((cx - a.x) * a.nx + (cz - a.z) * a.nz, p + 0.02), v = (cx - a.x) * tx + (cz - a.z) * tz;
+        const vc = ev + ((v - ev) * (p - eu)) / (u - eu);
+        if (vc < lo) lo = vc; if (vc > hi) hi = vc;
+      }
+      return lo <= a.half + mw && hi >= -a.half - mw;
+    };
+    let behind = false;
+    for (const cx of [b.x0, b.x1]) for (const cz of [b.z0, b.z1]) { const u = (cx - a.x) * a.nx + (cz - a.z) * a.nz; if (u > 0) { if (u < u0) u0 = u; if (u > u1) u1 = u; } else behind = true; }
+    // a box that straddles the opening's plane reaches right up to the glass: its nearest depth beyond it is ~0
+    if (behind && u0 !== Infinity) u0 = 0.02;
+    // behind the opening, or outside its width at either face of the wall
+    if (u0 === Infinity || !across(-a.depth) || !across(a.depth)) return false;
+    // height: the rays through the opening's bottom and top edges, at the box's nearest and farthest depth beyond it
+    let yb = Infinity, yt = -Infinity;
+    for (const u of [u0, u1]) { const k = (u - eu) / -eu; yb = Math.min(yb, eye.y + (a.y0 - eye.y) * k); yt = Math.max(yt, eye.y + (a.y1 - eye.y) * k); }
+    return yb - mh <= b.y1 && yt + mh >= b.y0;
+  }
+  /**
    * A region doorway that is open, in the cone round the view and seen through: sight lines from the eye through points
    * of the opening (across its width, at three heights), carried 0.35 m on into the room, must be clear of walls, closed
    * doors and the walkable floors (an upstairs doorway is not seen from the ground floor through the gallery's floor;
@@ -260,21 +373,35 @@ export class World {
   /** WINDOW-R01: both sides of a physically open window, limited by actual aperture, view cone and LOS.
    * The glass collider remains solid for movement and picking; only these visual rays skip it.
    */
-  private clearWindowInView(eye: THREE.Vector3, cam: THREE.PerspectiveCamera | undefined, portal: PortalDef, reachable: ReadonlySet<string>) {
+  /**
+   * PERF-R03-B: a window whose opening runs along a reachable room's wall (the upstairs botanic room's west window
+   * reaches 0.3 m past the study partition: it is seen from the study through the corner) counts for the wedges too.
+   */
+  private besideReachable(p: NonNullable<PortalDef['aperture']>, reachable: ReadonlySet<string>) {
+    const h = p.width / 2, x0 = p.axis === 'x' ? p.x - h : p.x, x1 = p.axis === 'x' ? p.x + h : p.x;
+    const z0 = p.axis === 'z' ? p.z - h : p.z, z1 = p.axis === 'z' ? p.z + h : p.z, wall = 0.4;
+    return !!this.rooms?.rooms.some((r) => reachable.has(r.id) && p.y >= r.y0 && p.y <= r.y1
+      && x1 > r.x0 - wall && x0 < r.x1 + wall && z1 > r.z0 - wall && z0 < r.z1 + wall
+      // the opening itself must lie beside the room, not only touch its corner
+      && (p.axis === 'x' ? Math.min(x1, r.x1) - Math.max(x0, r.x0) > 0.05 : Math.min(z1, r.z1) - Math.max(z0, r.z0) > 0.05));
+  }
+  private clearWindowInView(eye: THREE.Vector3, cam: THREE.PerspectiveCamera | undefined, portal: PortalDef, reachable: ReadonlySet<string>, los = true) {
     const p = portal.aperture;
     // Do not require the camera to already be INSIDE this window's room: a kitchen
     // window must remain transparent when seen through the dining/kitchen arch.
     // Limit candidates to rooms reachable via OPEN interior portals (no glass/window
     // shortcuts), then retain the aperture cone + physical LOS below.
     const windowRoom = portal.a === 'out' ? portal.b : portal.a;
-    if (!cam || !portal.seeThrough || !p || (this.hereRoom !== 'out' && !reachable.has(windowRoom))) return false;
+    if (!cam || !portal.seeThrough || !p || (this.hereRoom !== 'out' && !reachable.has(windowRoom) && (los || !this.besideReachable(p, reachable)))) return false;
     tmpTo.set(p.x - eye.x, p.y - eye.y, -p.z - eye.z);
     const dist = tmpTo.length();
     if (dist < 0.01 || dist > (this.hereRoom === 'out' ? 25 : 40)) return false;
     const forward = cam.getWorldDirection(tmpFwd);
-    const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect) + THREE.MathUtils.degToRad(32);
+    // PERF-R03-B: the wedges (no line of sight) add a turn allowance: a 6.3 rad/s turn sweeps 43° between two culls
+    const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect) + THREE.MathUtils.degToRad(los ? 32 : 77);
     const angular = Math.acos(THREE.MathUtils.clamp(tmpTo.dot(forward) / dist, -1, 1));
     if (angular - Math.asin(Math.min(1, Math.hypot(p.width, p.height) / (2 * dist))) > half) return false;
+    if (!los) return true; // PERF-R03-B: the window-constrained wedges (a sliver of a window can be visible between rays)
     // Sample the centre and four offsets, and continue past the wall thickness to avoid false positives.
     for (const across of [0, -0.27, 0.27]) for (const up of [0, -0.25, 0.25]) {
       const tx = p.x + (p.axis === 'x' ? across * p.width : 0);
@@ -288,6 +415,12 @@ export class World {
       if (!this.col.segmentBlocked(eye.x, eye.y, -eye.z, endX, endY, endZ, this.visualPassThrough)
           && !this.floorBetween(eye.x, eye.y, -eye.z, endX, endY, endZ)) return true;
     }
+    return false;
+  }
+  /** An exterior doorway within maxDist with part of its opening in line of sight (any view direction). */
+  private doorSeen(eye: THREE.Vector3, d: { x: number; y: number; z: number }, maxDist: number) {
+    if (Math.hypot(d.x - eye.x, d.y - eye.y, -d.z - eye.z) > maxDist) return false;
+    for (const [ox, oz] of DOOR_SAMPLES) if (!this.col.segmentBlocked(eye.x, eye.y, -eye.z, d.x + ox, d.y, d.z + oz, this.visualPassThrough)) return true;
     return false;
   }
   private outdoorInView(eye: THREE.Vector3, cam?: THREE.PerspectiveCamera, maxDist = Infinity, all = false, onlyDoor?: string) {
@@ -369,13 +502,38 @@ export class World {
       if (key !== this.windowsKey) { this.windowsKey = key; this.outdoorWindows = wins; this.outdoorWindowsVersion++; }
       // from outside, interiors are drawn only through an open doorway within 22 m in (the cone round) the view
       this.interiorThroughDoor = this.hereRoom !== 'out' || this.outdoorInView(eye, cam, 22) || clearWindows.length > 0;
+      let apertures: ReturnType<World['exteriorApertures']> | null = null;
+      // PERF-R03-B: the outdoors seen only through glass (no exterior door in view): window-constrained regions are
+      // then culled per mesh (windowConstrained)
+      const glassOnly = this.hereRoom !== 'out' && this.hereRoom !== 'cons' && this.visibleRooms.has('out') && clearWindows.length > 0 && !this.outdoorInView(eye, cam, 26);
+      // the same windows for per-instance culling (tree batches: World.glassShows); a new set re-runs their culling
+      // the wedges use every clear window of a reachable room in the view cone (plus a turn allowance), without the
+      // sampled line of sight that qualifies a window above (it can miss a sliver of glass seen between balusters or
+      // past a jamb), and every open doorway in line of sight in any direction
+      const glass = glassOnly ? this.exteriorApertures(eye, cam, this.rooms.portals.filter((p) => p.kind === 'window' && p.seeThrough && this.clearWindowInView(eye, cam, p, reachable, false)), true) : null;
+      const glassKey = glass ? glass.map((a) => `${a.x},${a.z},${a.y0}`).join('|') : '';
+      this.glassApertures = glass;
+      if (glassKey !== this.glassKey) { this.glassKey = glassKey; this.outdoorWindowsVersion++; }
       for (const r of this.regions) {
         let on = false;
-        for (const id of r.rooms) if (this.visibleRooms.has(id)) { on = true; break; }
-        if (on && r.doors && !r.rooms.has(this.hereRoom)) on = this.doorwayInView(eye, cam, r.doors, r.rooms);
+        if (r.ext) { // PERF-R03-A: exterior region (exteriorRegion)
+          const boxes = r.ext;
+          on = this.hereRoom === 'out' || this.hereRoom === 'cons' || (apertures ??= this.exteriorApertures(eye, cam, clearWindows)).some((a) => boxes.some((b) => this.apertureShows(eye, a, b)));
+        } else for (const id of r.rooms) if (this.visibleRooms.has(id)) { on = true; break; }
+        // PERF-R02 integration (WINDOW-R02): a doorway region seen through one of its own clear windows is drawn
+        // whatever its doorways show (the doorway rule only removes rooms that are behind solid walls)
+        if (on && r.doors && !r.rooms.has(this.hereRoom) && !clearWindows.some((p) => r.rooms.has(p.a === 'out' ? p.b : p.a))) on = this.doorwayInView(eye, cam, r.doors, r.rooms);
         if (on && r.far < Infinity) on = r.sph.center.distanceTo(eye) - r.sph.radius < r.far;
         if (on && r.outFar < Infinity && this.hereRoom === 'out') on = this.interiorThroughDoor && r.sph.center.distanceTo(eye) - r.sph.radius < r.outFar;
-        if (on !== r.on) { r.on = on; for (const m of r.meshes) { m.visible = on; m.userData.regionOff = !on; } }
+        if (r.win) {
+          // per mesh: through glass only, a mesh is drawn while one of the windows in view can show it; margins 1.0 m
+          // across and 0.6 m up / down at the opening cover the eye's movement until the next culling update (0.12 s)
+          r.on = on;
+          for (let i = 0; i < r.meshes.length; i++) {
+            const b = r.win[i], v = on && (!glass || !b || glass.some((a) => this.apertureShows(eye, a, b, 1.0, 0.6)));
+            if (v !== r.meshOn![i]) { r.meshOn![i] = v; const m = r.meshes[i]; m.visible = v; m.userData.regionOff = !v; }
+          }
+        } else if (on !== r.on) { r.on = on; for (const m of r.meshes) { m.visible = on; m.userData.regionOff = !on; } }
         // an interior seen from outside (through a doorway) lies under its own roof: it casts no sun shadow worth a
         // second render of its furniture in the shadow pass; inside, its casters are restored
         const shade = this.hereRoom !== 'out' || r.rooms.has('out');
