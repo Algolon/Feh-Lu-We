@@ -181,7 +181,7 @@ export function newelParts(o: NewelOpts): Piece[] {
     const g = 1 - sst(k, 0.9, 1), n = 9, p = (a / (2 * Math.PI)) * n, w = k * 4.6, d = Math.pow(abs(Math.sin(Math.PI * (p + w))) * abs(Math.sin(Math.PI * (p - w))), 0.5); // carved scales on two crossing spirals
     const leaf = k < 0.2 ? 0.006 * (1 - sst(k, 0.06, 0.2 * (0.55 + 0.45 * abs(Math.cos(a * 4))))) : 0; return Math.max(env * (1 + 0.17 * g * (d - 0.45)) + leaf, 0);
   };
-  const H = h + 0.185, fine = q > 0.7, na = full ? (fine ? 144 : 48) : 24, ys: number[] = [];
+  const H = h + 0.185, fine = q > 0.7, na = full ? (fine ? 144 : 48) : 16, ys: number[] = [];
   const H0 = top - 0.3, y0 = h - 0.015, rings = [0.105, 0.135, 0.845, 0.87];
   if (fine) { // spend the rows where the outline moves
     const cand = 900; let last = -1;
@@ -189,11 +189,12 @@ export function newelParts(o: NewelOpts): Piece[] {
     for (const y of [0.05, 0.3, top, y0, y0 + 0.026, h + 0.011, 0.085, 0.255, top + 0.04, h - 0.055]) ys.push(y - 0.0045, y - 0.0008, y + 0.0008, y + 0.0045);
     for (const c of rings) for (const k of [-1, -0.7, 0, 0.7, 1]) ys.push(0.3 + c * H0 + k * 0.0085);
   } else { // few rows: exactly on the breaks of the profile, as it would be marked out on the timber
-    ys.push(0, 0.034, 0.05, 0.288, 0.299, 0.301, top - 0.001, top + 0.001, top + 0.012, y0 - 0.012, y0 - 0.001, y0 + 0.0005, y0 + 0.006, y0 + 0.02, y0 + 0.0255, y0 + 0.0265, y0 + 0.036, y0 + 0.0413, y0 + 0.0467, y0 + 0.0505, H);
-    for (const t of [0.03, 0.06, 0.09, 0.91, 0.94, 0.97, 0.3, 0.45, 0.6, 0.72]) ys.push(0.3 + t * H0);
-    for (const c of full ? rings : [0.105, 0.87]) for (const k of full ? [-1, 0, 1] : [-3.5, -1.1, 0, 1.1, 3.5]) ys.push(0.3 + c * H0 + k * 0.0085);
+    ys.push(0, 0.034, 0.05, 0.299, top + 0.001, y0 - 0.001, y0 + 0.0005, y0 + 0.006, y0 + 0.02, y0 + 0.0265, y0 + 0.036, y0 + 0.0413, y0 + 0.0467, H);
+    if (full) ys.push(0.288, 0.301, top - 0.001, top + 0.012, y0 - 0.012, y0 + 0.0255, y0 + 0.0505);
+    for (const t of full ? [0.03, 0.06, 0.09, 0.91, 0.94, 0.97, 0.3, 0.45, 0.6, 0.72] : [0.045, 0.09, 0.91, 0.955, 0.32, 0.6]) ys.push(0.3 + t * H0);
+    for (const c of full ? rings : [0.105, 0.87]) for (const k of full ? [-1, 0, 1] : [-1.1, 0, 1.1, c < 0.5 ? 3 : -3]) ys.push(0.3 + c * H0 + k * 0.0085);
     if (full) { for (const [a, b] of [[0.085, 0.255], [top + 0.04, h - 0.055]]) ys.push(a - 0.0005, a + 0.0035, a + 0.012, b - 0.012, b - 0.0035, b + 0.0005); for (const t of [0.18, 0.23, 0.77, 0.82]) ys.push(0.3 + t * H0); }
-    const nf = full ? 22 : 8; for (let i = 0; i < nf; i++) ys.push(y0 + 0.06 + (0.14 * i) / nf);
+    const nf = full ? 22 : 7; for (let i = 0; i < nf; i++) ys.push(y0 + 0.06 + (0.14 * i) / nf);
   }
   ys.sort((a, b) => a - b); for (let i = ys.length - 2; i > 0; i--) if (ys[i] - ys[i - 1] < 0.0007) ys.splice(i, 1);
   T(patch((v, t, out) => { const y = v * H, a = t * 2 * Math.PI, r = R(a, y); out.set(Math.cos(a) * r, y, Math.sin(a) * r); }, 0, 0, { closeV: true, us: ys.map((y) => y / H), vs: Array.from({ length: na + 1 }, (_, i) => i / na), e: 5e-4 }));
