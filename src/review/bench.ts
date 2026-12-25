@@ -7,10 +7,12 @@ import type { Game } from '../core/game';
 import { LEAN, VE } from '../core/artflags';
 import { getKit } from '../world/kit';
 import { applyChoice, CHOICE, type Dir } from '../studio/variants';
+import { finishLiving } from '../studio/ambitious';
+import { loadForged } from '../studio/forged';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
-export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; q: number }>;
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Dir; q: number }>;
 const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
   A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
@@ -25,6 +27,8 @@ export const CONFIGS = {
   GB: { ...PILOT, name: 'Pilot + vormen B', study: { armchair: 'B', bookcase: 'B', newel: 'B' } },
   GC: { ...PILOT, name: 'Pilot + vormen C (bespaard)', study: { armchair: 'C', bookcase: 'C', newel: 'C', q: 0.4 } },
   N: { ...PILOT, name: 'Voorstel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', q: 0.4 } },
+  LB: { ...PILOT, name: 'Woonkamer B (efficiënt)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'B', q: 0.4 } },
+  LC: { ...PILOT, name: 'Woonkamer C (kwaliteitsgrens)', study: { material: 'C', armchair: 'C', bookcase: 'C', newel: 'C', living: 'C', q: 1 } },
 } satisfies Record<string, Cfg>;
 export type CfgId = keyof typeof CONFIGS;
 
@@ -66,11 +70,12 @@ export const quality = { low: true };
 export function select(c: Cfg) {
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
-  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', q: 1, low: quality.low }, c.study);
+  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', q: 1, low: quality.low }, c.study);
   applyChoice();
 }
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
+  if (c.study?.living && c.study.living !== 'A') await loadForged();
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();
@@ -80,6 +85,15 @@ export async function apply(g: Game, c: Cfg) {
   if (c.field && g.world!.scene.userData.lightField !== 'ready') throw new Error('het lichtveld kon niet worden geladen');
   await nap(800); // texture atlases
   for (let i = 0; i < 40; i++) priv(g).tick(1 / 30); // light field fades in, doors and lamps settle
+  room(g);
+}
+
+/** Living room extras that need a finished world: the probe (B and C) and the shadow-casting lamps (C). Call again when the light changes. */
+export function room(g: Game) {
+  const p = priv(g), was = p.player.pose(), inside = CHOICE.living !== 'A';
+  if (inside) { p.player.setPose({ x: 80, y: 0.15, z: 88.4, yaw: 0, pitch: 0 }); for (let i = 0; i < 20; i++) p.tick(1 / 30); } // what stands in the picture must be switched on
+  finishLiving(g.renderer, g.world!.scene, CHOICE.living);
+  if (inside) { p.player.setPose(was); p.tick(1 / 1000); }
 }
 
 function aim(g: Game, at: number[], look: number[]) {
@@ -158,4 +172,26 @@ export function device(g: Game) {
     screenDpr: devicePixelRatio, gameDpr: r.getPixelRatio(), quality: g.settings.quality, antialias: !!gl.getContextAttributes()?.antialias, shadows: r.shadowMap.enabled,
     textures: r.info.memory.textures, tile: !!getKit().M.tile.defines?.FLW_FIELD,
   };
+}
+
+/** Submitted work at fixed views; ms is the median of five frames forced to finish. */
+export function count(g: Game, views: Record<string, [[number, number, number], [number, number, number]]>) {
+  const gl = g.renderer.getContext(), px = new Uint8Array(4), one = () => { const t = performance.now(); draw(g); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+  return Object.fromEntries(Object.entries(views).map(([k, [at, look]]) => { goTo(g, { name: k, at, look }); one(); const ms = median([one(), one(), one()]), i = g.renderer.info.render; return [k, { tris: i.triangles, calls: i.calls, ms }]; }));
+}
+/** What stays in memory: geometry and textures of the scene (mipmaps included), shader programs. */
+export function memory(g: Game) {
+  const geo = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), tex = new Set<THREE.Texture>(); let gb = 0, tb = 0;
+  g.world!.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.geometry) return; geo.add(m.geometry); for (const l of (m.userData.detail as { levels: THREE.BufferGeometry[] } | undefined)?.levels ?? []) geo.add(l); for (const x of [m.material].flat()) if (x) mats.add(x); });
+  for (const x of geo) for (const a of [...Object.values(x.attributes), x.index]) if (a) gb += (a as THREE.BufferAttribute).array?.byteLength ?? 0;
+  for (const m of mats) for (const v of Object.values(m)) if ((v as THREE.Texture)?.isTexture) tex.add(v as THREE.Texture);
+  for (const t of tex) { const i = t.image as { width?: number; height?: number; depth?: number }; tb += (i?.width ?? 0) * (i?.height ?? 0) * (i?.depth ?? 1) * 4 * (t.generateMipmaps ? 4 / 3 : 1); }
+  return { geometryMB: +(gb / 1e6).toFixed(1), textureMB: +(tb / 1e6).toFixed(1), textures: tex.size, materials: mats.size, transparent: [...mats].filter((m) => m.transparent).length, programs: g.renderer.info.programs?.length ?? 0 };
+}
+/** Hold a lighting phase (0 = daylight … 1 = late dusk) and take the room's picture again in that light. */
+export function dusk(g: Game, v: number) {
+  const p = priv(g) as unknown as { dusk: number; tick(dt: number): void; extras: { env?: { preview: number | null } } };
+  Object.defineProperty(p, 'dusk', { configurable: true, get: () => v, set: () => {} });
+  for (let i = 0; i < 60; i++) p.tick(1 / 30);
+  room(g);
 }

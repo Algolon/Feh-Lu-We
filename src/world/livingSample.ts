@@ -565,16 +565,16 @@ export function livingRoomV2(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   const RUG = { x0: 75.3, x1: 79.5, z0: 84.0, z1: 89.4 };
   const onRug = (x: number, z: number) => x > RUG.x0 - 0.3 && x < RUG.x1 + 0.3 && z > RUG.z0 - 0.3 && z < RUG.z1 + 0.3;
   const fy = (x: number, z: number) => GF + (onRug(x, z) ? 0.033 : 0.004);
-  upholstered(c, sh, 79.0, 86.7, GF, -Math.PI / 2, { width: 2.3, depth: 0.9, seats: 3, color: LIV.sofa, pillows: [LIV.pillowA, LIV.pillowB], shadowY: fy(79.0, 86.7) });
+  if (!STUDY.living) upholstered(c, sh, 79.0, 86.7, GF, -Math.PI / 2, { width: 2.3, depth: 0.9, seats: 3, color: LIV.sofa, pillows: [LIV.pillowA, LIV.pillowB], shadowY: fy(79.0, 86.7) });
   c.col.addBoxC(79.0, 86.7, 0.9, 2.6, GF, GF + 0.9); // == furniture.sofa collide() with yaw -PI/2 (swapped)
   for (const [x, z, yaw] of [[76.4, 83.0, -0.35], [76.4, 90.4, Math.PI + 0.35]] as const) {
-    upholstered(c, sh, x, z, GF, yaw, { width: 0.88, depth: 0.86, seats: 1, color: LIV.chair, shadowY: fy(x, z) });
+    if (!STUDY.living) upholstered(c, sh, x, z, GF, yaw, { width: 0.88, depth: 0.86, seats: 1, color: LIV.chair, shadowY: fy(x, z) });
     c.col.addBoxC(x, z, 1.0, 0.9, GF, GF + 0.9); // == armchair() → sofa(w 1.0) collide(), no swap for these yaws
   }
   // coffee table (with a lower shelf) and the side table carrying the memory photo
-  occasionalTable(c, sh, 77.3, 86.7, GF, 0.9, 1.5, 0.45, 0, true, fy(77.3, 86.7));
+  if (!STUDY.living) occasionalTable(c, sh, 77.3, 86.7, GF, 0.9, 1.5, 0.45, 0, true, fy(77.3, 86.7));
   c.col.addBoxC(77.3, 86.7, 0.9, 1.5, GF, GF + 0.45);
-  occasionalTable(c, sh, 83.9, 92.4, GF, 0.6, 0.6, 0.62, 0);
+  if (!STUDY.living) occasionalTable(c, sh, 83.9, 92.4, GF, 0.6, 0.6, 0.62, 0);
   c.col.addBoxC(83.9, 92.4, 0.6, 0.6, GF, GF + 0.62);
   // unchanged supporting pieces (bookshelf, plant, painting) — they get contact shadows only
   bookshelf(c, 81.5, 93.6, GF, Math.PI, 2.0, 2.4, 'navy', 0.35, 'living'); // DEV-04B: a living-room mix of books and objects
@@ -595,14 +595,17 @@ export function livingRoomV2(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   sh.add(84.2, GF + 0.004, 83.6, 0.62, 0.62, 0, 0.6);
   // architecture: skirting, window dressing, chamfered beams on corbels
   const W = 72.425, S0 = 80.425, E = 84.915, N = 93.915;
-  skirting(c, W, S0, W, 85.22, Math.PI / 2);
-  skirting(c, W, 88.18, W, N, Math.PI / 2);
-  skirting(c, W, S0, E, S0, 0);
-  skirting(c, E, S0, E, 87.0, -Math.PI / 2);
-  skirting(c, E, 90.0, E, N, -Math.PI / 2);
-  skirting(c, W, N, 78.2, N, Math.PI);
-  skirting(c, 79.8, N, E, N, Math.PI);
-  for (const z of [83, 90.5]) windowCurtains(c, W, z, Math.PI / 2);
+  if (STUDY.living) STUDY.living(w, g, c, sh, fy);
+  else {
+    skirting(c, W, S0, W, 85.22, Math.PI / 2);
+    skirting(c, W, 88.18, W, N, Math.PI / 2);
+    skirting(c, W, S0, E, S0, 0);
+    skirting(c, E, S0, E, 87.0, -Math.PI / 2);
+    skirting(c, E, 90.0, E, N, -Math.PI / 2);
+    skirting(c, W, N, 78.2, N, Math.PI);
+    skirting(c, 79.8, N, E, N, Math.PI);
+    for (const z of [83, 90.5]) windowCurtains(c, W, z, Math.PI / 2);
+  }
   // South-facing windows need no duplicate dressing: the shared WINDOW-R02 assembly owns it.
   for (const x of [74, 76.4, 78.8, 81.2, 83.6]) beam(c, x, S0, N);
   // plastered ceiling between the beams (the bare ceiling was the dark underside of the upstairs floorboards)

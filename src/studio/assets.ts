@@ -10,7 +10,7 @@ const N = (q: number, full: number, min: number) => Math.max(min, Math.round(ful
 const moved = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(1, 1, 1)));
 const mirrorX = (g0: THREE.BufferGeometry) => { const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) { const t = a.getComponent(i + 1, k); a.setComponent(i + 1, k, a.getComponent(i + 2, k)); a.setComponent(i + 2, k, t); } return g; };
 
-export interface ChairOpts { w: number; d: number; color: THREE.ColorRepresentation; q: number; level: 'B' | 'C'; wood?: string }
+export interface ChairOpts { w: number; d: number; color: THREE.ColorRepresentation; q: number; level: 'B' | 'C'; wood?: string; seats?: number }
 /**
  * A reading chair after the English country-house pattern: low deep seat, scroll arms that sweep outward and drop toward
  * the front, a buttoned back that leans and wraps. C has the buttoning, pleated scrolls, nailing, castors.
@@ -46,7 +46,7 @@ export function armchairParts(o: ChairOpts): Piece[] {
   // ---- back: a leaning, wrapping shell; its section rolls over at the top
   const bsec = curve2([[0.0, 0.3], [-0.022, 0.42], [-0.03, 0.52], [-0.018, 0.64], [0.0, 0.76], [0.016, 0.832], [0.052, 0.872], [0.1, 0.868], [0.128, 0.835], [0.118, 0.79], [0.106, 0.72], [0.103, 0.5], [0.125, 0.3], [0.157, 0.145], [0.08, 0.135], [0.0, 0.2]], true);
   const bw = hx - 0.035, bz = D / 2 - 0.2;
-  const cols = 4.5, rowH = 0.125;
+  const cols = 4.5 + 2 * Math.round((bw * 2 / 0.18 - 4.5) / 2), rowH = 0.125; // buttons stay 18 cm apart, whatever the width
   const tuft = (x: number, y: number) => { // diamonds: creases run between the buttons, the stuffing bulges in between
     if (!full) return 0.012 * Math.cos((x / bw) * 1.5) * sst(y, 0.4, 0.5);
     const a = (x / (2 * bw)) * cols, b = (y - 0.475) / (rowH * 2), p = abs(Math.sin(Math.PI * (a + b + 0.25))) * abs(Math.sin(Math.PI * (a - b + 0.25)));
@@ -72,7 +72,7 @@ export function armchairParts(o: ChairOpts): Piece[] {
   }
   if (full) { // the buttons sit in the creases' crossings
     const a = new V(), n = new V();
-    for (let row = 0; row < 3; row++) for (let i = -3; i <= 3; i++) {
+    for (let row = 0; row < 3; row++) for (let i = -Math.ceil(cols / 2); i <= Math.ceil(cols / 2); i++) {
       const y = 0.475 + rowH * (row + (0)), b = row / 2, x = ((i + (row % 2 ? 0.5 : 0) - 0.25 + 0 * b) / cols) * 2 * bw; if (abs(x) > bw * 0.78) continue;
       let best = 0.1, d = 9; for (let t = 0; t < 0.4; t += 0.004) { const e = abs(bsec(t)[1] - y); if (e < d) { d = e; best = t; } } backAt((x / bw + 1) / 2, best, a); n.set(0, 0.2, -1).normalize();
       cloth(moved(new THREE.SphereGeometry(0.0105, N(q, 12, 6), N(q, 8, 4)).applyMatrix4(new THREE.Matrix4().makeScale(1, 1, 0.55)), a.x, a.y, a.z - 0.003), dark);
@@ -83,9 +83,10 @@ export function armchairParts(o: ChairOpts): Piece[] {
     const x = (t * 2 - 1) * (seatIn + 0.012), y = railY - 0.035 + bh * v; out.set(x, y, front - 0.004 - 0.02 * (1 - (x / seatIn) ** 2) - 0.006 * Math.sin(Math.PI * v) - (v > 0.9 ? -0.02 * ((v - 0.9) / 0.1) ** 2 : 0));
   }, N(q, 14, 4), N(q, 30, 6), { dir: [0, 0, -1] }); cloth(border);
   { const z0 = front + 0.012, z1 = bz + 0.09; cloth(moved(softBox(2 * seatIn + 0.01, 0.13, z1 - z0, 0.012, 1), 0, 0.225, (z0 + z1) / 2), dark); } 
-  const cw = 2 * seatIn - 0.006, cd = bz + 0.02 - front, st = stuffedCushion({ w: cw, h: 0.135, d: cd, n: N(q, 26, 10), fill: 1.2, seat: true }), cy = 0.288, cz = front + cd / 2 - 0.012;
-  cloth(moved(st.g, 0, cy, cz));
-  for (const loop of [st.top, st.bottom]) cloth(moved(cord(loop.map((p) => p.clone().multiply(new V(1.006, 1, 1.006))), 0.0062, true, full ? 7 : 5, N(q, loop.length * 1.3, 24)), 0, cy, cz), dark);
+  const seats = o.seats ?? 1, cw = (2 * seatIn - 0.006) / seats, cd = bz + 0.02 - front, st = stuffedCushion({ w: cw - (seats > 1 ? 0.004 : 0), h: 0.135, d: cd, n: N(q, 26, 10), fill: 1.2, seat: true }), cy = 0.288, cz = front + cd / 2 - 0.012;
+  for (let i = 0; i < seats; i++) { const sx = (i - (seats - 1) / 2) * cw;
+    cloth(moved(st.g.clone(), sx, cy, cz));
+    for (const loop of [st.top, st.bottom]) cloth(moved(cord(loop.map((p) => p.clone().multiply(new V(1.006, 1, 1.006))), 0.0062, true, full ? 7 : 5, N(q, loop.length * 1.3, 24)), sx, cy, cz), dark); }
   // ---- frame: moulded show rail, turned front legs on castors, sabre back legs
   const T = (g: THREE.BufferGeometry) => P.push({ mat: M.timber, color: wood, g: projectUV(g) }), Br = (g: THREE.BufferGeometry) => P.push({ mat: M.brass, color: '#c9a14e', g });
   T(moved(softBox(W - 0.085, 0.034, D - 0.1, 0.01, full ? 3 : 1), 0, footH + 0.005, 0.0));

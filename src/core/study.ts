@@ -2,6 +2,8 @@
 // (src/studio/). An empty hook costs one comparison while the world is built and nothing per frame.
 import type * as THREE from 'three';
 import type { Ctx } from '../world/arch';
+import type { World, GameApi } from '../interactions/world';
+import type { ContactShadows } from '../world/artkit';
 
 export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation }
 export const STUDY: {
@@ -11,4 +13,6 @@ export const STUDY: {
   armchair: ((c: Ctx, x: number, z: number, y0: number, yaw: number, width: number, depth: number, color: string) => boolean) | null;
   bookcase: ((c: Ctx, x: number, z: number, y0: number, yaw: number, w: number, h: number, depth: number, palette: string, mix: 'library' | 'living') => boolean) | null;
   newel: ((c: Ctx, x: number, y: number, z: number, color: THREE.ColorRepresentation, h: number) => boolean) | null;
-} = { part: null, armchair: null, bookcase: null, newel: null };
+  /** VIS-02E: the living room's furniture, curtains and joinery. Colliders, clues, lamp and painting stay in livingRoomV2. */
+  living: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, onFloor: (x: number, z: number) => number) => void) | null;
+} = { part: null, armchair: null, bookcase: null, newel: null, living: null };

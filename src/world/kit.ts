@@ -95,8 +95,9 @@ export class Batcher {
   private groups = new Map<string, Group>();
   private rnd = 0.5;
   add(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, chunk = 'main', shadow = true, jitter = 0.04) {
+    let lod = geo.userData.lod as PartLod | undefined;
     const st = STUDY.part?.(mat, geo, m, color); // review build only (core/study.ts)
-    if (st) ({ mat, geo, color } = st);
+    if (st) { if (lod) lod = { from: lod.from, levels: lod.levels.map((l) => STUDY.part!(mat, l, m, color)?.geo ?? l) }; ({ mat, geo, color } = st); }
     // tiny deterministic per-part brightness jitter: painterly variation without extra materials
     this.rnd = (this.rnd * 9301 + 0.49297) % 1;
     const k = 1 + (this.rnd - 0.5) * 2 * jitter;
@@ -104,10 +105,9 @@ export class Batcher {
     const key = `${mat.uuid}|${chunk}|${shadow}`;
     let grp = this.groups.get(key);
     if (!grp) this.groups.set(key, (grp = { mat, geos: [], shadow, chunk }));
-    const lod = geo.userData.lod as PartLod | undefined;
     if (lod && !grp.lod) grp.lod = { from: lod.from, geos: lod.from.map(() => [...grp!.geos]) };
     grp.geos.push(g);
-    if (grp.lod) grp.lod.geos.forEach((l, i) => l.push(lod ? this.part(lod.levels[i], m, color, k) : g));
+    if (grp.lod) grp.lod.geos.forEach((l, i) => l.push(lod ? this.part(lod!.levels[i], m, color, k) : g));
   }
   /** One part in world space with vertex colours: position, normal, uv, colour; not indexed. */
   private part(geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, k: number) {

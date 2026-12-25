@@ -10,9 +10,11 @@ import { define } from './response';
 import { stoneTexture } from './stone';
 import { armchairParts, bookcaseParts, newelParts } from './assets';
 import type { Piece } from './sculpt';
+import { dressLiving } from './living';
+import { FORGED } from './forged';
 
 export type Dir = 'A' | 'B' | 'C';
-export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, low: false, q: 1 };
+export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Dir, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();
@@ -23,6 +25,7 @@ export const woodC = () => once(`wood${CHOICE.low}`, () => { const m = define(su
 const clothC = () => once('cloth', () => define(surface(lam({ map: artMats().upholstery instanceof THREE.MeshLambertMaterial ? (artMats().upholstery as THREE.MeshLambertMaterial).map : null }), 'fabric'), { FLW_CLOTH: '0.55' }));
 const stoneC = () => once('stone', () => define(surface(lam({ map: stoneTexture() }), 'stone'), { FLW_STONEH: '0.006' }));
 const metalC = () => once('metal', () => define(surface(lam(), 'metal'), { FLW_METAL: 1, FLW_POW: '60.0' }));
+export const glazeC = () => once('glaze', () => define(surface(lam(), 'paint'), { FLW_GLAZE: 1, FLW_POW: '90.0' }));
 /** B: the existing pipeline, better fed. One value-only map taken from the same generator, authored tints pulled away from orange. */
 const woodB = () => once('woodB', () => {
   const t = woodTexture(), im = t.image as { data: Uint8Array; width: number; height: number }, W = im.width, H = im.height, d = new Uint8Array(W * H * 4), at = LAYERS.indexOf('oakPlain') * W * H * 4; let m = 0;
@@ -51,6 +54,7 @@ const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) me
 
 export function applyChoice() {
   placed.length = 0;
+  STUDY.living = CHOICE.living === 'A' ? null : dressLiving({ level: CHOICE.living });
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;
   else if (m === 'B') STUDY.part = partB;
@@ -61,5 +65,5 @@ export function applyChoice() {
     const keep = STUDY.bookcase; STUDY.bookcase = null; const none = { addBox() {}, addOBB() {}, addCircle() {} };
     bookshelf({ ...c, b: new Contents(c.b) as unknown as Batcher, col: new Proxy(none, { get: () => () => {} }) as never }, x, z, y0, yaw, w, h, palette, d, mix); STUDY.bookcase = keep; return true;
   };
-  STUDY.newel = nw === 'A' ? null : (c, x, y, z, color, h) => { const lv = nw === 'C' && h > 1.2 ? 'C' : 'B'; /* carving only on the principal post */ put(c.b, parts(`n${lv}${h}${qOf()}${color}`, () => newelParts({ h, wood: color, level: lv, q: lv === 'B' ? 0.3 : qOf() })), c.chunk, x, y, z, 0); return true; };
+  STUDY.newel = nw === 'A' ? null : (c, x, y, z, color, h) => { const lv = nw === 'C' && h > 1.2 ? 'C' : 'B', f = lv === 'C' && qOf() < 1 && Math.abs(h - 1.3) < 1e-6 && FORGED.get('newel'); if (f) { put(c.b, f.map((p) => (p.mat === artMats().timber ? { ...p, color } : p)), c.chunk, x, y, z, 0); return true; } /* carving only on the principal post */ put(c.b, parts(`n${lv}${h}${qOf()}${color}`, () => newelParts({ h, wood: color, level: lv, q: lv === 'B' ? 0.3 : qOf() })), c.chunk, x, y, z, 0); return true; };
 }
