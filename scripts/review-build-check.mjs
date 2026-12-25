@@ -38,7 +38,7 @@ if (mode === 'toggle') {
   const again = await state(); check(JSON.stringify(again.d) === JSON.stringify(first.d), 'pilot comes back complete', JSON.stringify(again));
   check(again.geo <= first.geo * 1.1, 'rebuilding does not pile up memory', `${first.geo} → ${again.geo} geometries, ${first.tex} → ${again.tex} textures`);
 } else {
-  if (mode !== 'quick') { await p.waitForSelector('.rv-tab', { timeout: 120000 }); await p.click('.rv-tab'); await p.getByRole('button', { name: mode === 'room' ? 'Meting: woonkamer A, B en C' : 'Meting: per onderdeel' }).click(); }
+  if (mode !== 'quick') { await p.waitForSelector('.rv-tab', { timeout: 120000 }); await p.click('.rv-tab'); await p.getByRole('button', { name: mode === 'room' ? 'Meting: woonkamer A, B+ en D' : 'Meting: per onderdeel' }).click(); }
   await p.waitForFunction(() => window.__result, null, { timeout: 1500000, polling: 1000 });
   const r = await p.evaluate(() => window.__result);
   writeFileSync(`${out}/result-${mode}-${quality}.json`, JSON.stringify(r, null, 1));
