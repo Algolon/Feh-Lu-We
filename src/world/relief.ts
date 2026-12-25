@@ -15,7 +15,7 @@ function installChunks() {
   const C = THREE.ShaderChunk as unknown as Record<string, string>;
   // must precede the light field's own block in this chunk: installRelief() runs before installLightField()
   C.normal_fragment_maps += `
-#if defined(FLW_RELIEF) && defined(USE_MAP)
+#if defined(FLW_RELIEF) && defined(USE_MAP) && (defined(USE_SHADOWMAP) || defined(FLW_RELIEF_LOW))
 {
   const vec3 LUM = vec3(0.299, 0.587, 0.114);
   vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv);
@@ -51,7 +51,8 @@ vec3 flwSpec = vec3(0.0);
     float c = max(dot(V, N), 0.0), fr = 0.05 + 0.85 * pow(1.0 - c, 3.0);
     vec3 R = reflect(-V, N), o = vFlwP + vec3(0.0, 0.2, 0.0);
     vec3 a = flwFieldAt(o + R * 1.2), b = flwFieldAt(o + R * 3.2);
-    vec3 env = flwDay * (0.35 * a.y * a.y + 0.65 * b.y * b.y) * 0.4 + flwInSky * 0.2; // squared: windows, not the lit walls beside them
+    // old glass and wax: the sky's brightness, not its blue (blue on red oak turns lilac)
+    vec3 env = dot(flwDay, vec3(0.333)) * vec3(1.03, 0.99, 0.92) * (0.35 * a.y * a.y + 0.65 * b.y * b.y) * 0.4 + flwInSky * 0.2; // squared: windows, not the lit walls beside them
     float gloss = FLW_SHEEN * smoothstep(0.02, 0.35, dot(sampledDiffuseColor.rgb, vec3(0.333))) * mix(0.5, 1.0, flwAo);
     reflectedLight.indirectDiffuse += up * gloss * (fr * env + flwSpec * (0.08 + 0.7 * fr));
   }
@@ -60,12 +61,13 @@ vec3 flwSpec = vec3(0.0);
 `;
 }
 
-export interface Response { relief?: number; sheen?: number }
-/** relief: metres of depth between the darkest and the lightest paint of the map; sheen: 0..1 polish. */
+export interface Response { relief?: number; sheen?: number; low?: boolean }
+/** low: relief on Low quality too (Low has no shadow maps, which is what the shader tests). It is the dearest part per pixel, so
+ *  only where joints are read from nearby: ashlar and flagstones. relief: metres of depth between the darkest and the lightest paint of the map; sheen: 0..1 polish. */
 export function respond(m: THREE.Material, r: Response) {
   if (!VE.relief || !(m as THREE.MeshLambertMaterial).isMeshLambertMaterial || !(m as THREE.MeshLambertMaterial).map) return;
   installChunks();
   const mm = m as THREE.Material & { defines?: Record<string, unknown> };
-  mm.defines = { ...(mm.defines ?? {}), ...(r.relief ? { FLW_RELIEF: r.relief.toFixed(4) } : {}), ...(r.sheen ? { FLW_SHEEN: r.sheen.toFixed(2) } : {}) };
+  mm.defines = { ...(mm.defines ?? {}), ...(r.relief ? { FLW_RELIEF: r.relief.toFixed(4) } : {}), ...(r.relief && r.low ? { FLW_RELIEF_LOW: 1 } : {}), ...(r.sheen ? { FLW_SHEEN: r.sheen.toFixed(2) } : {}) };
   m.needsUpdate = true;
 }

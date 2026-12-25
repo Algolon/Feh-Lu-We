@@ -49,7 +49,7 @@ describe('FLW-VISUAL-EVOLUTION-01 light field', () => {
 
 describe('FLW-VISUAL-EVOLUTION-01 hall joinery', () => {
   it('keeps every opening clear of the dado', () => {
-    const open: ['x' | 'z', number, number, number][] = [['z', 85.08, 87, 90], ['x', 84.08, 88.8, 91.2], ['x', 83.92, 88.8, 91.2], ['x', 97.92, 86.4, 90.6], ['z', 94.92, 84.25, 86.15], ['z', 94.92, 95.725, 97.375]];
+    const open: ['x' | 'z', number, number, number][] = [['x', 77.042, 89.15, 90.85], ['z', 85.08, 87, 90], ['x', 84.08, 88.8, 91.2], ['x', 83.92, 88.8, 91.2], ['x', 97.92, 86.4, 90.6], ['z', 94.92, 84.25, 86.15], ['z', 94.92, 95.725, 97.375]];
     for (const [axis, f, a, b] of open) for (const r of HALL_DADO) if (r.axis === axis && Math.abs(r.f - f) < 0.01) expect(r.a1 <= a || r.a0 >= b, `${axis}${f} ${r.a0}-${r.a1}`).toBe(true);
   });
   it('follows the stair and hangs the chandelier from a beam', () => {

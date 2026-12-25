@@ -168,10 +168,11 @@ export function installLightField(w: World, doorOpen: () => number) {
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.wrapS = tex.wrapT = tex.wrapR = THREE.ClampToEdgeWrapping; tex.unpackAlignment = 1; tex.generateMipmaps = false;
   let gone = false;
+  w.scene.userData.lightField = 'loading'; // readable by tests and capture scripts
   fetch(FILES[id]()).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((a) => unpackField(a, b)).then((data) => {
     if (gone) return;
     tex.image.data = data as unknown as typeof tex.image.data; tex.needsUpdate = true;
-    U.flwFieldMap.value = tex; loaded = true;
+    U.flwFieldMap.value = tex; loaded = true; w.scene.userData.lightField = 'ready';
   }).catch((e) => console.warn('light field not available, previous lighting stays:', e)); // identity shader: the game plays on
   w.onUpdate((dt) => {
     if (loaded && fade < 1) fade = Math.min(1, fade + dt * 1.5);

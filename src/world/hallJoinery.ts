@@ -20,6 +20,11 @@ export const nosing = (z: number) => GF + (z - STAIR.z0) / (STAIR.z1 - STAIR.z0)
 
 /** Wall runs (plan): between the frames of the existing openings. */
 export const HALL_DADO: WallRun[] = [
+  // entrance bay (ENT-R02): beside the front door, along its side walls and round the return into the vestibule
+  { axis: 'x', f: 77.042, dir: 1, a0: 86.622, a1: 89.05 }, { axis: 'x', f: 77.042, dir: 1, a0: 90.95, a1: 93.378 },
+  { axis: 'z', f: 86.622, dir: 1, a0: 77.042, a1: 80.54 }, { axis: 'z', f: 93.378, dir: -1, a0: 77.042, a1: 80.54 },
+  { axis: 'x', f: 80.54, dir: 1, a0: 86.2, a1: 86.64 }, { axis: 'x', f: 80.54, dir: 1, a0: 93.36, a1: 93.8 },
+  { axis: 'x', f: 80.424, dir: 1, a0: 85.08, a1: 86.2 }, { axis: 'x', f: 80.424, dir: 1, a0: 93.8, a1: 94.92 },
   // vestibule
   { axis: 'z', f: 85.08, dir: 1, a0: 80.5, a1: 83.92 }, { axis: 'z', f: 94.92, dir: -1, a0: 80.5, a1: 83.92 },
   { axis: 'x', f: 83.92, dir: -1, a0: 85.08, a1: 88.7 }, { axis: 'x', f: 83.92, dir: -1, a0: 91.3, a1: 94.92 },

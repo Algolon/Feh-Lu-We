@@ -9,6 +9,8 @@ export const POSES = [
   { name: 'arr5-porch-near', at: [88.2, 74.6], look: [90.4, 1.7, 77.2] },
   { name: 'arr6-facade-wall', at: [83.5, 77.2], look: [80.4, 1.7, 80] },
   { name: 'hall1-foyer', at: [90, 78.6, 0.15], look: [90, 1.9, 92] },
+  { name: 'hall1b-bay', at: [90.6, 81.4, 0.15], look: [87.4, 1.1, 78.4] },
+  { name: 'hall1c-door', at: [90, 83, 0.15], look: [90.6, 1.2, 77] },
   { name: 'hall2-enter', at: [90, 85.4, 0.15], look: [89, 2.4, 97] },
   { name: 'hall3-east', at: [87.6, 86.5, 0.15], look: [94.5, 1.9, 93] },
   { name: 'hall4-back', at: [90, 94.6, 0.15], look: [90, 2.2, 84] },

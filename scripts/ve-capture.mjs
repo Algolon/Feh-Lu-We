@@ -43,6 +43,7 @@ async function load(s, at) {
   await page.click('[data-cont]');
   await page.waitForFunction((id) => window.__game?.world?.id === id, s, { timeout: 120000 });
   await page.evaluate(helpers);
+  await page.waitForFunction(() => window.__game.world.scene.userData.lightField !== 'loading', null, { timeout: 60000 });
   await page.waitForTimeout(1200); // async texture atlas
   await page.evaluate(() => {
     const g = window.__game;

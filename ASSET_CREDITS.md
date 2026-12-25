@@ -9,6 +9,7 @@ two licensed outdoor-footstep recordings are edited and bundled in the game (not
 |---|---|---|
 | 3D models (buildings, furniture, trees, props) | Procedural Three.js geometry (boxes, cylinders, icosahedra, extrusions), merged/instanced | `src/world/*.ts` |
 | Textures (grass, dirt, stone, plaster, wood, tiles, slate, terracotta, foliage, bark, rugs, water, paintings, maps, plaques, mosaics) | Seeded HTML Canvas drawing | `src/world/textures.ts`, `src/world/conservatory.ts`, `src/world/forest.ts` |
+| Baked light of the manor (`src/assets/lightfield/manor.bin`) | Ray-traced offline from the game's own scene; no external data | `scripts/lightfield/bake.mjs` |
 | Symbols / pictograms | Original SVG path data, drawn to canvas and inline SVG | `src/content/symbols.ts` |
 | Clue diagrams | Inline SVG generated in code | `src/ui/diagrams.ts` |
 | Sound effects and ambience (except outdoor footsteps) | WebAudio oscillators + filtered noise, synthesized at runtime | `src/audio/audio.ts` |
