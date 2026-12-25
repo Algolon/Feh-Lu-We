@@ -279,6 +279,11 @@ export class Game implements GameApi {
   sfx(name: Sfx | 'door' | 'drawer' | 'switch' | 'water' | 'steam' | 'electric-zap' | 'bongHit', gain = 1) {
     this.audio.sfx(name, 'grass', gain);
   }
+  precompile(mesh: THREE.Mesh, scene: THREE.Scene) {
+    // compile() walks everything below its first argument; this stands in for a scene that holds only the mesh itself
+    const only = { traverse: (f: (o: THREE.Object3D) => void) => f(mesh), traverseVisible: () => {} } as unknown as THREE.Object3D;
+    this.renderer.compile(only, this.camera, scene);
+  }
   toast(msg: string) {
     this.ui.toast(msg);
   }

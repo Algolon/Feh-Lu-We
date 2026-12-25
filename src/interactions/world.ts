@@ -34,6 +34,8 @@ export interface GameApi {
   act(o: Outcome, opts?: { save?: boolean }): void;
   sfx(name: Sfx | 'door' | 'drawer' | 'switch' | 'water' | 'steam' | 'electric-zap' | 'bongHit', gain?: number): void;
   toast(msg: string): void;
+  /** Make the shader of one mesh now, for the lights that are in the scene at this moment. Absent in unit tests. */
+  precompile?(mesh: THREE.Mesh, scene: THREE.Scene): void;
   /** Play one handpan stroke at `freq` Hz (`vel` 0–1). False when nothing sounds (audio muted or unavailable). */
   playNote(freq: number, vel?: number): boolean;
   changed(): void; // state mutated → resync + save

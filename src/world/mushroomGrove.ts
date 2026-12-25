@@ -183,6 +183,7 @@ vGroveGlow*=groveData.x*(1.+sin(groveTime*.63+groveData.y)*.07*groveMotion*step(
   // VIS-R01: lights, pools + spores and undergrowth hang in their own groups (World's room culling owns the meshes'
   // own visibility); the lights leave the scene where their intensity has reached zero, 45 m from the centre.
   const lightGroup=new T.Group(),ambient=new T.Group(),undergrowth=new T.Group();root.add(lightGroup,ambient,undergrowth);
+  lightGroup.visible=false; // VIS-02G: until update() finds the player near: a first frame with them on makes every lit shader twice
   lights.forEach((l,i)=>{l.position.set(MUSHROOM.x+(i?5.5:-5.5),terrainHeight(MUSHROOM.x+(i?5.5:-5.5),MUSHROOM.z+2)+2.6,MUSHROOM.z+2);lightGroup.add(l);});
   // Radial pools are projected onto the existing terrain (no hovering flat disks).
   const v:number[]=[],c:number[]=[],indices:number[]=[];
@@ -219,10 +220,23 @@ vGroveGlow*=groveData.x*(1.+sin(groveTime*.63+groveData.y)*.07*groveMotion*step(
     fragmentShader:`uniform float strength;varying float v;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(.35,.9,.82,(1.-smoothstep(.05,.5,d))*(.25+v*.45)*strength);}` }));
   ambient.add(new T.Points(pg,pm));
   w.scene.userData.mushrooms={placements:list,species:MUSHROOM_SPECIES,centre:MUSHROOM};
-  let lit=false,grown=true;
+  let lit=false,grown=true,warm:T.Mesh[]=[],nextScan=0;const warmed=new Set<T.Material>();
+  // VIS-02G: the two lights change the light count, so everything lit that is drawn there needs a second shader. Those are made one
+  // a frame while the player is still on the way (95 to 45 m), not at the start of the game and not all at once at the edge.
+  // What is drawn changes along the way, so look again every second.
+  const warmUp=(t:number)=>{
+    if(!warm.length&&t>=nextScan){nextScan=t+1;const at=new T.Vector3(MUSHROOM.x,0,-MUSHROOM.z),s=new T.Sphere();
+      const visit=(near:boolean)=>(o:T.Object3D)=>{const m=o as T.Mesh;if(!m.isMesh)return;const mats=Array.isArray(m.material)?m.material:[m.material];if(mats.every(x=>warmed.has(x)))return;
+        if(near){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();s.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);if(s.center.distanceTo(at)-s.radius>25)return;}
+        for(const x of mats)warmed.add(x);warm.push(m);};
+      root.traverse(visit(false));w.scene.traverseVisible(visit(false));w.scene.traverse(visit(true));}
+    const m=warm.pop();if(!m)return;
+    const was=root.visible;root.visible=lightGroup.visible=true;g.precompile!(m,w.scene);root.visible=was;lightGroup.visible=false;
+  };
   w.onUpdate((_dt,t)=>{
     const p=g.playerXZ(),distance=Math.hypot(p.x-MUSHROOM.x,p.z-MUSHROOM.z),edge=Math.max(0,-mushroomAreaDistance(p.x,p.z));
     lit=distance<(lit?47:45);lightGroup.visible=lit;
+    if(g.precompile&&!lit&&distance<95)warmUp(t);
     grown=edge<profile.ambient.undergrowth+(grown?3:-3);undergrowth.visible=grown;
     const fade=Math.min(1,Math.max(0,(profile.ambient.exit-edge)/(profile.ambient.exit-profile.ambient.full)));
     ambient.visible=fade>0;poolMat.opacity=0.32*fade;
