@@ -1,16 +1,15 @@
-// VIS-02C: does the recovery change the picture?  node scripts/perf/pixel-proof.mjs <url> <out.json> <part>/<parts> [low|high] [dir for the worst frames]
+// VIS-02C: does the recovery change the picture?  node scripts/perf/pixel-proof.mjs <url> <out.json> <part>/<parts> [low|high] [first pose; the grounds start at 137]
 // Walkable standing points over the house and grounds, several headings each, doors open and shut. The same frozen frame
 // is rendered with World.recover on and off and compared pixel by pixel (844 x 390 CSS px, DPR 1).
 import { chromium } from 'playwright-core';
 import { writeFileSync } from 'node:fs';
-const [url, out, part = '0/1', quality = 'low', dir] = process.argv.slice(2), [pi, pn] = part.split('/').map(Number);
+const [url, out, part = '0/1', quality = 'low', from = '0'] = process.argv.slice(2), [pi, pn] = part.split('/').map(Number);
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 844, height: 390 } }); await p.goto(url + '?autotest=1');
 await p.evaluate((q) => { localStorage.setItem('fehluwe.save', JSON.stringify({ version: 4, scene: 'estate', inventory: ['notebook'], flags: { leftHome: true } })); localStorage.setItem('fehluwe.settings', JSON.stringify({ quality: q })); }, quality);
 const start = async () => { await p.reload(); await p.click('[data-cont]'); await p.waitForFunction(() => window.__game?.world?.id === 'estate', null, { timeout: 60000 }); };
 await start();
 const open = pi % 2 === 0; // even parts: every door open; odd parts: every door shut
-if (open) { await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('fehluwe.save')); s.open = Object.fromEntries([...__game.world.byId.keys()].filter((k) => k.startsWith('door.')).map((k) => [k, true])); s.unlocked = Object.keys(s.open).map((k) => 'lock.' + k); localStorage.setItem('fehluwe.save', JSON.stringify(s)); }); await start(); }
 const rows = [], t0 = Date.now(), poses = await p.evaluate(() => {
   const g = __game, w = g.world, P = [], ok = (x, y, z) => !w.col.overlaps(x, z, y, 0.32, 1.7, 0.35) && Math.abs(w.col.supportHeight(x, z, y + 0.3, 0.4) - y) < 0.12;
   const near = (x, y, z, r) => { for (let d = 0; d <= r; d += 0.2) for (let k = 0; k < 12; k++) { const a = k * 0.5236, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (ok(X, y, Z)) return [X, Z]; } return null; };
@@ -19,7 +18,11 @@ const rows = [], t0 = Date.now(), poses = await p.evaluate(() => {
   for (const [x, z] of [[68, 82], [68, 95], [68, 107], [66, 88], [72.2, 72], [70.4, 77.5], [73, 113], [84, 113], [95, 114], [104, 113], [70, 111.5], [118, 76], [90, 74.6], [88, 71], [80, 76], [100, 76]]) { const q = near(x, 0, z, 1.2); if (q) P.push(['wall', q[0], 0, q[1]]); }
   return P;
 });
-for (let i = pi; i < poses.length; i += pn) {
+// Doors are opened in the running game: a save edited before a reload is overwritten by the game's own save on leaving the page.
+const doors = await p.evaluate((open) => { const g = __game, ids = [...g.world.byId.keys()].filter((k) => k.startsWith('door.')); for (const k of ids) { g.state.open[k] = open; if (open) g.state.unlocked.push('lock.' + k); }  g.changed(); for (let k = 0; k < 40; k++) g.tick(0.13); return [ids.length, ids.filter((k) => g.world.isOpen(k)).length]; }, open);
+if (doors[1] !== (open ? doors[0] : 0)) throw new Error(`doors: ${doors[1]} of ${doors[0]} open, wanted ${open ? 'all' : 'none'}`);
+console.log(`doors open: ${doors[1]} of ${doors[0]}`);
+for (let i = +from + pi; i < poses.length; i += pn) {
   const r = await p.evaluate(([[room, x, y, z], i, open]) => {
     const g = __game, W = g.world.constructor, gl = g.renderer.getContext(), c = g.renderer.domElement, n = c.width * c.height * 4, A = (window.__a ??= new Uint8Array(n)), B = (window.__b ??= new Uint8Array(n)), res = [];
     for (let h = 0; h < 4; h++) {

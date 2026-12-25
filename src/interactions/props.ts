@@ -213,6 +213,12 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
   // DEV-04A wall-art contract: nothing hangs where a leaf sweeps (both leaves of a double door)
   for (const sw of pair ? [sweepBox, pair.sweep] : [sweepBox]) registerSweep({ id: o.id, x0: sw.minX, x1: sw.maxX, z0: sw.minZ, z1: sw.maxZ, y0: o.y0, y1: o.y0 + o.height });
   const applyCollision = () => { collider.enabled = Math.abs(angle) < SOLID_BELOW; if (pair) pair.pcol.enabled = collider.enabled; };
+  // VIS-02C: a leaf on its way hides nothing (World.ajar), though its closed-leaf collider still stands
+  const glass = o.style === 'glass' || o.style === 'foyer-glass', leaves = pair ? [collider, pair.pcol] : [collider];
+  const markAjar = () => {
+    if (angle !== target) { w.ajar.add(o.id); for (const c of leaves) w.visualPassThrough.add(c); }
+    else if (w.ajar.delete(o.id) && !glass) for (const c of leaves) w.visualPassThrough.delete(c);
+  };
   const pose = () => { pivot.rotation.y = base + angle; if (pair) pair.pv.rotation.y = pair.pbase + angle * pair.k; };
   w.onSync(() => {
     target = isOpen() ? OPEN : 0;
@@ -221,7 +227,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
       pose(); // restored doors start at their real angle
       first = false;
     }
-    applyCollision();
+    applyCollision(); markAjar();
   });
   w.onUpdate((dt) => {
     if (angle !== target) {
@@ -230,7 +236,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
       const step = dt * 2.6;
       angle = Math.abs(target - angle) < step ? target : angle + Math.sign(target - angle) * step;
       pose();
-      applyCollision();
+      applyCollision(); markAjar();
     }
   });
   pivot.rotation.y = base;

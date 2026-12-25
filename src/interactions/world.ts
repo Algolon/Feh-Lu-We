@@ -124,6 +124,10 @@ export class World {
   /** Room-based visibility (estate): regions are static chunks that belong to a set of rooms ('out' = outdoors). */
   rooms: RoomGraph | null = null;
   isOpen: (door: string) => boolean = () => false;
+  /** VIS-02C: doors whose leaf is on its way (set by makeDoor). The state flips at once, the leaf takes 0.6 s: until it is shut you see past it. */
+  readonly ajar = new Set<string>();
+  /** Can the view pass this doorway? For visibility only; light, sound and play follow isOpen. */
+  readonly doorShows = (door: string) => this.isOpen(door) || this.ajar.has(door);
   private regions: { meshes: THREE.Object3D[]; rooms: Set<string>; on: boolean; far: number; outFar: number; sph: THREE.Sphere; shade?: boolean; doors?: RegionDoor[]; ext?: PlanBox[]; win?: (PlanBox | null)[]; meshOn?: boolean[] }[] = [];
   visibleRooms = new Set<string>(['out']);
   hereRoom = 'out';
@@ -408,7 +412,7 @@ export class World {
       out.push({ x: a.x, z: a.z, nx: a.axis === 'z' ? Math.sign(a.x - (room.x0 + room.x1) / 2) : 0, nz: a.axis === 'x' ? Math.sign(a.z - (room.z0 + room.z1) / 2) : 0, half: a.width / 2, y0: a.y - a.height / 2, y1: a.y + a.height / 2, depth: 0.15 });
     }
     for (const d of this.exteriorDoors) {
-      if (d.door && !d.seeThrough && !this.isOpen(d.door)) continue;
+      if (d.door && !d.seeThrough && !this.doorShows(d.door)) continue;
       // PERF-R03-B (anyDoor): every open doorway in line of sight within 60 m, in any direction, as the tree cones
       // (outdoorWindows) take them: a turn can bring one into view before the next cull
       if (anyDoor ? !this.doorSeen(eye, d, 60) : !this.outdoorInView(eye, cam, 26, false, d.door)) continue;
@@ -463,7 +467,7 @@ export class World {
     const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect) + THREE.MathUtils.degToRad(32);
     const ex = eye.x, ey = eye.y, ez = -eye.z;
     for (const d of doors) {
-      if (!this.isOpen(d.door)) continue;
+      if (!this.doorShows(d.door)) continue;
       tmpTo.set(d.x - eye.x, d.y - eye.y, -d.z - eye.z);
       const dist = tmpTo.length();
       if (dist > d.r && Math.acos(THREE.MathUtils.clamp(tmpTo.dot(fwd) / dist, -1, 1)) - Math.asin(Math.min(1, d.r / dist)) >= half) continue;
@@ -586,7 +590,7 @@ export class World {
     const half = cam ? Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect) + THREE.MathUtils.degToRad(32) : Math.PI;
     for (const d of this.exteriorDoors) {
       if (onlyDoor && d.door !== onlyDoor) continue;
-      if (d.door && !d.seeThrough && !this.isOpen(d.door)) continue; // '' = a glass wall (always see-through)
+      if (d.door && !d.seeThrough && !this.doorShows(d.door)) continue; // '' = a glass wall (always see-through)
       tmpTo.set(d.x - eye.x, d.y - eye.y, -d.z - eye.z);
       const dist = tmpTo.length();
       if (dist > maxDist) continue;
@@ -615,14 +619,14 @@ export class World {
       // Pass through arches/open doors for sightlines (three hops as for room rendering),
       // but do not use glazing itself to make unrelated rooms reachable.
       const reachable = this.hereRoom === 'out' ? new Set(['out'])
-        : this.rooms.visible(this.hereRoom, this.isOpen, 3, () => false, () => false);
+        : this.rooms.visible(this.hereRoom, this.doorShows, 3, () => false, () => false);
       const clearWindows = this.rooms.portals.filter(p => p.kind === 'window' && p.seeThrough && this.clearWindowInView(eye, cam, p, reachable));
       if (this.hereRoom === 'out') {
         // WINDOW-R02: seeing through a window reveals its room, not every adjacent
         // room reached through that room's arches/doors. Otherwise many simultaneous
         // exterior apertures bypass the woodland/mobile culling budget.
         // Keep the previous two-step traversal for genuinely open exterior doors.
-        const behindDoors = this.rooms.visible('out', this.isOpen, 2,
+        const behindDoors = this.rooms.visible('out', this.doorShows, 2,
           door => this.outdoorInView(eye, cam, 22, false, door), () => false);
         this.visibleRooms = behindDoors;
         for (const p of clearWindows) this.visibleRooms.add(p.a === 'out' ? p.b : p.a);
@@ -631,7 +635,7 @@ export class World {
         // transitive path through the global 'out' hub into the conservatory,
         // other windows, and remote rooms. The normal arch/open-door traversal
         // still sees physically connected rooms. Window/door LOS controls 'out'.
-        this.visibleRooms = this.rooms.visible(this.hereRoom, this.isOpen, 3,
+        this.visibleRooms = this.rooms.visible(this.hereRoom, this.doorShows, 3,
           undefined, () => false);
         if (clearWindows.length) this.visibleRooms.add('out');
       }
@@ -642,7 +646,7 @@ export class World {
       }
       // portal windows for the woodland (inside, outdoors visible, not in the glass room or next to it)
       let wins: typeof this.outdoorWindows = null;
-      if (this.hereRoom !== 'out' && this.hereRoom !== 'cons' && this.visibleRooms.has('out') && !this.rooms.visible(this.hereRoom, this.isOpen, 1).has('cons')) {
+      if (this.hereRoom !== 'out' && this.hereRoom !== 'cons' && this.visibleRooms.has('out') && !this.rooms.visible(this.hereRoom, this.doorShows, 1).has('cons')) {
         this.windowsTmp = []; this.collectWindows = true;
         this.outdoorInView(eye, undefined, 60, true);
         this.collectWindows = false;
@@ -773,7 +777,7 @@ export class World {
     this.scene.clear();
     this.updaters.length = 0;
     this.syncers.length = 0;
-    this.visualPassThrough.clear();
+    this.visualPassThrough.clear(); this.ajar.clear();
   }
 }
 

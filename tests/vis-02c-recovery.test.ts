@@ -1,7 +1,8 @@
 // VIS-02C: the recovery may only skip what cannot be seen, or simplify what is a few pixels large.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { World } from '../src/interactions/world';
+import { makeDoor } from '../src/interactions/props';
 import { Batcher } from '../src/world/kit';
 import { CLIMBER_WALLS, climberLeafGeo, climberLeafLevels } from '../src/world/exteriorGreenery';
 import { lionHeadSculptGeometry } from '../src/world/lionKnocker';
@@ -11,6 +12,15 @@ const eye = (x: number, z: number, y = 1.65) => new THREE.Vector3(x, y, -z);
 const boxAt = (x: number, z: number, r: number, h: number) => new THREE.Box3(new THREE.Vector3(x - r, 0, -z - r), new THREE.Vector3(x + r, h, -z + r));
 const house = () => { const w = new World('estate'); w.solid = new THREE.Box3(new THREE.Vector3(72, 0, -110), new THREE.Vector3(108, 6, -80)); return w; };
 afterEach(() => { World.recover = true; });
+
+// a minimal 2D canvas so the art-kit textures can be built under node (nothing is drawn or uploaded)
+beforeAll(() => {
+  const ctx: unknown = new Proxy({}, {
+    get: (_t, k) => (k === 'measureText' ? () => ({ width: 0 }) : () => new Proxy({}, { get: () => () => undefined })),
+    set: () => true,
+  });
+  (globalThis as unknown as { document: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+});
 
 describe('VIS-02C behindSolid', () => {
   it('hides a tree only when every sight line to it enters the house', () => {
@@ -121,5 +131,22 @@ describe('VIS-02C distance detail', () => {
   it('the knocker levels index the authored sculpt', () => {
     const n = lionHeadSculptGeometry().attributes.position.count, sizes = LION_LODS.map((d) => { const a = new Uint16Array(Uint8Array.from(atob(d), (c) => c.charCodeAt(0)).buffer); expect(Math.max(...a)).toBeLessThan(n); return a.length / 3; });
     expect(sizes).toEqual([6000, 900]);
+  });
+});
+
+describe('VIS-02C doors on their way', () => {
+  it('a doorway stays in view until its leaf is shut, and shows from the first moment the leaf moves', () => {
+    const w = new World('estate'), open: Record<string, boolean> = {};
+    const g = { state: { open, unlocked: [] as string[] }, playerXZ: () => ({ x: 0, y: 0, z: 0 }), playerRadius: 0.3 };
+    makeDoor(w, g as never, { id: 'door.t', x: 50, z: 50, dir: 'x+', width: 1, height: 2.2, y0: 0, swing: 1 });
+    w.isOpen = (d) => open[d] === true;
+    const leaf = [...w.byId.get('door.t')!.ignore!][0], step = (n: number) => { for (let i = 0; i < n; i++) w.update(0.05, 0); };
+    w.syncAll(); expect(w.doorShows('door.t')).toBe(false); // starts shut
+    open['door.t'] = true; w.syncAll();
+    expect(w.visualPassThrough.has(leaf)).toBe(true); // its collider still stands, the view goes past it
+    step(30); expect([w.doorShows('door.t'), w.ajar.size, w.visualPassThrough.has(leaf)]).toEqual([true, 0, false]);
+    open['door.t'] = false; w.syncAll();
+    step(3); expect(w.isOpen('door.t')).toBe(false); expect(w.doorShows('door.t')).toBe(true); // halfway
+    step(30); expect([w.doorShows('door.t'), w.visualPassThrough.has(leaf)]).toEqual([false, false]);
   });
 });
