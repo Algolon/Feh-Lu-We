@@ -868,6 +868,7 @@ export class Game implements GameApi {
     this.cullTimer -= dt;
     if (this.cullTimer <= 0) {
       this.cullTimer = 0.12; // DEV-03: indoor outdoor-view test (World.outdoorInView) needs a quick cadence
+      w.shadows = this.renderer.shadowMap.enabled;
       w.updateCulling(this.camera.position, this.camera);
       if (w.id === 'estate') this.markVisited();
     }

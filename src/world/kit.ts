@@ -82,7 +82,13 @@ export function boxGeo(sx: number, sy: number, sz: number, uvScale = 0): THREE.B
   return g;
 }
 
-interface Group { mat: THREE.Material; geos: THREE.BufferGeometry[]; shadow: boolean; chunk: string }
+interface Group { mat: THREE.Material; geos: THREE.BufferGeometry[]; shadow: boolean; chunk: string; lod?: { from: number[]; geos: THREE.BufferGeometry[][] } }
+/**
+ * VIS-02C: a part may carry simpler versions of itself (`geo.userData.lod`): levels[i] is used from `from[i]` metres.
+ * Batcher.build then merges the whole batch once per level and World swaps the geometry by distance: same mesh, same
+ * material, no extra draw call. Parts without levels keep their geometry in every version.
+ */
+export interface PartLod { levels: THREE.BufferGeometry[]; from: number[] }
 
 /** Accumulates transformed, vertex-coloured geometry and merges it per material+chunk. */
 export class Batcher {
@@ -91,7 +97,21 @@ export class Batcher {
   add(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, chunk = 'main', shadow = true, jitter = 0.04) {
     const st = STUDY.part?.(mat, geo, m, color); // review build only (core/study.ts)
     if (st) ({ mat, geo, color } = st);
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    // tiny deterministic per-part brightness jitter: painterly variation without extra materials
+    this.rnd = (this.rnd * 9301 + 0.49297) % 1;
+    const k = 1 + (this.rnd - 0.5) * 2 * jitter;
+    const g = this.part(geo, m, color, k);
+    const key = `${mat.uuid}|${chunk}|${shadow}`;
+    let grp = this.groups.get(key);
+    if (!grp) this.groups.set(key, (grp = { mat, geos: [], shadow, chunk }));
+    const lod = geo.userData.lod as PartLod | undefined;
+    if (lod && !grp.lod) grp.lod = { from: lod.from, geos: lod.from.map(() => [...grp!.geos]) };
+    grp.geos.push(g);
+    if (grp.lod) grp.lod.geos.forEach((l, i) => l.push(lod ? this.part(lod.levels[i], m, color, k) : g));
+  }
+  /** One part in world space with vertex colours: position, normal, uv, colour; not indexed. */
+  private part(geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, k: number) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(m);
     // opt-in (art kit): geometry flagged keepColor brings authored vertex colours (baked shading), multiplied by the tint
     const authored = geo.userData.keepColor && g.attributes.color ? Float32Array.from((g.attributes.color as THREE.BufferAttribute).array) : null;
@@ -99,25 +119,19 @@ export class Batcher {
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (!g.attributes.normal) g.computeVertexNormals();
     tmpColor.set(color);
-    // tiny deterministic per-part brightness jitter: painterly variation without extra materials
-    this.rnd = (this.rnd * 9301 + 0.49297) % 1;
-    const k = 1 + (this.rnd - 0.5) * 2 * jitter;
     const n = g.attributes.position.count;
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { col[i * 3] = tmpColor.r * k; col[i * 3 + 1] = tmpColor.g * k; col[i * 3 + 2] = tmpColor.b * k; }
     if (authored) for (let i = 0; i < n * 3; i++) col[i] *= authored[i];
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const key = `${mat.uuid}|${chunk}|${shadow}`;
-    let grp = this.groups.get(key);
-    if (!grp) this.groups.set(key, (grp = { mat, geos: [], shadow, chunk }));
-    grp.geos.push(g);
+    return g;
   }
   build(parent: THREE.Object3D, castShadow = true): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
     for (const grp of this.groups.values()) {
       if (!grp.geos.length) continue;
-      const merged = mergeGeometries(grp.geos, false);
-      for (const g of grp.geos) g.dispose();
+      const merged = mergeGeometries(grp.geos, false), far = grp.lod?.geos.map((l) => mergeGeometries(l, false));
+      for (const g of new Set([...grp.geos, ...(grp.lod?.geos.flat() ?? [])])) g.dispose();
       if (!merged) continue;
       merged.computeBoundingSphere();
       const mesh = new THREE.Mesh(merged, grp.mat);
@@ -125,6 +139,7 @@ export class Batcher {
       // interiors sit inside shadow-casting shells already; their own shadows would only cost draw calls
       mesh.castShadow = castShadow && grp.shadow && !(grp.mat as THREE.Material).transparent && !grp.chunk.endsWith('In');
       mesh.userData.chunk = grp.chunk;
+      if (far) { for (const g of far) g.boundingSphere = merged.boundingSphere; mesh.userData.detail = { levels: [merged, ...far], from: grp.lod!.from }; }
       mesh.userData.static = true;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;

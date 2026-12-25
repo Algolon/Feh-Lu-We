@@ -210,7 +210,7 @@ export function finishZone(w: World) {
 const camPos = new THREE.Vector3();
 
 type Spec = { kind: 'tree'; species: TreeSpecies; v: number } | { kind: 'bush'; species: BushSpecies; v: number };
-interface TreeItem { key: string; bush: boolean; m: THREE.Matrix4; p: THREE.Vector3; c: THREE.Color; lod: number; vis: boolean; id: number; r: number }
+interface TreeItem { key: string; bush: boolean; m: THREE.Matrix4; p: THREE.Vector3; c: THREE.Color; lod: number; vis: boolean; id: number; r: number; box: THREE.Box3 }
 const LODS: Lod[] = ['near', 'mid', 'far', 'xfar'];
 const BIRCH_R02 = NATURE_STYLE === 'birch-r02';
 /**
@@ -252,7 +252,7 @@ export class TreeBatches {
   }
   add(s: Spec, m: THREE.Matrix4, leafTint: THREE.ColorRepresentation) {
     const key = this.model(s);
-    this.items.push({ key, bush: s.kind === 'bush', m: m.clone(), p: new THREE.Vector3().setFromMatrixPosition(m), c: new THREE.Color(leafTint), lod: 3, vis: true, id: -1, r: 0 });
+    this.items.push({ key, bush: s.kind === 'bush', m: m.clone(), p: new THREE.Vector3().setFromMatrixPosition(m), c: new THREE.Color(leafTint), lod: 3, vis: true, id: -1, r: 0, box: new THREE.Box3() });
   }
   get size() { return this.items.length; }
   build(w: World) {
@@ -262,6 +262,7 @@ export class TreeBatches {
       it.id = this.batch.addInstance(g[3], it.m, it.c);
       this.geos[g[0]].computeBoundingSphere();
       it.r = this.geos[g[0]].boundingSphere!.radius * it.m.getMaxScaleOnAxis();
+      for (const k of new Set(g)) { this.geos[k].computeBoundingBox(); it.box.union(tmpBox.copy(this.geos[k].boundingBox!).applyMatrix4(it.m)); }
     }
     this.w = w;
     onFrame(w, (cam) => this.update(cam));
@@ -284,6 +285,7 @@ export class TreeBatches {
         // PERF-R03-B: seen only through glass, the window's own wedge (plan and height) instead of its plan cone
         if (vis && this.w?.glassApertures) vis = this.w.glassShows(camPos, it.p, it.r);
       }
+      if (vis && this.w?.behindSolid(camPos, it.box)) vis = false; // VIS-02C: wholly behind the house
       // the LOD whose band holds d, with 3 m hysteresis: a tree keeps its current LOD until 3 m past a boundary
       const profile = TREE_LOD_PROFILE;
       const lod = selectTreeLod(d, it.lod, it.bush || profile.id === 'baseline' ? this.lodDist : profile.distances, it.bush ? 3 : profile.hysteresis);
@@ -392,6 +394,7 @@ export class PlantBatch {
   }
 }
 
+const tmpBox = new THREE.Box3();
 const tmpM = new THREE.Matrix4(), tmpS2 = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
 /** Plan position (x, y, z), heading `yaw`, optional tilt, uniform or xyz scale → three.js matrix. */
@@ -427,7 +430,9 @@ export const DECAL: Record<TreeSpecies, number> = { oak: 3.6, beech: 3.2, birch:
  * with a sawn top showing rings, batched (timber material) into the forest chunk. Treatments where a stump stands
  * inside a tree's base are decided by the plan (woodlandPlan.ts, PlacedStump).
  */
-export function stumpsV2(c: Ctx, list: PlacedStump[]) {
+/** A stump is knee-high: at 70 m about 3 px on a phone, behind undergrowth. */
+const STUMP_SHOW = 70;
+export function stumpsV2(c: Ctx, list: PlacedStump[], near?: PlantBatch) {
   const A = artMats(), M = woodMats();
   const r = mulberry32(77);
   const body = FULL_NATURE ? referenceStumpModel() : taperTube([[0, -0.25, 0], [0, 0.35, 0], [0.02, 0.9, 0.01]], [1.18, 0.98, 0.94], { radial: 10, rows: 5, lobes: 4, flare: 0.35, vScale: 1.0 });
@@ -435,6 +440,10 @@ export function stumpsV2(c: Ctx, list: PlacedStump[]) {
   const top = new THREE.CircleGeometry(0.97, 12).rotateX(-Math.PI / 2).translate(0.02, 0.9, -0.01);
   const uv = top.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.25 + 0.2, uv.getY(i) * 0.25 + 0.2);
+  const put = (m: THREE.Matrix4, tint: THREE.Color) => {
+    if (near && FULL_NATURE) near.addGeo('stump', () => body.clone(), m, tint, STUMP_SHOW, 'stump');
+    else c.b.add(FULL_NATURE ? M.tree : A.timber, body, m, tint, c.chunk, true, 0);
+  };
   for (const t of list) {
     const yaw = r() * 6.3, k = 0.9 + r() * 0.2;
     if (t.treatment === 'absorbed') continue; // a buttress root of the tree covers its collision circle
@@ -442,12 +451,12 @@ export function stumpsV2(c: Ctx, list: PlacedStump[]) {
     // grows out of — darker wood, its top rounded over by a moss cap (no saw cut round the trunk); same height
     const sc: [number, number, number] = [t.vr, t.s, t.vr];
     if (t.treatment === 'nurse') {
-      c.b.add(FULL_NATURE ? M.tree : A.timber, body, mat(t.vx, t.y - 0.05, t.vz, yaw, [t.vr, t.s * 0.82, t.vr]), new THREE.Color('#4f3e30').multiplyScalar(k), c.chunk, true, 0);
+      put(mat(t.vx, t.y - 0.05, t.vz, yaw, [t.vr, t.s * 0.82, t.vr]), new THREE.Color('#4f3e30').multiplyScalar(k));
       const cap = lumpGeo(t.vx, t.y - 0.05 + t.s * 0.74, -t.vz, t.vr * 1.02, t.s * 0.28, t.vr * 1.02, Math.round(t.vx * 7), 1, new THREE.Vector3(t.vx, t.y - 0.3, -t.vz), t.vr * 2, 0.3, 0.22);
       c.b.add(M.flat, cap, new THREE.Matrix4(), new THREE.Color('#5d6f34').multiplyScalar(0.9 * k), c.chunk, false, 0); // same group as the litter and turf
       cap.dispose();
     } else {
-      c.b.add(FULL_NATURE ? M.tree : A.timber, body, mat(t.vx, t.y - 0.05, t.vz, yaw, sc), new THREE.Color('#6e5440').multiplyScalar(k), c.chunk, true, 0);
+      put(mat(t.vx, t.y - 0.05, t.vz, yaw, sc), new THREE.Color('#6e5440').multiplyScalar(k));
       if (!FULL_NATURE) c.b.add(A.timber, top, mat(t.vx, t.y - 0.05, t.vz, yaw, sc), '#b08a62', c.chunk, true, 0);
     }
     ground(t.vx, t.vz, t.vr * 3.2, 0.5, yaw);
