@@ -4,12 +4,13 @@ import '../ui/style.css';
 import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
-import { apply, CONFIGS, cost, device, draw, FrameLog, goTo, nap, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { apply, CONFIGS, cost, device, draw, FrameLog, goTo, nap, quality, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
 
 type Memo = { quality: 'low' | 'high'; cfg: CfgId; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
 const memo: Memo = { quality: 'low', cfg: 'B' };
 try { Object.assign(memo, JSON.parse(window.name || '{}')); } catch { /* a fresh tab */ }
 if (!(memo.cfg in CONFIGS)) memo.cfg = 'B';
+quality.low = memo.quality === 'low';
 const remember = () => { window.name = JSON.stringify(memo); };
 
 storage.set(SETTINGS_KEY, JSON.stringify({ quality: memo.quality, muted: true })); // before the renderer: anti-aliasing is fixed at creation
@@ -23,6 +24,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
+(window as unknown as { __bench: object }).__bench = { apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -61,6 +63,7 @@ const box = el('div', 'rv-box'); box.append(msg, sub, table, acts); cover.append
 const say = (t: string, small = '') => { cover.hidden = false; msg.textContent = t; sub.textContent = small; table.replaceChildren(); acts.replaceChildren(btn('Sluiten', () => { cover.hidden = true; resume(game); })); };
 function btn(t: string, f: () => void) { const b = el('button', '', t); b.type = 'button'; b.onclick = f; return b; }
 
+const kinds: Partial<Record<CfgId, HTMLButtonElement>> = {};
 const boxes: Record<'field' | 'relief' | 'sheen' | 'joinery', HTMLInputElement> = {} as never;
 let current: Cfg = { ...CONFIGS[memo.cfg] };
 function mount() {
@@ -73,19 +76,22 @@ function mount() {
     i.onchange = () => void change({ ...current, name: 'Eigen keuze', field: boxes.field.checked, relief: boxes.relief.checked, sheen: boxes.sheen.checked, joinery: boxes.joinery.checked });
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
+  const study = el('div', 'rv-row');
+  for (const id of ['MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   const spots = el('div', 'rv-row');
   for (const p of SPOTS) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
-  body.append(live, tests, parts, spots, more);
+  body.append(live, tests, parts, study, spots, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
   panel.append(top, body); app.append(panel, cover); label(); setInterval(paint, 1000);
 }
 function label() {
   const old = !current.field && !current.relief && !current.sheen && !current.joinery;
-  document.getElementById('rv-ab')!.textContent = old ? 'Nu: huidige versie' : current.name === 'Eigen keuze' ? 'Nu: eigen keuze' : 'Nu: pilot';
+  for (const [k, b] of Object.entries(kinds)) b.setAttribute('aria-pressed', String(k === (Object.keys(CONFIGS) as CfgId[]).find((id) => CONFIGS[id].name === current.name)));
+  document.getElementById('rv-ab')!.textContent = old ? 'Nu: huidige versie' : current.name === 'Eigen keuze' ? 'Nu: eigen keuze' : `Nu: ${current.name.charAt(0).toLowerCase()}${current.name.slice(1)}`;
   for (const k of Object.keys(boxes) as (keyof typeof boxes)[]) boxes[k].checked = current[k];
 }
 const now = () => { const i = game.renderer.info.render, f = summary(log.get(300)); return { build: BUILD, versie: current.name, ...device(game), fps: +f.fps.toFixed(1), median: +f.median.toFixed(1), p95: +f.p95.toFixed(1), calls: i.calls, triangles: i.triangles }; };
@@ -103,12 +109,14 @@ const change = async (c: Cfg) => {
 const swap = () => change({ ...(current.field || current.relief || current.sheen || current.joinery ? CONFIGS.A : CONFIGS.B) });
 
 // ---------------------------------------------------------------- automatic measurement
+type Kind = 'quick' | 'parts' | 'study';
 type Run = { cfg: CfgId; costs: Cost[]; route?: Frames };
-const PLANS: Record<'quick' | 'parts', CfgId[]> = {
+const PLANS: Record<Kind, CfgId[]> = {
   quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
+  study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
 };
-async function run(kind: 'quick' | 'parts') {
+async function run(kind: Kind) {
   if (busy) return;
   busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false');
   const before = { ...current }, plan = PLANS[kind], runs: Run[] = [], t0 = performance.now();

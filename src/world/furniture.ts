@@ -1,5 +1,6 @@
 // Static furniture and decor (batched), plus lamp/lantern models for interactive lights.
 import * as THREE from 'three';
+import { STUDY } from '../core/study';
 import { INTERIOR_GREEN } from './gardenkit';
 import { addIndoorPlant, chooseIndoorFamily } from './indoorPlants';
 
@@ -213,6 +214,7 @@ const BOOK_PALETTES: Record<string, string[]> = {
  * share a binding, single books, a book leaning into a gap, short horizontal stacks, the odd object, empty space.
  */
 export function bookshelf(c: Ctx, x: number, z: number, y0: number, yaw: number, w = 1.6, h = 2.2, palette = 'leather', depth = 0.35, mix: 'library' | 'living' = 'library') {
+  if (STUDY.bookcase?.(c, x, z, y0, yaw, w, h, depth, palette, mix)) { collide(c, x, z, yaw, w, depth + 0.05, h, y0); return; }
   const k = c.k, M = artMats(), a = new Asm(c.b, c.chunk, x, y0, z, yaw), case_ = '#5a3a22';
   const pal = BOOK_PALETTES[palette] ?? BOOK_PALETTES.leather;
   // carcass: back, side panels standing 1 cm proud, a recessed plinth and a two-step cornice

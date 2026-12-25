@@ -6,8 +6,12 @@ import * as THREE from 'three';
 import type { Game } from '../core/game';
 import { LEAN, VE } from '../core/artflags';
 import { getKit } from '../world/kit';
+import { applyChoice, CHOICE, type Dir } from '../studio/variants';
 
-export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean };
+export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
+/** VIS-02 directions on top of the pilot; what is left out stays as in production. */
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; q: number }>;
+const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
   A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
   B: { name: 'Pilot', field: true, relief: true, sheen: true, joinery: true, lean: true },
@@ -16,6 +20,11 @@ export const CONFIGS = {
   R: { name: 'Alleen reliëf', field: false, relief: true, sheen: false, joinery: false, lean: true },
   S: { name: 'Alleen glans', field: false, relief: false, sheen: true, joinery: false, lean: true },
   J: { name: 'Alleen timmerwerk', field: false, relief: false, sheen: false, joinery: true, lean: true },
+  MB: { ...PILOT, name: 'Pilot + hout B', study: { material: 'B' } },
+  MC: { ...PILOT, name: 'Pilot + materialen C', study: { material: 'C' } },
+  GB: { ...PILOT, name: 'Pilot + vormen B', study: { armchair: 'B', bookcase: 'B', newel: 'B' } },
+  GC: { ...PILOT, name: 'Pilot + vormen C (bespaard)', study: { armchair: 'C', bookcase: 'C', newel: 'C', q: 0.4 } },
+  N: { ...PILOT, name: 'Voorstel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', q: 0.4 } },
 } satisfies Record<string, Cfg>;
 export type CfgId = keyof typeof CONFIGS;
 
@@ -53,9 +62,12 @@ export function draw(g: Game) {
   p.mushroomVision.render(g.renderer, g.world!.scene, p.camera, p.time, true, false, g.settings.quality === 'high');
 }
 
+export const quality = { low: true };
 export function select(c: Cfg) {
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
+  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', q: 1, low: quality.low }, c.study);
+  applyChoice();
 }
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {

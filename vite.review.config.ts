@@ -8,5 +8,5 @@ import base from './vite.config';
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 export default defineConfig({
   define: { ...base.define, 'import.meta.env.VITE_AS_DEPLOYED': '"1"' }, base: './', root: here('./review'), publicDir: here('./public'),
-  build: { target: 'es2020', chunkSizeWarningLimit: 3000, outDir: here('./dist-review'), emptyOutDir: true },
+  build: { target: 'es2020', rollupOptions: { input: { index: here('./review/index.html'), studio: here('./review/studio.html') } }, chunkSizeWarningLimit: 3000, outDir: here('./dist-review'), emptyOutDir: true },
 });

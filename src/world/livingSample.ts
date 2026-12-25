@@ -3,6 +3,7 @@
 // Gameplay contract kept identical to the original room: same collision calls and footprints, same interaction
 // ids, hitboxes, light ids, mantel slot positions/order, memory photo and floor-lamp behaviour.
 import * as THREE from 'three';
+import { STUDY } from '../core/study';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { World, GameApi } from '../interactions/world';
 import type { Ctx } from './arch';
@@ -47,6 +48,7 @@ const footGeo = () => lathe([[0, 0], [0.024, 0], [0.028, 0.012], [0.022, 0.05], 
  * Origin = floor centre of the footprint, facing heading `yaw`.
  */
 export function upholstered(c: Ctx, sh: ContactShadows, x: number, z: number, y0: number, yaw: number, o: { width: number; depth?: number; seats: number; color: string; pillows?: string[]; shadowY?: number; wings?: boolean; lite?: boolean }) {
+  if (o.seats === 1 && !o.wings && STUDY.armchair?.(c, x, z, y0, yaw, o.width, o.depth ?? 0.86, o.color)) { sh.add(x, o.shadowY ?? y0 + 0.004, z, o.width + 0.36, (o.depth ?? 0.86) + 0.36, yaw, 0.9); return; }
   // DEV-04B `lite`: the same build with fewer segments (the estate's other sofas / armchairs; the living room keeps full detail)
   const sg = o.lite ? 1 : 2, rs = o.lite ? 10 : 16;
   const M = artMats();

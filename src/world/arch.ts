@@ -2,6 +2,7 @@
 // floors/ceilings, stairs with a hidden smooth collision ramp, and roofs.
 import { VE } from '../core/artflags';
 import * as THREE from 'three';
+import { STUDY } from '../core/study';
 import { Batcher, box, boxMM, boxGeo, cyl, geo, getKit, gableGeo, hipRoofGeo, planMatrix, type Kit } from './kit';
 import { lathe, softBox } from './artkit';
 import type { CollisionWorld } from '../player/collision';
@@ -499,6 +500,7 @@ export function balustrade(c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: n
 }
 /** Square newel post with a cap and a ball finial. */
 export function newel(c: Ctx, x: number, y: number, z: number, color: THREE.ColorRepresentation, h = 1.1) {
+  if (STUDY.newel?.(c, x, y, z, color, h)) return;
   box(c.b, c.k.M.wood, color, x, y, z, 0.11, h, 0.11, { chunk: c.chunk });
   box(c.b, c.k.M.wood, color, x, y + h, z, 0.15, 0.04, 0.15, { chunk: c.chunk });
   cyl(c.b, c.k.M.wood, color, x, y + h + 0.04, z, 0.035, 0.045, 0.06, 8, { chunk: c.chunk });

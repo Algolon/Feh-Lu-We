@@ -1,0 +1,62 @@
+// The A / B / C directions, applied through the hooks of core/study.ts. A = production (all hooks empty).
+import * as THREE from 'three';
+import { STUDY, type Part } from '../core/study';
+import { getKit, planMatrix, type Batcher } from '../world/kit';
+import { artMats } from '../world/artkit';
+import { surface } from '../world/surfaces';
+import { bookshelf } from '../world/furniture';
+import { LAYERS, LAYER_STEP, woodPart, woodTexture } from './wood';
+import { define } from './response';
+import { stoneTexture } from './stone';
+import { armchairParts, bookcaseParts, newelParts } from './assets';
+import type { Piece } from './sculpt';
+
+export type Dir = 'A' | 'B' | 'C';
+export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, low: false, q: 1 };
+
+const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
+const made = new Map<string, THREE.Material>();
+const once = <T extends THREE.Material>(k: string, f: () => T) => { let m = made.get(k); if (!m) made.set(k, (m = f())); return m as T; };
+export const woodC = () => once(`wood${CHOICE.low}`, () => { const m = define(surface(lam({ map: woodTexture(CHOICE.low) }), 'timber'), { FLW_WOOD: 1, FLW_POW: '38.0' });
+  m.userData.vegetationDepth = define(new THREE.MeshDepthMaterial(), { FLW_WOOD: 1 }); // three.js hands the map to the shadow pass too: it must expect the same kind of texture
+  return m; });
+const clothC = () => once('cloth', () => define(surface(lam({ map: artMats().upholstery instanceof THREE.MeshLambertMaterial ? (artMats().upholstery as THREE.MeshLambertMaterial).map : null }), 'fabric'), { FLW_CLOTH: '0.55' }));
+const stoneC = () => once('stone', () => define(surface(lam({ map: stoneTexture() }), 'stone'), { FLW_STONEH: '0.006' }));
+const metalC = () => once('metal', () => define(surface(lam(), 'metal'), { FLW_METAL: 1, FLW_POW: '60.0' }));
+/** B: the existing pipeline, better fed. One value-only map taken from the same generator, authored tints pulled away from orange. */
+const woodB = () => once('woodB', () => {
+  const t = woodTexture(), im = t.image as { data: Uint8Array; width: number; height: number }, W = im.width, H = im.height, d = new Uint8Array(W * H * 4), at = LAYERS.indexOf('oakPlain') * W * H * 4; let m = 0;
+  for (let i = 0; i < W * H; i++) m += im.data[at + i * 4 + 1]; m /= W * H;
+  for (let i = 0; i < W * H; i++) { const v = Math.min(255, 222 * Math.pow(im.data[at + i * 4 + 1] / m, 0.6)); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  const x = new THREE.DataTexture(d, W, H); x.colorSpace = THREE.SRGBColorSpace; x.wrapS = x.wrapT = THREE.RepeatWrapping; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = 4; x.needsUpdate = true;
+  return surface(lam({ map: x }), 'timber');
+});
+function partB(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation): Part | null {
+  const r = woodPart(woodB)(mat, geo, m, color); if (!r) return null;
+  if ((r.geo.attributes.uv as THREE.BufferAttribute).getY(0) > LAYERS.indexOf('floor') * LAYER_STEP) return null; // floors keep their boards
+  const uv = r.geo.attributes.uv as THREE.BufferAttribute, c = new THREE.Color(color), l = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722; const n = uv.count, k = new Float32Array(n * 3), had = r.geo.attributes.color as THREE.BufferAttribute | undefined;
+  for (let i = 0; i < n; i++) { const L = Math.floor(uv.getY(i) / LAYER_STEP); uv.setY(i, uv.getY(i) - L * LAYER_STEP); k[i * 3] = k[i * 3 + 1] = k[i * 3 + 2] = (LAYERS[L].endsWith('End') ? 0.7 : 1) * (had && geo.userData.keepColor ? had.getX(i) : 1); }
+  r.geo.setAttribute('color', new THREE.BufferAttribute(k, 3)); r.geo.userData.keepColor = true;
+  return { ...r, color: c.lerp(new THREE.Color(l * 1.12, l * 0.98, l * 0.8), 0.25) };
+}
+
+export function put(b: Batcher, parts: Piece[], chunk: string, x: number, y0: number, z: number, yaw: number) { const m = planMatrix(x, y0, z, yaw).clone(); for (const p of parts) { b.add(p.mat, p.g, m, p.color, chunk, true, 0.015); p.g.dispose(); } }
+/** The production bookcase without its carcass: only what stands on the shelves. */
+class Contents { constructor(private b: Batcher) {} add(...a: Parameters<Batcher['add']>) { const hex = new THREE.Color(a[2] && a[3]).getHexString(); if (a[0] === getKit().M.wood || (a[0] === artMats().timber && hex !== '6e4a2c')) return; this.b.add(...a); } }
+const qOf = () => CHOICE.q;
+const memo = new Map<string, Piece[]>();
+const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) memo.set(k, (p = f())); return p.map((x) => ({ ...x, g: x.g.clone() })).map((x, i) => { x.g.userData = { ...p![i].g.userData }; return x; }); };
+
+export function applyChoice() {
+  const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
+  if (m === 'A') STUDY.part = null;
+  else if (m === 'B') STUDY.part = partB;
+  else { const wp = woodPart(woodC); STUDY.part = (mat, geo, mx, color) => { const M = artMats(); return mat === M.stone ? { mat: stoneC(), geo, color } : mat === M.upholstery ? { mat: clothC(), geo, color } : mat === M.brass ? { mat: metalC(), geo, color } : wp(mat, geo, mx, color); }; }
+  STUDY.armchair = ac === 'A' ? null : (c, x, z, y0, yaw, w, d, color) => { put(c.b, parts(`a${ac}${w}${d}${qOf()}${color}`, () => armchairParts({ w, d, color, level: ac as 'B' | 'C', q: ac === 'B' ? 0.42 : qOf() })), c.chunk, x, y0, z, yaw); return true; };
+  STUDY.bookcase = bc === 'A' ? null : (c, x, z, y0, yaw, w, h, d, palette, mix) => {
+    put(c.b, parts(`b${bc}${w}${h}${d}${qOf()}`, () => bookcaseParts({ w, h, d, level: bc as 'B' | 'C', q: bc === 'B' ? 0.4 : qOf() })), c.chunk, x, y0, z, yaw);
+    const keep = STUDY.bookcase; STUDY.bookcase = null; const none = { addBox() {}, addOBB() {}, addCircle() {} };
+    bookshelf({ ...c, b: new Contents(c.b) as unknown as Batcher, col: new Proxy(none, { get: () => () => {} }) as never }, x, z, y0, yaw, w, h, palette, d, mix); STUDY.bookcase = keep; return true;
+  };
+  STUDY.newel = nw === 'A' ? null : (c, x, y, z, color, h) => { const lv = nw === 'C' && h > 1.2 ? 'C' : 'B'; /* carving only on the principal post */ put(c.b, parts(`n${lv}${h}${qOf()}${color}`, () => newelParts({ h, wood: color, level: lv, q: lv === 'B' ? 0.3 : qOf() })), c.chunk, x, y, z, 0); return true; };
+}
