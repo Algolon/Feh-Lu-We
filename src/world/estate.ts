@@ -161,7 +161,7 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   w.roomRegion(['mAttic'], [...atticRooms, 'atticStair'], Infinity, IN_FAR); // seen through the open stair doors (atticStair is then visible)
   w.roomRegion(['mB'], basementRooms);
   w.roomRegion(['ug'], ugRooms);
-  w.roomRegion(['cons', 'glass'], ['cons', 'out', 'corridor'], 95);
+  w.roomRegion(['cons', 'glass'], ['cons', 'out', 'corridor', 'sauna'], 95); // SHELL-R01: the sauna's glass door looks out on it
   w.roomRegion(['sauna'], ['cons', 'out', 'corridor', 'sauna'], 95); // SHELL-R01
   w.roomRegion(['cottageIn'], ['cottageEntry', 'cottageRoom'], Infinity, 25);
   w.roomRegion(['cottage'], ['out', 'cottageEntry', 'cottageRoom'], 75); // a landmark across the lake: visible from the terrace and the lawn

@@ -44,4 +44,8 @@ describe('SHELL-R01: a shut door hides nothing of the room you are in', () => {
     expect(seen(box(133.5, 134.5, 1.3, 1.4, 100.2, 100.8)), 'stove').toBeGreaterThan(0);
     expect(seen(box(132.6, 135.4, 0.6, 0.66, 100, 104)), 'floor').toBeGreaterThan(0);
   });
+  it('the glass sauna door is no way round: from the hall the outdoors stays off behind shut doors', () => {
+    drawnIn('hall', 90, 0.15, 88);
+    expect([...w.visibleRooms]).not.toContain('sauna');
+  });
 });
