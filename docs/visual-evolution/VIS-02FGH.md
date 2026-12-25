@@ -39,6 +39,8 @@ Er is geen meubel weggehaald om een getal te halen. Bewijs met en zonder de rege
 *Oordeel: houden.* Bij het buffet, onder tafels en op het plafond zie je het duidelijk; vanaf de overkant van de kamer nauwelijks. Het is een kleine verbetering voor bijna niets, geen sprong.
 Niet nagemaakt van C: scherpe schaduwen van kleine spullen, en schaduwen op de meubels zelf. Spiegeling zat al in B.
 
+**Rekentijd per beeld** (meting uit de testversie, zonder grafische kaart): in de woonkamer A 164, B+ 193, D 234 ms. Dat is 18% en 42% meer dan A, en zegt nog niets over een telefoon.
+
 ## 3. VIS-02G: laadtijd
 
 **Van klik tot spelen, Low, gemiddelde van twee metingen**
