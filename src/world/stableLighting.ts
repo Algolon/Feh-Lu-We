@@ -19,7 +19,8 @@ const deployedRoute = typeof location !== 'undefined' && (
   location.pathname === '/Feh-Lu-We/game' ||
   location.pathname.startsWith('/Feh-Lu-We/game/') ||
   location.pathname === '/Feh-Lu-We/light-r08' ||
-  location.pathname.startsWith('/Feh-Lu-We/light-r08/')
+  location.pathname.startsWith('/Feh-Lu-We/light-r08/') ||
+  import.meta.env.VITE_AS_DEPLOYED === '1' // the phone review build runs on another address but must light like production
 );
 export const STABLE_ROOMS_PILOT = query.get('stableRooms') === '1' ||
   (query.get('stableRooms') !== '0' && deployedRoute);
