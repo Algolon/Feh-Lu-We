@@ -7,12 +7,15 @@ import { lathe } from './artkit';
 import { exteriorMats, dressedLatheUV } from './exteriorStudy';
 import { surface } from './surfaces';
 import { mulberry32 } from '../core/rng';
+import type { WallFace } from '../interactions/world';
 
 export const EXTERIOR_GREENERY = typeof location === 'undefined' || new URLSearchParams(location.search).get('greenery') !== 'base';
 export type GreenFace = 'W' | 'N';
 export interface GreenLeaf { at: number; y: number; depth: number; size: number; angle: number; tilt: number; tone: number }
 export interface GreenStem { points: THREE.Vector3[]; radius: number }
 export interface Climber { face: GreenFace; root: number; leaves: GreenLeaf[]; stems: GreenStem[] }
+/** PERF-R03-A: region chunk of the wall climbers (estate.ts registers it with World.exteriorRegion). */
+export const CLIMBERS_CHUNK = 'extGreen.climbers';
 // ENT-R02-R4: move the right urn BACK to the owner's blue-circled paving spot
 // (~0.60 m toward the house), mirror the left. Radius 0.39 m remains clear
 // of the 76.55 m facade, porch steps, and the actual front-door route.
@@ -127,6 +130,31 @@ export function climberLeafGeo(): THREE.BufferGeometry {
     normals.setXYZ(i,n.x,n.y,n.z);
   }
   g.rotateZ(Math.PI);g.userData.keepColor=true;return g;
+}
+/**
+ * VIS-02C: the ivy leaf as it is drawn. The authored leaf holds every outline triangle twice, front and back, at the same
+ * place, while its material is double-sided: the second copy always lands on the first. `near` keeps one of the two (the
+ * one that ends up in the picture) and all veins; `mid` is the exact outline without the raised veins (the map carries
+ * them); `far` keeps the five lobes, scaled to the same area.
+ */
+export function climberLeafLevels(): [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry] {
+  const full=climberLeafGeo().toNonIndexed(),WEDGES=26;
+  const pick=(tris:number[])=>{
+    const g=new THREE.BufferGeometry();
+    for(const [name,a] of Object.entries(full.attributes) as [string,THREE.BufferAttribute][]) {
+      const k=a.itemSize*3,out=new Float32Array(tris.length*k);
+      tris.forEach((t,i)=>out.set((a.array as Float32Array).subarray(t*k,t*k+k),i*k));g.setAttribute(name,new THREE.BufferAttribute(out,a.itemSize));
+    }
+    // the kept wedges take the back copy's tone: that is what production shows from both sides
+    const c=g.attributes.color as THREE.BufferAttribute;tris.forEach((t,i)=>{if(t<WEDGES)for(let j=0;j<3;j++)c.setXYZ(i*3+j,c.getX(i*3+j)*.94,c.getY(i*3+j)*.94,c.getZ(i*3+j)*.94);});
+    g.userData.keepColor=true;return g;
+  };
+  const front=Array.from({length:WEDGES/2},(_,i)=>i*2),veins=Array.from({length:full.attributes.position.count/3-WEDGES},(_,i)=>WEDGES+i);
+  const far=new THREE.BufferGeometry(),lobes=[[0,.58],[.75,-.05],[.42,-.55],[0,-.92],[-.42,-.55],[-.75,-.05]],k=1.06; // rotated as climberLeafGeo ends
+  const p:number[]=[],uv:number[]=[],n:number[]=[],col:number[]=[];
+  for(let i=1;i<lobes.length-1;i++)for(const [x,y] of [lobes[0],lobes[i+1],lobes[i]]) { p.push(x*k,y*k,.012);uv.push(.5-x/1.8,(.7-y)/1.7);const v=new THREE.Vector3(x*.35,y*.12,1).normalize();n.push(v.x,v.y,v.z);col.push(.92,.93,.91); }
+  far.setAttribute('position',new THREE.Float32BufferAttribute(p,3));far.setAttribute('color',new THREE.Float32BufferAttribute(col,3));far.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));far.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));far.userData.keepColor=true;
+  const out:[THREE.BufferGeometry,THREE.BufferGeometry,THREE.BufferGeometry]=[pick([...front,...veins]),pick(front),far];full.dispose();return out;
 }
 /** A tiny opaque botanical atlas for the approved five-lobed ivy silhouette.
  * All light-green veins are within the existing mesh; no overlays or geometry changes.
@@ -308,31 +336,50 @@ function placeLeaf(raw:THREE.BufferGeometry,l:GreenLeaf,yaw=0,palette:readonly s
   for(let i=0;i<a.count;i++)a.setXYZ(i,a.getX(i)*col.r,a.getY(i)*col.g,a.getZ(i)*col.b);
   return g;
 }
-function tube(points:THREE.Vector3[],radius:number) {
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),points.length===2?1:Math.max(3,(points.length-1)*2),radius,5,false);
+function tube(points:THREE.Vector3[],radius:number,sides=5) {
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),points.length===2?1:Math.max(3,(points.length-1)*2),radius,sides,false);
 }
-function submit(c:Ctx,parts:THREE.BufferGeometry[],mat:THREE.Material,color:string,matrix:THREE.Matrix4) {
+function submit(c:Ctx,parts:THREE.BufferGeometry[],mat:THREE.Material,color:string,matrix:THREE.Matrix4,bounds?:THREE.Box3,lod?:{levels:THREE.BufferGeometry[][];from:number[]}) {
   if(!parts.length)return;
   // BufferGeometryUtils requires consistent indexed/non-indexed and attribute layouts.
   const geos=parts.map(g=>g.index?g.toNonIndexed():g);
   const merged=mergeGeometries(geos)!;merged.userData.keepColor=!!merged.attributes.color;
-  c.b.add(mat,merged,matrix,color,c.chunk,true,0);merged.dispose();
+  if(bounds){merged.computeBoundingBox();bounds.union(merged.boundingBox!.clone().applyMatrix4(matrix));}
+  const simple=lod?.levels.map(l=>{const flat=l.map(g=>g.index?g.toNonIndexed():g),m=mergeGeometries(flat)!;m.userData.keepColor=!!m.attributes.color;l.forEach(g=>g.dispose());flat.forEach(g=>g.dispose());return m;});
+  if(simple)merged.userData.lod={levels:simple,from:lod!.from};
+  c.b.add(mat,merged,matrix,color,c.chunk,true,0);merged.dispose();simple?.forEach(g=>g.dispose());
   parts.forEach(g=>g.dispose());geos.forEach((g,i)=>{if(g!==parts[i])g.dispose();});
 }
-function climbers(c:Ctx) {
-  const raw=climberLeafGeo();
-  for(const site of climberPlan()) {
+/** Distances (m) at which the ivy drops its raised veins, and its finest twigs and leaf points. */
+const IVY_FROM=[7,17];
+/** The world-space bounds of each climber site (leaves, stems, planting pocket), per facade: World.exteriorRegion's visibility boxes. */
+function climbers(c:Ctx):Record<GreenFace,THREE.Box3[]> {
+  const raw=climberLeafLevels(),sites:Record<GreenFace,THREE.Box3[]>={W:[],N:[]};
+  climberPlan().forEach((site,i)=>{
+    const bounds=new THREE.Box3();sites[site.face].push(bounds);
+    const f:Ctx={...c,chunk:`${c.chunk}.${site.face}`}; // per facade: each is hidden by its own wall
+    const own:Ctx={...f,chunk:`${f.chunk}.${i}`}; // the leaves per plant: off screen and distance detail per plant
     // Local X is the distance along the facade; Z is proud of its outer face.
     const matrix=new THREE.Matrix4().makeRotationY(site.face==='W'?-Math.PI/2:Math.PI);
     matrix.setPosition(site.face==='W'?72:0,0,site.face==='W'?0:-110);
-    submit(c,site.leaves.map(l=>placeLeaf(raw,{...l,at:-l.at,angle:-l.angle})),ivyLeafMaterial(),'#ffffff',matrix);
-    submit(c,site.stems.map(s=>tube(s.points.map(p=>new THREE.Vector3(-p.x,p.y,p.z)),s.radius)),c.k.M.paint,'#675740',matrix);
+    const leaves=raw.map(g=>site.leaves.map(l=>placeLeaf(g,{...l,at:-l.at,angle:-l.angle})));
+    submit(own,leaves[0],ivyLeafMaterial(),'#ffffff',matrix,bounds,{levels:leaves.slice(1),from:IVY_FROM});
+    const twigs=(min:number,sides:number)=>site.stems.filter(s=>s.radius>min).map(s=>tube(s.points.map(p=>new THREE.Vector3(-p.x,p.y,p.z)),s.radius,sides));
+    submit(f,twigs(0,5),c.k.M.paint,'#675740',matrix,bounds,{levels:[twigs(0,3),twigs(.004,3)],from:IVY_FROM});
     // Planting pocket gives each group a visible origin; thin footprint stays against the wall.
-    if(site.face==='W') box(c.b,c.k.M.paint,'#514b37',71.88,.025,site.root,.25,.045,.65,{chunk:c.chunk,jitter:0});
-    else box(c.b,c.k.M.paint,'#514b37',site.root,.025,110.12,.65,.045,.25,{chunk:c.chunk,jitter:0});
-  }
-  raw.dispose();
+    if(site.face==='W') box(c.b,c.k.M.paint,'#514b37',71.88,.025,site.root,.25,.045,.65,{chunk:f.chunk,jitter:0});
+    else box(c.b,c.k.M.paint,'#514b37',site.root,.025,110.12,.65,.045,.25,{chunk:f.chunk,jitter:0});
+    // the pocket (plan centre ± half size, 4.5 cm tall); world z is −plan z
+    bounds.union(site.face==='W'?new THREE.Box3(new THREE.Vector3(71.755,.025,-site.root-.325),new THREE.Vector3(72.005,.07,-site.root+.325)):new THREE.Box3(new THREE.Vector3(site.root-.325,.025,-110.245),new THREE.Vector3(site.root+.325,.07,-109.995)));
+  });
+  raw.forEach(g=>g.dispose());
+  return sites;
 }
+/** The two outer wall faces the ivy grows on (plan): solid from end to end behind it, except windows the ivy keeps clear of. */
+export const CLIMBER_WALLS:Record<GreenFace,WallFace>={
+  W:{axis:'x',at:72,out:-1,lo:80,hi:110,proud:.45,from:81,to:109.35},
+  N:{axis:'z',at:110,out:1,lo:72,hi:108,proud:.45,from:72.65,to:107.35},
+};
 function entrancePot(c:Ctx,x:number,z:number,seed:number,dressed:THREE.Material) {
   const profile:[[number,number],...[number,number][]]=[[.001,0],[.39,0],[.39,.10],[.32,.13],[.28,.23],[.30,.59],[.38,.66],[.39,.75],[.31,.75],[.29,.67],[.27,.61],[.001,.61]];
   const g=dressedLatheUV(lathe(profile,16));geo(c.b,dressed,'#d8d2bf',g,x,.03,z,{chunk:c.chunk,jitter:0});g.dispose();
@@ -355,7 +402,13 @@ export function buildExteriorGreenery(parent:THREE.Object3D,c:Ctx) {
   const paint=c.k.M.paint.clone();surface(paint,'foliage');
   const dressed=exteriorMats().dressed.clone();surface(dressed,'stone');
   const local:Ctx={...c,b:new Batcher(),k:{...c.k,M:{...c.k.M,paint}}};
-  climbers(local);
+  // PERF-R03-A: the wall climbers are their own exterior region (World.exteriorRegion), not manor architecture: they
+  // stand on the outside of the west and north walls and are hidden from inside unless a window or door shows them.
+  // The entrance pots keep the caller's chunk and its visibility. Same batcher and order: identical geometry.
+  const sites=climbers({...local,chunk:CLIMBERS_CHUNK});
   for(const pot of ENTRANCE_POTS)entrancePot(local,pot.x,pot.z,pot.seed,dressed);
-  local.b.build(parent);
+  // the climbers' visibility is tested per site (between the windows), not with one box spanning both facades
+  for(const m of local.b.build(parent))for(const face of ['W','N'] as const)if(String(m.userData.chunk).startsWith(`${CLIMBERS_CHUNK}.${face}`)){
+    m.userData.chunk=CLIMBERS_CHUNK;m.userData.visibilityBoxes=sites[face];m.userData.wall=CLIMBER_WALLS[face];
+  }
 }
