@@ -3,6 +3,8 @@
 Status: **pilot klaar voor beoordeling door de eigenaar.** Niet gemerged, niet uitgerold. Vergelijkingsbasis: productie `17eafb0`.
 Alles is omkeerbaar: `?ve=0` toont het oude beeld; `?ve=field`, `?ve=relief`, `?ve=joinery` (of combinaties) tonen losse onderdelen.
 
+Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md).
+
 ## 1. Diagnose
 
 | | |
