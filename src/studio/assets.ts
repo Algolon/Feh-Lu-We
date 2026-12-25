@@ -156,7 +156,6 @@ export function newelParts(o: NewelOpts): Piece[] {
   const M = artMats(), P: Piece[] = [], { h, q } = o, full = o.level === 'C', wood = o.wood ?? '#4a2f1a';
   const T = (g: THREE.BufferGeometry) => { g.userData.grain = 1; P.push({ mat: M.timber, color: wood, g: projectUV(g, 1, 'y') }); };
   const sq = (a: number, k: number) => { const m = Math.max(abs(Math.cos(a)), abs(Math.sin(a))); return 1 + (Math.min(1.36, 1 / m) - 1) * k; }; // k 0 round … 1 square (edges eased)
-  const oct = (a: number) => { const b = ((a % (Math.PI / 4)) + Math.PI / 4) % (Math.PI / 4) - Math.PI / 8; return Math.cos(Math.PI / 8) / Math.cos(b) / Math.cos(Math.PI / 8); };
   const top = h - 0.26; // the handrail lands on the upper block: h − 0.26 … h − 0.02
   const ring = (y: number, c: number, r: number) => r * Math.sqrt(Math.max(0, 1 - ((y - c) / r) ** 2));
   const R = (a: number, y: number): number => {
@@ -182,13 +181,22 @@ export function newelParts(o: NewelOpts): Piece[] {
     const g = 1 - sst(k, 0.9, 1), n = 9, p = (a / (2 * Math.PI)) * n, w = k * 4.6, d = Math.pow(abs(Math.sin(Math.PI * (p + w))) * abs(Math.sin(Math.PI * (p - w))), 0.5); // carved scales on two crossing spirals
     const leaf = k < 0.2 ? 0.006 * (1 - sst(k, 0.06, 0.2 * (0.55 + 0.45 * abs(Math.cos(a * 4))))) : 0; return Math.max(env * (1 + 0.17 * g * (d - 0.45)) + leaf, 0);
   };
-  const H = h + 0.185, na = full ? N(q, 144, 40) : N(q, 64, 20), ys: number[] = [];
-  // spend the rows where the outline moves
-  const cand = 900; let last = -1; const tol = full ? 0.0011 / Math.max(0.12, q) : 0.006; for (let i = 0; i <= cand; i++) { const y = (i / cand) * H; if (last < 0 || i === cand) { ys.push(y); last = y; continue; } let dev = 0; for (const a of [0.02, 0.4, 0.785]) dev = Math.max(dev, abs(R(a, y) - R(a, last))); if (dev > tol || y - last > (full ? (y > h + 0.05 ? 0.0032 / Math.max(0.3, q) : 0.05) : 0.09)) { ys.push(y); last = y; } }
-  const H0 = top - 0.3, must = [0.05, 0.3, top, h - 0.015, h - 0.015 + 0.026, h + 0.011, ...(full ? [0.085, 0.255, top + 0.04, h - 0.055] : [])].flatMap((y) => [y - 0.0045, y - 0.0008, y + 0.0008, y + 0.0045]).concat([0.105, 0.135, 0.845, 0.87].flatMap((c) => [-1, -0.7, 0, 0.7, 1].map((k) => 0.3 + c * H0 + k * 0.0085)));
-  for (const y of must) if (y > 0 && y < H) ys.push(y);
+  const H = h + 0.185, fine = q > 0.7, na = full ? (fine ? 144 : 48) : 24, ys: number[] = [];
+  const H0 = top - 0.3, y0 = h - 0.015, rings = [0.105, 0.135, 0.845, 0.87];
+  if (fine) { // spend the rows where the outline moves
+    const cand = 900; let last = -1;
+    for (let i = 0; i <= cand; i++) { const y = (i / cand) * H; if (last < 0 || i === cand) { ys.push(y); last = y; continue; } let dev = 0; for (const a of [0.02, 0.4, 0.785]) dev = Math.max(dev, abs(R(a, y) - R(a, last))); if (dev > 0.0011 || y - last > (y > h + 0.05 ? 0.0032 : 0.05)) { ys.push(y); last = y; } }
+    for (const y of [0.05, 0.3, top, y0, y0 + 0.026, h + 0.011, 0.085, 0.255, top + 0.04, h - 0.055]) ys.push(y - 0.0045, y - 0.0008, y + 0.0008, y + 0.0045);
+    for (const c of rings) for (const k of [-1, -0.7, 0, 0.7, 1]) ys.push(0.3 + c * H0 + k * 0.0085);
+  } else { // few rows: exactly on the breaks of the profile, as it would be marked out on the timber
+    ys.push(0, 0.034, 0.05, 0.288, 0.299, 0.301, top - 0.001, top + 0.001, top + 0.012, y0 - 0.012, y0 - 0.001, y0 + 0.0005, y0 + 0.006, y0 + 0.02, y0 + 0.0255, y0 + 0.0265, y0 + 0.036, y0 + 0.0413, y0 + 0.0467, y0 + 0.0505, H);
+    for (const t of [0.03, 0.06, 0.09, 0.91, 0.94, 0.97, 0.3, 0.45, 0.6, 0.72]) ys.push(0.3 + t * H0);
+    for (const c of full ? rings : [0.105, 0.87]) for (const k of full ? [-1, 0, 1] : [-3.5, -1.1, 0, 1.1, 3.5]) ys.push(0.3 + c * H0 + k * 0.0085);
+    if (full) { for (const [a, b] of [[0.085, 0.255], [top + 0.04, h - 0.055]]) ys.push(a - 0.0005, a + 0.0035, a + 0.012, b - 0.012, b - 0.0035, b + 0.0005); for (const t of [0.18, 0.23, 0.77, 0.82]) ys.push(0.3 + t * H0); }
+    const nf = full ? 22 : 8; for (let i = 0; i < nf; i++) ys.push(y0 + 0.06 + (0.14 * i) / nf);
+  }
   ys.sort((a, b) => a - b); for (let i = ys.length - 2; i > 0; i--) if (ys[i] - ys[i - 1] < 0.0007) ys.splice(i, 1);
   T(patch((v, t, out) => { const y = v * H, a = t * 2 * Math.PI, r = R(a, y); out.set(Math.cos(a) * r, y, Math.sin(a) * r); }, 0, 0, { closeV: true, us: ys.map((y) => y / H), vs: Array.from({ length: na + 1 }, (_, i) => i / na), e: 5e-4 }));
-  void oct; void sgn;
+  void sgn;
   return bakeOcclusion(P, { cell: 0.008, reach: 0.12, strength: 0.75, floor: true });
 }
