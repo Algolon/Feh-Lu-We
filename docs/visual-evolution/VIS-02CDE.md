@@ -33,18 +33,27 @@ code en tests die hierover gaan zijn overgenomen en op de huidige indeling getes
 **Fout gevonden en hersteld.** De eerste versie sloeg elke boom achter het huis over, maar door twee ramen of open deuren in één lijn zie je die bomen
 soms toch. Nu controleert het spel per paar openingen of er langs de binnenmuren vrij zicht is; zolang dat onbekend is, wordt de boom getekend.
 
-**Bewijs.** `scripts/perf/pixel-proof.mjs` tekent hetzelfde beeld met en zonder de besparing (`World.recover`), op zelfgekozen loopbare plekken in huis en tuin.
+**Tweede fout: draaiende deuren.** De stand van een deur wisselt meteen, het deurblad doet er 0,6 s over. Bij het sluiten verdween alles achter de deur zodra
+het blad begon te draaien (ook in productie), en bij het openen kwam een kamer soms 0,2 s te laat. Het zicht volgt nu het deurblad (`World.ajar`); licht, geluid en
+spel volgen nog steeds de stand. `scripts/perf/door-swing.mjs`, 33 deuren, 1.188 beelden: 227 afwijkend → 4. Die 4 zijn oude fouten in productie, zie paragraaf 6.
 
-| Low, 824 beelden | Zonder | Met |
-|---|---|---|
-| Beelden boven 750k driehoeken | 162 | 16, alle buiten |
-| Mediaan | 573k | 460k |
-| Hoogste | 1.128k | 877k |
+**Correctie op een eerdere meting.** De eerste rondes "deuren open" hadden in werkelijkheid dichte deuren: het spel schreef bij herladen zijn eigen stand terug.
+Het script opent de deuren nu in het draaiende spel en stopt als dat niet lukt. Alle cijfers hieronder komen van na die correctie.
 
-- **Binnen** (548 beelden Low, 384 High): geen zichtbaar verschil. Twee keer wijkt een kier van een pixel breed naast een dichte keukendeur af.
-- **Buiten** (276 Low, 96 High): alleen bladkorrel in klimop en hagen op afstand, met dezelfde omtrek; hooguit 0,4% van het beeld. Met de afstandsversies uit blijven
-  er in de 117 afwijkende beelden hooguit 8 pixels verschil over: er ontbreekt dus niets.
-- Een meting met één getal per beeld is hier niet genoeg: de fout met de bomen was maar enkele tientallen pixels groot en kwam pas aan het licht door de beelden te bekijken.
+**Bewijs.** `scripts/perf/pixel-proof.mjs` tekent hetzelfde beeld met en zonder de besparing (`World.recover`), op loopbare plekken in huis en tuin.
+
+| Low | Beelden | Boven 750k: zonder → met | Mediaan | Hoogste |
+|---|---|---|---|---|
+| Binnen, deuren dicht | 272 | 32 → 0 | 560k → 411k | 944k → 678k |
+| Binnen, alle 34 deuren open | 276 | 136 → 31 | 748k → 568k | 1.155k → 872k |
+| Buiten, deuren dicht | 136 | 48 → 9 | 626k → 558k | 1.119k → 877k |
+| Buiten, alle deuren open | 96 | 36 → 17 | 666k → 560k | 1.152k → 898k |
+
+- **Binnen op Low:** geen zichtbaar verschil. Eén keer wijkt een kier van een pixel breed naast een dichte keukendeur af.
+- **Binnen op High** (328 beelden): 12 met een klein verschil in schaduw, hooguit 0,06% van het beeld. Bekeken: schaduwspikkels van boeken door een muur zijn weg, en
+  in de voorgalerij ligt één schaduwrand op de vloer iets anders.
+- **Buiten** (232 Low, 96 High): alleen bladkorrel in klimop en hagen op afstand, met dezelfde omtrek, hooguit 0,4% van het beeld. Met de afstandsversies uit blijft er op Low
+  hooguit 8 pixels verschil over: er ontbreekt dus niets.
 
 **Andere kostenposten, woonkamer op Low (productie)**
 
@@ -56,8 +65,8 @@ soms toch. Nu controleert het spel per paar openingen of er langs de binnenmuren
 | Doorzichtige vlakken | 28 materialen | Vrijwel alleen glas; niet aangeraakt |
 | Zonneschaduw, High | ongeveer de helft van alle driehoeken, ook binnen | Aangepakt, zie boven |
 
-**Wat overblijft.** Achter het huis, met het gebouw en het bos in één blik, komen enkele standpunten nog boven 750k. De bibliotheek wordt van buiten nog
-heel getekend (107k).
+**Wat overblijft.** Boven 750k komen nog standpunten achter het huis en, met veel deuren open, ook binnen. Van binnenuit telt vooral wat je door openingen ziet:
+bomen (tot 247k), de voorhaag (59k) en de bibliotheek (66k).
 
 ## 2. VIS-02D: hoe maken we mooie vormen
 
@@ -109,7 +118,7 @@ Alleen in de testversie, via één lege haak in `src/core/study.ts`. Code: `src/
 Vier plekken met een reden: zitten bij het vuur, lezen naast de boekenkast, thee bij het raam, een buffet bij de deur. De lampen volgen de schakelaar van de
 bestaande staande lamp. Raadsels, voorwerpen, schilderij, klikgebieden en licht van het spel zijn ongewijzigd; nieuwe meubels hebben een eigen botsvlak.
 
-**Low, tien standpunten**
+**Low, tien standpunten, deuren dicht**
 
 | | A | Voorstel vorige ronde | B | C |
 |---|---|---|---|---|
@@ -117,6 +126,14 @@ bestaande staande lamp. Raadsels, voorwerpen, schilderij, klikgebieden en licht 
 | Tekenopdrachten | 91–147 | 89–149 | 92–148 | 91–152 |
 | Geometrie in geheugen | 250 MB | 268 MB | 284 MB | 468 MB |
 | Driehoeken op High, zonder / met zonneschaduw | 475–651 / 851–1.151 | 532–690 / 947–1.231 | 576–740 / 1.039–1.322 | 1.317–1.434 / 2.507–2.702 |
+
+**B past nog niet overal in het budget.** De tien standpunten waren te gunstig. Over 72 beelden (negen plekken, acht richtingen, Low):
+
+| Hoogste / aantal boven 750k | A met VIS-02C | B | C |
+|---|---|---|---|
+| Deuren dicht | 720k / 0 | 801k / 2 | 1.495k / 72 |
+| Bibliotheekdeur open | 743k / 0 | 856k / 30 | 2.032k / 72 |
+| Alle deuren open | 829k / 12 | 999k / 44 | 2.261k / 72 |
 
 De tafellampen horen bij de bestaande schakelaar en delen de bestaande drie (Low) of vier (High) lichtplekken: de dichtstbijzijnde brandt echt, van de andere
 gloeit alleen de kap. Dat houdt B goedkoop, maar het licht verschuift dus zachtjes als je door de kamer loopt.
@@ -139,10 +156,10 @@ extra vorm van C. Het enige duidelijke verschil tussen C en B is de schaduw van 
 | Controle | Uitkomst |
 |---|---|
 | Typecontrole en builds | Schoon |
-| Unittests | 579 van 579, waarvan 41 nieuw. In één bestaande test (`dev04d-d3b2`) is de eis "precies drie deurgebieden" vervallen, omdat er nu meer zijn; `perf-r02` controleert de volledige lijst |
+| Unittests | 580 van 580, waarvan 42 nieuw. In één bestaande test (`dev04d-d3b2`) is de eis "precies drie deurgebieden" vervallen, omdat er nu meer zijn; `perf-r02` controleert de volledige lijst |
 | Volledige speelronde (`walkthrough`) | Geslaagd: 72 stappen, 31 aanwijzingen. Alleen de looproute bij de verplaatste ingang is bijgewerkt, geen enkele spelcontrole |
 | Spelcontract (objecten, botsing, klikgebieden) | Gelijk aan productie, volledige editie en familie-editie |
-| Renderbudgetten in de browsertest | 21 van 30, productie 18 van 30. Low: voorplein faalt nog op 162 tekenopdrachten (grens 150) |
+| Renderbudgetten in de browsertest | 22 van 30, productie 18 van 30. Low: alleen het voorplein faalt nog, op 162 tekenopdrachten (grens 150) |
 | Overige browsertests | 6 fouten, dezelfde 6 als in productie: L1, L4, L5, twee BOSLUST-controles, een kunstkamercontrole |
 | Productiebundel | Geen studiecode en geen gesmeed bestand |
 | Lopen en bedienen in woonkamer B en C (`scripts/living-reach.mjs`) | Alles bereikbaar; vrij vloeroppervlak 157 → 149 m² |
@@ -151,12 +168,13 @@ extra vorm van C. Het enige duidelijke verschil tussen C en B is de schaduw van 
 
 1. **VIS-02C als eerste overnemen.** Staat los van het uiterlijk en maakt ruimte. Terugdraaien kan per onderdeel.
 2. **Meten op een echte telefoon** met de knop "Meting: woonkamer A, B en C" in de testversie.
-3. **Woonkamer B verder brengen**, niet C. Daarna dezelfde aanpak voor hal en bibliotheek.
+3. **Woonkamer B verder brengen**, niet C. Eerst B binnen het budget krijgen: voorhaag en bomen achter ramen, en de bibliotheek door een deur, op afstand eenvoudiger. Daarna hal en bibliotheek.
 
 ## 6. Tekortkomingen
 
 - Er is niet op een telefoon gemeten.
-- B zit op zijn duurste plek op 740k van 750k. Meer in deze kamer kan pas als er elders iets af gaat.
+- B gaat in 2 van de 72 beelden over 750k met dichte deuren, en in 30 met de bibliotheekdeur open.
+- Bestaande fouten in productie, niet aangeraakt: binnen bij BOSLUST ontbreekt de wand rond de deur als die dicht is, en door de glazen saunadeur mist een bank.
 - Drie (Low) of vier (High) lampen schijnen tegelijk. In de leeshoek dooft daardoor een wandlamp in de hal.
 - Laden duurt langer: 13 tegen 6 seconden in de testomgeving. Een deel is hout berekenen en kan vooraf.
 - Op High ververst de zonneschaduw binnen vier keer zo zelden. Een deur die opengaat, kan zijn schaduw tot drie beelden later laten volgen.
