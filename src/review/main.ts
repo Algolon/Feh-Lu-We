@@ -35,7 +35,7 @@ let busy = false;
 // ---------------------------------------------------------------- start card
 const start = document.getElementById('start')!;
 const card = el('div', 'card');
-card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: huidige versie en visuele pilot naast elkaar'));
+card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: huidige versie, pilot en nieuwe woonkamer naast elkaar'));
 const go = el('button', 'btn primary', 'Meting starten'), play = el('button', 'btn', 'Eerst rondlopen');
 const row = el('div', 'row'); row.append(go, play);
 card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing uit en laat dit scherm open. De meting duurt een paar minuten; je hoeft niets te doen.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
