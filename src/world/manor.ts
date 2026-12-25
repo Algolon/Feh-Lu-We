@@ -29,7 +29,8 @@ import { addBeerCrate, addShoppingCrate, addOpenBook, addBook, PAPER, bottleGeoO
 import { forestMapTexture, drawManorLandscape } from './textures';
 import { buildHearth } from './hearth';
 import { registerArt, artFootprint } from './openings';
-import { ART, SLICE } from '../core/artflags';
+import { ART, SLICE, VE } from '../core/artflags';
+import { buildHallJoinery } from './hallJoinery';
 import { sliceHall, sliceLibraryTable, sliceUpstairs } from '../slice/world';
 import { livingRoomV2 } from './livingSample';
 import { ContactShadows } from './artkit';
@@ -434,7 +435,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   wall(c, 'x', 104, 108, 115.6, GF, CEIL + 0.4, { ...P, openings: [{ at: 112, w: 1.0, h: 2.3 }, { at: 114.45, w: 1.1, h: 2.3 }] }); // corridor | pantry, utility
   wall(c, 'z', 113.3, 104, 109.6, GF, CEIL + 0.4, P); // pantry | utility (v0.2: pantry X 108.4–113.3, utility 113.3–115.6)
   // wainscot in the hall
-  for (const [f, a0, a1] of [[85.09, 84.2, 86.9], [94.91, 86.3, 89.0]] as const) box(c.b, k.M.wood, '#6b4426', f, GF, (a0 + a1) / 2, 0.04, 1.0, a1 - a0, { chunk: c.chunk, uv: 1 });
+  if (!VE.joinery) for (const [f, a0, a1] of [[85.09, 84.2, 86.9], [94.91, 86.3, 89.0]] as const) box(c.b, k.M.wood, '#6b4426', f, GF, (a0 + a1) / 2, 0.04, 1.0, a1 - a0, { chunk: c.chunk, uv: 1 });
 
   // ---------------------------------------------------------------- upstairs partitions
   const U = { t: 0.16, mat: k.M.plaster, color: '#efe2c8', uv: 2.4 };
@@ -574,6 +575,7 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
   coatRail(c, 94.9, 82.1, GF + 1.75, -Math.PI / 2, 1.3, ['#3f5a35', '#7a3a2a']);
   staticSconce(c, w, 85.12, 2.2, 83.2, Math.PI / 2, 2.5, 5);
   // ---------------------------------------------------------------- entrance hall (double height)
+  if (VE.joinery) buildHallJoinery(c);
   rug(c, 90, 90, GF + 0.01, 3.4, 6.5, 0, '#f2e8dc', 'runner');
   plant(c, 91.6, 96.8, GF, 1.1);
   // DEV-04A: this landscape hung IN the Sterrenkamer doorway on the gallery wall (it floated in the opening when the door

@@ -1,5 +1,6 @@
 // EXT-R01 arrival composition: measured gravel, dressed edging and a formal entrance apron.
 // Existing surface footprints, car positions, terrain, path network and collision remain authoritative.
+import { VE } from '../core/artflags';
 import * as THREE from 'three';
 import type { Ctx } from './arch';
 import { ARRIVAL_GRAVEL, DRIVEWAY, type Rect } from './layout';
@@ -32,7 +33,12 @@ export function arrivalGravel(c: Ctx) {
       const wheel=Math.exp(-Math.pow((Math.abs(x-90)-1.0)/.5,2))*Math.max(0,(67-z)/5);
       const edge=1-Math.min(1,Math.min(x-r.x0,r.x1-x,z-r.z0,r.z1-z)/.7);
       const v=1-wheel*.09-edge*.035;
-      colors.push(v,v,v*.995);
+      if(VE.relief) {
+        // cars circle the planter and leave a compacted, warmer ring; the unused edges stay darker and a little mossy
+        const ring=Math.exp(-Math.pow((Math.hypot(x-90,z-70)-7.6)/1.3,2))*.8, lane=Math.exp(-Math.pow((Math.abs(x-90)-1.0)/.8,2))*Math.max(0,Math.min(1,(66-z)/4));
+        const worn=Math.max(ring,lane), moss=Math.pow(edge,1.5), k=.86-worn*.13-moss*.16;
+        colors.push(k*(1-moss*.05),k*(.93-worn*.02+moss*.01),k*(.865-worn*.05-moss*.07));
+      } else colors.push(v,v,v*.995);
     }
     g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.userData.keepColor=true;
     c.b.add(exteriorMats().gravel,g,new THREE.Matrix4(),'#f2f0e7','paths',false,0);g.dispose();

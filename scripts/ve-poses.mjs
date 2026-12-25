@@ -1,0 +1,40 @@
+// Representative player viewpoints for FLW-VISUAL-EVOLUTION-01. at: [plan x, plan z, feet height]; look: [x, y, z].
+export const POSES = [
+  { name: 'home', scene: 'home', at: [3, 3, 0], look: [7, 1.2, 3.2] },
+  // arrival → manor → hall (pilot area)
+  { name: 'arr1-drive', at: [90, 34], look: [90, 3, 80] },
+  { name: 'arr2-forecourt', at: [90, 62], look: [90, 4.6, 80] },
+  { name: 'arr3-oblique', at: [79, 66], look: [92, 3.6, 78] },
+  { name: 'arr4-porch', at: [90, 71.6], look: [90, 2.3, 78] },
+  { name: 'arr5-porch-near', at: [88.2, 74.6], look: [90.4, 1.7, 77.2] },
+  { name: 'arr6-facade-wall', at: [83.5, 77.2], look: [80.4, 1.7, 80] },
+  { name: 'hall1-foyer', at: [90, 78.6, 0.15], look: [90, 1.9, 92] },
+  { name: 'hall2-enter', at: [90, 85.4, 0.15], look: [89, 2.4, 97] },
+  { name: 'hall3-east', at: [87.6, 86.5, 0.15], look: [94.5, 1.9, 93] },
+  { name: 'hall4-back', at: [90, 94.6, 0.15], look: [90, 2.2, 84] },
+  { name: 'hall5-close', at: [87.2, 92.6, 0.15], look: [85.4, 0.95, 94.4] },
+  // interiors
+  { name: 'living', at: [80.6, 84.4, 0.15], look: [72.6, 1.2, 86.9] },
+  { name: 'living-close', at: [78.2, 81.9, 0.15], look: [76.4, 0.45, 83.0] },
+  { name: 'library', at: [82.4, 97.5, 0.15], look: [76, 1.6, 103] },
+  { name: 'kitchen', at: [97, 94, 0.15], look: [104, 1.2, 104] },
+  { name: 'dining', at: [96.2, 81.6, 0.15], look: [104, 1.1, 88.5] },
+  { name: 'pool', at: [118, 95.6, 0.15], look: [125, 0.8, 108] },
+  { name: 'gallery', at: [87.4, 82, 3.35], look: [91.5, 4.2, 79.5] },
+  { name: 'reiskamer', at: [84, 81.4, 3.35], look: [75, 4.2, 85] },
+  // garden, wellness, lake
+  { name: 'terrace', at: [90, 126], look: [90, 4.2, 110] },
+  { name: 'garden', at: [90, 118, 0], look: [92, 1.2, 134] },
+  { name: 'wellness', at: [131.6, 112.4, 0.15], look: [138, 1.3, 102] },
+  { name: 'lake', at: [80, 138.4], look: [54, 0.4, 146] },
+  { name: 'cottage', at: [22, 146.5, 4], look: [26, 5.8, 158] },
+  // woods
+  { name: 'wood-path', at: [66.5, 57.6], look: [56, 1.4, 49] },
+  { name: 'wood-loop', at: [40, 9.3], look: [55.5, 1.4, 8.6] },
+  { name: 'wood-floor', at: [47.5, 41.5], look: [50, 0, 44.2] },
+  { name: 'boslust-fork', at: [51, 7.2], look: [63, 2, 16] },
+  { name: 'boslust-door', at: [63, 13.4], look: [63, 1.4, 18.2] },
+  { name: 'boslust-hall', at: [63, 47, -3.4], look: [62, -2.2, 56] },
+  { name: 'mushroom', at: [173, 150.5], look: [180, 1.8, 161] },
+  { name: 'fire', at: [25.5, 23.5], look: [21, 0.8, 18] },
+];

@@ -45,8 +45,10 @@ function profileGlsl() {
 }
 
 const COMMON = /* glsl */ `
-#ifdef FLW_SURFACE
+#if defined(FLW_SURFACE) || defined(FLW_FIELD)
 varying vec3 vFlwP;
+#endif
+#ifdef FLW_SURFACE
 ${profileGlsl()}
 vec2 flwHash2(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.xx + p.yz) * p.zy); }
 // value noise with two decorrelated channels for the price of one lookup set
@@ -69,6 +71,11 @@ vec3 flwSurface(vec3 base, vec3 p) {
 
 const WORLDPOS = /* glsl */ `
 #ifdef FLW_SURFACE
+  #define FLW_WORLDPOS
+#elif defined(FLW_FIELD) // the light field (lightField.ts) reads the same world position
+  #define FLW_WORLDPOS
+#endif
+#ifdef FLW_WORLDPOS
   vec4 flwW = vec4(transformed, 1.0);
   #ifdef USE_BATCHING
     flwW = batchingMatrix * flwW;

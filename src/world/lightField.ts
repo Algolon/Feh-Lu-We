@@ -1,0 +1,183 @@
+// FLW-VISUAL-EVOLUTION-01 — baked light field: static light and shade for every lit material, at 0 draw calls.
+//
+// The sun never changes azimuth (env.ts), only elevation, and the house never moves. So how much light reaches a point
+// can be baked once from the real scene (scripts/lightfield/bake.mjs) into a small 3D texture, 25 × 25 × 30 cm per voxel:
+//   R  near occlusion     corners, under furniture, behind plinths, below eaves
+//   G  daylight           visible sky + its bounces between the walls (already weighted): rooms brighten towards windows
+//   B  sun visibility at 47° (daylight)      A  the same at 24° (golden afternoon)
+// Low quality has no shadow maps: this is where its shadows and window light come from. High keeps its crisp shadow map
+// and gains the occlusion and daylight. Outside the box, before the file has loaded, or if it cannot be loaded, the
+// shader is an exact identity and env.ts uses its previous camera-based indoor dimming.
+//
+// Position-bound only (same rule as LIGHT-R06/R08): nothing here depends on where the player stands or looks.
+import * as THREE from 'three';
+import type { World } from '../interactions/world';
+import { VE } from '../core/artflags';
+
+export interface FieldBox { x0: number; y0: number; z0: number; nx: number; ny: number; nz: number; dx: number; dy: number; dz: number }
+/** Plan metres; must equal scripts/lightfield/regions.mjs (unit-tested). */
+export const LIGHTFIELDS = {
+  manor: { x0: 65.75, y0: -0.3, z0: 57.75, nx: 208, ny: 33, nz: 220, dx: 0.25, dy: 0.3, dz: 0.25 },
+} satisfies Record<string, FieldBox>;
+export type FieldId = keyof typeof LIGHTFIELDS;
+const FILES: Record<FieldId, () => string> = {
+  manor: () => new URL('../assets/lightfield/manor.bin', import.meta.url).href,
+};
+const EDGE = 3; // m: fade to identity at the sides of the box
+/** The only daylight into the foyer comes through the front door: it follows the door leaf. */
+export const FOYER = { x0: 86.4, x1: 93.6, z0: 76.9, z1: 84.1, y1: 3.1 };
+
+const blank = new THREE.Data3DTexture(new Uint8Array([176, 255, 255, 255]), 1, 1, 1);
+blank.needsUpdate = true;
+const U = {
+  flwFieldMap: { value: blank as THREE.Data3DTexture },
+  flwFieldK: { value: new THREE.Vector4(0, 0, 0, 0) }, // x: on (0..1), y: front door open (0..1), z: 47° → 24° mix
+  flwInSky: { value: new THREE.Color(0, 0, 0) }, // indoor fill (colour × intensity) facing up / down
+  flwInGround: { value: new THREE.Color(0, 0, 0) },
+  flwDay: { value: new THREE.Color(0, 0, 0) }, // sky colour × intensity, for reflections in polished floors
+};
+
+const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+export function fieldGlsl(b: FieldBox) {
+  return /* glsl */ `
+#ifdef FLW_FIELD
+uniform highp sampler3D flwFieldMap;
+uniform vec4 flwFieldK;
+uniform vec3 flwInSky, flwInGround, flwDay;
+vec3 flwN = vec3(0.0, 1.0, 0.0);
+float flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
+// x: near occlusion, y: sky weight, z: sun visibility
+vec3 flwFieldAt(vec3 p) {
+  vec3 q = vec3(p.x - ${f(b.x0)}, -p.z - ${f(b.z0)}, p.y - ${f(b.y0)});
+  const vec3 S = vec3(${f(b.nx * b.dx)}, ${f(b.nz * b.dz)}, ${f(+(b.ny * b.dy).toFixed(3))});
+  vec2 e = min(q.xy, S.xy - q.xy);
+  float w = flwFieldK.x * smoothstep(0.0, ${f(EDGE)}, min(e.x, e.y)) * step(0.0, q.z) * (1.0 - smoothstep(S.z, S.z + 2.0, q.z));
+  if (w <= 0.0) return vec3(1.0);
+  vec4 t = textureLod(flwFieldMap, q / S, 0.0);
+  float sun = mix(t.b, t.a, flwFieldK.z), sky = t.g;
+#ifdef FLW_FOYER
+  float foyer = step(${f(FOYER.x0)}, p.x) * step(p.x, ${f(FOYER.x1)}) * step(${f(FOYER.z0)}, -p.z) * step(-p.z, ${f(FOYER.z1)}) * step(p.y, ${f(FOYER.y1)});
+  float door = mix(1.0, flwFieldK.y, foyer);
+  sun *= door; sky *= door;
+#endif
+  return mix(vec3(1.0), vec3(clamp(t.r * 1.45, 0.0, 1.0), sky, sun), w);
+}
+void flwFieldInit(vec3 p) {
+  flwN = normalize(cross(dFdx(p), dFdy(p))); // geometric normal: sample in front of the surface, never inside the wall
+  vec3 l = flwFieldAt(p + flwN * 0.2);
+  flwAo = 0.24 + 0.76 * pow(l.x, 1.3); flwSkyW = l.y; flwSun = l.z;
+  flwPt = mix(1.0, flwAo, 0.8);
+#ifdef USE_SHADOWMAP
+  flwSun = smoothstep(0.0, 0.3, flwSun); // the shadow map owns the crisp edge; the field only closes leaks
+#endif
+  flwSun *= 1.0 + 2.2 * (1.0 - flwSkyW); // an eye used to the room sees a sun patch far brighter; exactly 1 outdoors
+}
+#endif
+`;
+}
+
+let installed = false;
+/** Extend the shared shader chunks once (same mechanism as surfaces.ts). Materials opt in with the FLW_FIELD define. */
+function installChunks(box: FieldBox) {
+  if (installed) return;
+  installed = true;
+  const C = THREE.ShaderChunk as unknown as Record<string, string>;
+  const patch = (chunk: string, find: string, add: string) => {
+    if (!C[chunk].includes(find)) throw new Error(`light field: three.js chunk ${chunk} changed (${find})`);
+    C[chunk] = C[chunk].replace(find, `${find}\n${add}`);
+  };
+  const on = (code: string) => `\n#ifdef FLW_FIELD\n${code}\n#endif\n`;
+  C.lights_pars_begin = fieldGlsl(box) + C.lights_pars_begin;
+  C.normal_fragment_maps += on('flwFieldInit(vFlwP);');
+  patch('lights_fragment_begin', 'getPointLightInfo( pointLight, geometryPosition, directLight );', on('directLight.color *= flwPt;'));
+  patch('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', on('directLight.color *= flwSun;'));
+  patch('lights_fragment_begin', 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );',
+    on(`float flwUp = 0.5 * dot(geometryNormal, hemisphereLights[ i ].direction) + 0.5;
+// a ceiling near an open door sees the lit floor below it, not the dark soil outside: it leaves the indoor light last
+irradiance = flwAo * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));`));
+}
+
+/** Give a lit material the field (once). Keeps earlier shader hooks. */
+function attach(m: THREE.Material, foyer: boolean) {
+  const mm = m as THREE.Material & { defines?: Record<string, unknown> };
+  if (mm.defines?.FLW_FIELD) return;
+  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}) };
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.call(m);
+  m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); Object.assign(sh.uniforms, U); };
+  m.customProgramCacheKey = () => `${key}|field`;
+  m.needsUpdate = true;
+}
+
+const tmpBox = new THREE.Box3(), region = new THREE.Box3();
+let active: FieldBox | null = null;
+let fade = 0, loaded = false;
+
+export function activeField() { return active; }
+
+/** 1 where the field replaces env.ts's camera-based indoor dimming, 0 elsewhere (or while it is not available). */
+export function fieldAuthority(x: number, y: number, z: number): number {
+  const b = active; // plan coordinates
+  if (!b || !loaded) return 0;
+  const e = Math.min(x - b.x0, b.x0 + b.nx * b.dx - x, z - b.z0, b.z0 + b.nz * b.dz - z);
+  return y < b.y0 ? 0 : fade * THREE.MathUtils.smoothstep(e, 0, EDGE);
+}
+
+/** Hand the environment's indoor fill and the sun elevation to the shader. Called by env.ts every frame. */
+export function setFieldLight(inSky: THREE.Color, inGround: THREE.Color, day: THREE.Color, elevation: number) {
+  U.flwInSky.value.copy(inSky); U.flwInGround.value.copy(inGround); U.flwDay.value.copy(day);
+  U.flwFieldK.value.z = 1 - THREE.MathUtils.clamp((elevation - 24) / (47 - 24), 0, 1);
+}
+
+export async function unpackField(buf: ArrayBuffer, b: FieldBox): Promise<Uint8Array> {
+  const raw = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  return decodeField(raw, b);
+}
+/** Channel-planar, delta-coded along x, 6 bits per value → interleaved RGBA8. */
+export function decodeField(raw: Uint8Array, b: FieldBox): Uint8Array {
+  const n = b.nx * b.ny * b.nz;
+  if (raw.length !== n * 4) throw new Error(`light field: ${raw.length} bytes, expected ${n * 4}`);
+  const out = new Uint8Array(n * 4);
+  for (let c = 0, o = 0; c < 4; c++) for (let i = 0, v = 0; i < n; i++, o++) {
+    v = i % b.nx ? (v + raw[o]) & 255 : raw[o];
+    out[i * 4 + c] = (v * 255 / 63) | 0;
+  }
+  return out;
+}
+
+/** Bind the field to every lit, opaque material that is used inside its box; load the data; follow the front door. */
+export function installLightField(w: World, doorOpen: () => number) {
+  if (!VE.field) return;
+  const id: FieldId = 'manor', b: FieldBox = LIGHTFIELDS[id];
+  installChunks(b);
+  region.min.set(b.x0, b.y0, -(b.z0 + b.nz * b.dz)); region.max.set(b.x0 + b.nx * b.dx, b.y0 + b.ny * b.dy + 2, -b.z0);
+  w.scene.updateMatrixWorld(true);
+  w.scene.traverse((o) => {
+    const m = o as THREE.Mesh & { isBatchedMesh?: boolean };
+    if (!m.isMesh) return;
+    if (!m.isBatchedMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh) {
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      if (!tmpBox.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).intersectsBox(region)) return;
+    }
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      const lit = mat as THREE.Material & { isMeshLambertMaterial?: boolean; isMeshPhongMaterial?: boolean };
+      if ((lit.isMeshLambertMaterial || lit.isMeshPhongMaterial) && !mat.transparent && mat.visible) attach(mat, mat.userData.surface !== 'tree');
+    }
+  });
+  active = b; loaded = false; fade = 0; U.flwFieldK.value.set(0, doorOpen(), 0, 0);
+  const tex = w.texture(new THREE.Data3DTexture(null, b.nx, b.nz, b.ny));
+  tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = tex.wrapR = THREE.ClampToEdgeWrapping; tex.unpackAlignment = 1; tex.generateMipmaps = false;
+  let gone = false;
+  fetch(FILES[id]()).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((a) => unpackField(a, b)).then((data) => {
+    if (gone) return;
+    tex.image.data = data as unknown as typeof tex.image.data; tex.needsUpdate = true;
+    U.flwFieldMap.value = tex; loaded = true;
+  }).catch((e) => console.warn('light field not available, previous lighting stays:', e)); // identity shader: the game plays on
+  w.onUpdate((dt) => {
+    if (loaded && fade < 1) fade = Math.min(1, fade + dt * 1.5);
+    U.flwFieldK.value.x = fade;
+    U.flwFieldK.value.y += (doorOpen() - U.flwFieldK.value.y) * Math.min(1, dt * 3); // light follows the leaf
+  });
+  const dispose = w.dispose.bind(w);
+  w.dispose = () => { gone = true; loaded = false; active = null; U.flwFieldMap.value = blank; dispose(); };
+}

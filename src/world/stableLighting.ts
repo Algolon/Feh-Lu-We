@@ -230,7 +230,8 @@ export function stableMaterial<T extends THREE.Material>(mat: T): T {
       // No player/camera/gaze or LightPool dependence is introduced.
       injection + '\n totalEmissiveRadiance += (flwStableLiving(vFlwP)' +
       (STABLE_ROOMS_PILOT ? ' + flwStableOtherRooms(vFlwP)' : '') +
-      ') * mix(vec3(0.55), clamp(diffuseColor.rgb, vec3(0.0), vec3(1.0)), 0.45);');
+      ') * mix(vec3(0.55), clamp(diffuseColor.rgb, vec3(0.0), vec3(1.0)), 0.45)' +
+      '\n#ifdef FLW_FIELD\n * flwPt\n#endif\n;'); // lightField.ts: lamp bounce respects near occlusion too
   };
   mat.userData.stableLiving = true;
   mat.needsUpdate = true;

@@ -1,0 +1,228 @@
+// FLW-VISUAL-EVOLUTION-01 — bakes the static light field of one region from the REAL game scene (no authored proxy).
+//   npm run build && npx vite preview --port 4173 --strictPort &   then   node scripts/lightfield/bake.mjs manor
+// Channels per voxel: R near occlusion (1.5 m), G daylight (visible sky + wall bounces, stored as a display weight), B sun visibility at 47°, A sun visibility at 24°.
+// Output: src/assets/lightfield/<region>.bin (gzip of channel-planar, x-delta-coded, 6-bit quantised bytes).
+import { chromium } from 'playwright-core';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { gzipSync } from 'node:zlib';
+import { writeFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { availableParallelism } from 'node:os';
+import { REGIONS, SUN_AZ, SUN_EL } from './regions.mjs';
+import { buildBVH, trace } from './bvh.mjs';
+
+const RADIUS = 1.5, SUB = 5;
+
+if (isMainThread) await main(); else work();
+
+async function main() {
+  const name = process.argv[2] ?? 'manor', base = process.argv[3] ?? 'http://localhost:4173/Feh-Lu-We/';
+  const R = REGIONS[name];
+  let t = Date.now();
+  const lap = (s) => { console.log(`${s}: ${((Date.now() - t) / 1000).toFixed(1)} s`); t = Date.now(); };
+  const { solid, soft } = await collect(base, R);
+  lap(`collected ${solid.length / 9} solid + ${soft.length / 9} foliage triangles`);
+  const A = share(buildBVH(solid)), B = share(buildBVH(soft));
+  lap('BVH');
+  const n = R.nx * R.ny * R.nz, out = new Uint8Array(new SharedArrayBuffer(n * 4)), valid = new Uint8Array(new SharedArrayBuffer(n));
+  const next = new Int32Array(new SharedArrayBuffer(4)), sky = new Float32Array(new SharedArrayBuffer(n * 4)), open = new Uint8Array(new SharedArrayBuffer(n));
+  const threads = Math.min(4, availableParallelism());
+  await Promise.all(Array.from({ length: threads }, () => new Promise((ok, no) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { R, A, B, out, valid, next, sky, open } });
+    w.on('error', no); w.on('exit', ok);
+  })));
+  lap(`${n} voxels on ${threads} threads`);
+  bounce(R, sky, open, valid, out);
+  lap('daylight bounces');
+  dilate(R, out, valid);
+  const packed = pack(R, out);
+  const gz = gzipSync(packed, { level: 9 });
+  const file = new URL(`../../src/assets/lightfield/${name}.bin`, import.meta.url);
+  writeFileSync(file, gz);
+  lap(`written ${(gz.length / 1024).toFixed(0)} KiB (${(n * 4 / 1048576).toFixed(1)} MiB on the GPU), sha ${createHash('sha1').update(gz).digest('hex').slice(0, 10)}`);
+}
+
+function share(b) {
+  const o = {};
+  for (const [k, v] of Object.entries(b)) { const s = new v.constructor(new SharedArrayBuffer(v.byteLength)); s.set(v); o[k] = s; }
+  return o;
+}
+
+async function collect(base, R) {
+  const exe = [process.env.CHROME, '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p));
+  const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: 320, height: 160 } });
+  await page.goto(base + '?autotest=1&field=0');
+  await page.evaluate((p) => {
+    localStorage.setItem('fehluwe.save', JSON.stringify({ version: 4, scene: 'estate', inventory: [], flags: { leftHome: true }, unlocked: [], open: {}, player: { home: null, estate: { ...p, yaw: 0, pitch: 0 } } }));
+    localStorage.setItem('fehluwe.settings', JSON.stringify({ quality: 'low' }));
+  }, R.pose);
+  await page.reload();
+  await page.click('[data-cont]');
+  await page.waitForFunction(() => window.__game?.world?.id === 'estate', null, { timeout: 120000 });
+  await page.waitForTimeout(1500); // tree LODs settle on the player's position
+  const res = await page.evaluate((R) => {
+    const g = window.__game; g.running = false;
+    const sc = g.world.scene; sc.updateMatrixWorld(true);
+    const [w, e, s, n] = R.near, X0 = R.x0 - w, X1 = R.x0 + R.nx * R.dx + e, Z0 = R.z0 - s, Z1 = R.z0 + R.nz * R.dz + n;
+    const solid = [], soft = [];
+    const tri = (dst, a) => {
+      if (Math.max(a[0], a[3], a[6]) < X0 || Math.min(a[0], a[3], a[6]) > X1) return;
+      if (Math.max(-a[2], -a[5], -a[8]) < Z0 || Math.min(-a[2], -a[5], -a[8]) > Z1) return;
+      for (let i = 0; i < 9; i++) dst.push(a[i]);
+    };
+    const a = new Float32Array(9);
+    const emit = (dst, geo, m, from, to) => {
+      const p = geo.attributes.position, ix = geo.index, E = m.elements;
+      for (let i = from; i < to; i += 3) {
+        for (let k = 0; k < 3; k++) {
+          const v = ix ? ix.getX(i + k) : i + k, x = p.getX(v), y = p.getY(v), z = p.getZ(v);
+          a[k * 3] = E[0] * x + E[4] * y + E[8] * z + E[12]; a[k * 3 + 1] = E[1] * x + E[5] * y + E[9] * z + E[13]; a[k * 3 + 2] = E[2] * x + E[6] * y + E[10] * z + E[14];
+        }
+        tri(dst, a);
+      }
+    };
+    sc.traverse((o) => {
+      if (!o.isMesh || Array.isArray(o.material)) return;
+      const m = o.material;
+      if (!m.visible || m.transparent || !/^Mesh(Lambert|Phong|Standard)Material$/.test(m.type)) return;
+      for (let q = o; q; q = q.parent) if (q.userData.hit || q.userData.interactId || q.userData.fire) return; // doors, pickups, flames move
+      const ch = o.userData.chunk ?? o.name ?? '';
+      if (['grass', 'capSpots', 'caps'].includes(ch)) return; // ankle-high plants would only speckle the ground
+      const prof = m.userData.surface, dst = prof === 'tree' || prof === 'foliage' ? soft : solid;
+      const geo = o.geometry, M = o.matrixWorld.clone(), I = M.clone();
+      if (o.isBatchedMesh) {
+        o._instanceInfo.forEach((ii, id) => {
+          if (!ii.active) return;
+          const gi = o._geometryInfo[ii.geometryIndex]; if (!gi) return;
+          o.getMatrixAt(id, I).premultiply(M); emit(dst, geo, I, gi.start, gi.start + gi.count);
+        });
+      } else {
+        const cnt = geo.index ? geo.index.count : geo.attributes.position.count;
+        if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, I); I.premultiply(M); emit(dst, geo, I, 0, cnt); }
+        else emit(dst, geo, M, 0, cnt);
+      }
+    });
+    const b64 = (arr) => { const u = new Uint8Array(new Float32Array(arr).buffer), parts = []; for (let i = 0; i < u.length; i += 32768) parts.push(String.fromCharCode.apply(null, u.subarray(i, i + 32768))); return btoa(parts.join('')); };
+    return { solid: b64(solid), soft: b64(soft) };
+  }, R);
+  await browser.close();
+  const f = (s) => { const b = Buffer.from(s, 'base64'); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+  return { solid: f(res.solid), soft: f(res.soft) };
+}
+
+function work() {
+  const { R, A, B, out, valid, next, sky: skyF, open } = workerData;
+  // 64 fixed directions over the sphere (spherical Fibonacci): the same set everywhere keeps the field smooth
+  const N = 64, dirs = [];
+  for (let i = 0; i < N; i++) { const y = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - y * y), p = i * 2.399963; dirs.push([r * Math.cos(p), y, r * Math.sin(p)]); }
+  // indoors the sky is a few small windows: 256 more directions over the upper hemisphere, or the daylight turns to noise
+  const M = 256, more = [];
+  for (let i = 0; i < M; i++) { const y = (i + 0.5) / M, r = Math.sqrt(1 - y * y), p = i * 2.399963 + 1; more.push([r * Math.cos(p), y, r * Math.sin(p)]); }
+  const rad = Math.PI / 180, az = SUN_AZ * rad;
+  const suns = SUN_EL.map((e) => [Math.sin(az) * Math.cos(e * rad), Math.sin(e * rad), -Math.cos(az) * Math.cos(e * rad)]);
+  const subs = [[0, 0, 0], [-0.3, 0.25, 0.3], [0.3, -0.25, -0.3], [0.3, 0.25, 0.3], [-0.3, -0.25, -0.3]].slice(0, SUB);
+  const hit = { t: 0, back: false, n: 0 };
+  for (let j; (j = Atomics.add(next, 0, 1)) < R.ny * R.nz;) {
+    const iy = Math.floor(j / R.nz), iz = j % R.nz;
+    const y = R.y0 + (iy + 0.5) * R.dy, z = -(R.z0 + (iz + 0.5) * R.dz);
+    for (let ix = 0; ix < R.nx; ix++) {
+      const x = R.x0 + (ix + 0.5) * R.dx, o = (j * R.nx + ix) * 4;
+      let occ = 0, sky = 0, back = 0, up = 0, roof = 0;
+      for (const d of dirs) {
+        const isUp = d[1] > 0, far = isUp ? 200 : RADIUS;
+        trace(A, x, y, z, d[0], d[1], d[2], far, 0, hit);
+        const t = hit.t;
+        if (t < far && hit.back) back++;
+        if (isUp && t >= far) roof += d[1]; // sky not blocked by something solid
+        let w = t < RADIUS ? 1 - t / RADIUS : 0, s = t < far ? 0 : 1;
+        trace(B, x, y, z, d[0], d[1], d[2], Math.min(t, isUp ? 60 : RADIUS), 1, hit); // foliage: partial, counted hits
+        if (hit.n) { w = Math.max(w, hit.t < RADIUS ? 0.6 * (1 - hit.t / RADIUS) : 0); s *= Math.pow(0.6, Math.min(4, hit.n)); }
+        occ += w;
+        if (isUp) { sky += s * d[1]; up += d[1]; }
+      }
+      const inside = back > N * 0.3;
+      valid[o / 4] = inside ? 0 : 1;
+      out[o] = q(1 - occ / N);
+      if (!inside && roof / up < 0.35) for (const d of more) {
+        trace(A, x, y, z, d[0], d[1], d[2], 200, 0, hit);
+        up += d[1]; if (hit.t < 200) continue;
+        trace(B, x, y, z, d[0], d[1], d[2], 60, 1, hit);
+        sky += d[1] * Math.pow(0.6, Math.min(4, hit.n));
+      }
+      skyF[o / 4] = sky / up;
+      // which neighbours (+x, +plan z, +y) light can pass to: walls (16 cm) are thinner than a voxel
+      const FAR = [[1, 0, 0, R.dx], [0, 0, -1, R.dz], [0, 1, 0, R.dy]];
+      for (let k = 0; k < 3; k++) { trace(A, x, y, z, FAR[k][0], FAR[k][1], FAR[k][2], FAR[k][3], 0, hit); if (hit.t >= FAR[k][3]) open[o / 4] |= 1 << k; }
+      for (let k = 0; k < 2; k++) {
+        const s = suns[k]; let lit = 0, cnt = 0;
+        for (const p of subs) {
+          const px = x + p[0] * R.dx, py = y + p[1] * R.dy, pz = z + p[2] * R.dz;
+          trace(A, px, py, pz, s[0], s[1], s[2], 200, 0, hit);
+          if (hit.t < 200 && hit.back && hit.t < 0.3) continue; // sub-sample started inside a wall
+          cnt++;
+          if (hit.t < 200) continue;
+          trace(B, px, py, pz, s[0], s[1], s[2], 80, 1, hit);
+          lit += Math.pow(0.55, Math.min(5, hit.n));
+        }
+        if (!cnt) valid[o / 4] = 0;
+        out[o + 2 + k] = q(cnt ? lit / cnt : 0);
+      }
+    }
+  }
+  parentPort.close();
+}
+function q(v) { return Math.round(Math.max(0, Math.min(1, v)) * 255); }
+
+/**
+ * Daylight that has bounced: steady diffusion through the open voxels, with the directly seen sky as the source. A blocked
+ * neighbour returns 62 % of the light (plaster and wood), so light runs along rooms and through doorways but not through walls.
+ */
+function bounce(R, sky, open, valid, out) {
+  const { nx, ny, nz } = R, n = nx * ny * nz, S = [1, nx, nx * nz], WALL = 0.62;
+  let a = Float32Array.from(sky), b = new Float32Array(n);
+  const todo = []; for (let i = 0; i < n; i++) if (valid[i] && sky[i] < 0.35) todo.push(i);
+  const T = Int32Array.from(todo);
+  for (let it = 0; it < 160; it++) {
+    b.set(a);
+    for (let j = 0; j < T.length; j++) {
+      const i = T[j], v = a[i]; let s = 0;
+      for (let k = 0; k < 3; k++) {
+        const u = i + S[k], d = i - S[k];
+        s += (open[i] >> k & 1) && u < n && valid[u] ? a[u] : v * WALL;
+        s += d >= 0 && (open[d] >> k & 1) && valid[d] ? a[d] : v * WALL;
+      }
+      b[i] = Math.min(0.35, sky[i] * 0.9 + s / 6 * 0.985);
+      if (b[i] < sky[i]) b[i] = sky[i];
+    }
+    [a, b] = [b, a];
+  }
+  for (let i = 0; i < n; i++) out[i * 4 + 1] = q((1 - Math.exp(-5 * a[i])) * 1.0068);
+}
+
+/** Voxels inside walls / soil take the average of their valid neighbours (4 rounds), so filtering never pulls in solid black. */
+function dilate(R, out, valid) {
+  const { nx, ny, nz } = R, id = (x, y, z) => (y * nz + z) * nx + x;
+  for (let round = 0; round < 4; round++) {
+    const fix = [];
+    for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
+      const i = id(x, y, z); if (valid[i]) continue;
+      const s = [0, 0, 0, 0]; let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const X = x + dx, Y = y + dy, Z = z + dz; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue;
+        const k = id(X, Y, Z); if (!valid[k]) continue;
+        n++; for (let c = 0; c < 4; c++) s[c] += out[k * 4 + c];
+      }
+      if (n) fix.push([i, s.map((v) => v / n)]);
+    }
+    for (const [i, s] of fix) { valid[i] = 1; for (let c = 0; c < 4; c++) out[i * 4 + c] = Math.round(s[c]); }
+  }
+}
+function pack(R, out) {
+  const n = R.nx * R.ny * R.nz, p = new Uint8Array(n * 4);
+  for (let c = 0, o = 0; c < 4; c++) for (let i = 0; i < n; i++, o++) {
+    const v = Math.round(out[i * 4 + c] / 255 * 63), l = i % R.nx ? Math.round(out[(i - 1) * 4 + c] / 255 * 63) : 0;
+    p[o] = (v - l) & 255;
+  }
+  return p;
+}

@@ -13,3 +13,4 @@ interface NodeBufferShim extends Uint8Array {
   toString(encoding?: 'ascii' | 'utf8' | 'hex' | 'base64'): string;
 }
 declare const Buffer: { from(data: string, encoding: 'base64' | 'utf8'): NodeBufferShim };
+declare module 'node:zlib' { export function gunzipSync(b: unknown): Uint8Array }

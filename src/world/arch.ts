@@ -1,5 +1,6 @@
 // Architecture helpers: walls with real door openings (geometry + colliders), decorative windows,
 // floors/ceilings, stairs with a hidden smooth collision ramp, and roofs.
+import { VE } from '../core/artflags';
 import * as THREE from 'three';
 import { Batcher, box, boxMM, boxGeo, cyl, geo, getKit, gableGeo, hipRoofGeo, planMatrix, type Kit } from './kit';
 import { lathe, softBox } from './artkit';
@@ -242,12 +243,37 @@ function wallNoFrames(c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: number
 /** A trim board along a wall face: `sd` the face side (+1 = +z/+x), from s0 to s1 at height y (h tall, d proud). */
 function trimRun(c: Ctx, axis: 'x' | 'z', ff: number, sd: 1 | -1, s0: number, s1: number, y: number, h: number, d: number, col: THREE.ColorRepresentation, cove = false) {
   const m = c.k.M.paint;
+  if (VE.joinery) return trimProfile(c, axis, ff, sd, s0, s1, y, h, d, col, cove);
   if (axis === 'x') boxMM(c.b, m, col, s0, s1, y, y + h, Math.min(ff, ff + sd * d), Math.max(ff, ff + sd * d), { chunk: c.chunk, shadow: false, jitter: 0 });
   else boxMM(c.b, m, col, Math.min(ff, ff + sd * d), Math.max(ff, ff + sd * d), y, y + h, s0, s1, { chunk: c.chunk, shadow: false, jitter: 0 });
   if (cove) { // a second, shallower step under the cornice: reads as a moulding, not a strip
     if (axis === 'x') boxMM(c.b, m, col, s0, s1, y - 0.035, y, Math.min(ff, ff + sd * d * 0.5), Math.max(ff, ff + sd * d * 0.5), { chunk: c.chunk, shadow: false, jitter: 0 });
     else boxMM(c.b, m, col, Math.min(ff, ff + sd * d * 0.5), Math.max(ff, ff + sd * d * 0.5), y - 0.035, y, s0, s1, { chunk: c.chunk, shadow: false, jitter: 0 });
   }
+}
+
+/**
+ * The same trim as ONE splayed moulding instead of stacked boards. The boards' 2–3 cm ledges are thinner than a pixel from
+ * a few metres away and, without anti-aliasing (Low), broke up into dotted lines along every wall of the house. A splayed
+ * face has no such ledge. Also 3 quads instead of 6–12.
+ */
+function trimProfile(c: Ctx, axis: 'x' | 'z', ff: number, sd: 1 | -1, s0: number, s1: number, y: number, h: number, d: number, col: THREE.ColorRepresentation, cove: boolean) {
+  // [distance from the wall, height] from the foot to the head
+  const P: [number, number][] = cove ? [[0, y - 0.05], [d * 1.7, y + h - 0.02], [d * 1.7, y + h]] : [[d, y], [d, y + h - 0.025], [0, y + h]];
+  const pos: number[] = [], nor: number[] = [];
+  const at = (s: number, [o, yy]: [number, number]) => axis === 'x' ? [s, yy, -(ff + sd * o)] : [ff + sd * o, yy, -s];
+  // outward winding depends on the axis and the side the face looks at
+  const flip = (axis === 'x') === (sd > 0);
+  for (let i = 0; i < P.length - 1; i++) {
+    const [o0, y0] = P[i], [o1, y1] = P[i + 1], l = Math.hypot(o1 - o0, y1 - y0), no = (y1 - y0) / l, ny = (o0 - o1) / l;
+    const n = axis === 'x' ? [0, ny, -sd * no] : [sd * no, ny, 0];
+    const a = at(s0, P[i]), b = at(s1, P[i]), e = at(s1, P[i + 1]), f = at(s0, P[i + 1]);
+    for (const v of flip ? [a, e, b, a, f, e] : [a, b, e, a, e, f]) { pos.push(...v); nor.push(...n); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  c.b.add(c.k.M.paint, g, new THREE.Matrix4(), col, c.chunk, false, 0);
+  g.dispose();
 }
 
 /**

@@ -5,6 +5,7 @@ import type { World } from '../interactions/world';
 import { ART, REVIEW } from '../core/artflags';
 import { woodWeight } from './boslustZone';
 import { LIGHTING_PHASES, sampleLighting, type PhaseSample } from './lightingPhases';
+import { fieldAuthority, setFieldLight } from './lightField';
 import { cloudFragment, CLOUD_VARIANTS, type CloudVariant } from './cloudPrototypes';
 
 // DEV-04C ART-01.1 light hierarchy (warm shelter, cool woodland, atmospheric depth):
@@ -30,6 +31,7 @@ const D = {
   hemiSky: new THREE.Color('#aeb0cc'), hemiGround: new THREE.Color('#544634'), fog: new THREE.Color('#b8988a'),
 };
 /** Haze ranges (m): open estate, woodland, interiors (interiors keep their far wall clear). */
+const FLOOR_BOUNCE = new THREE.Color('#b99f7c');
 export const HAZE = { open: [16, 165], wood: [7, 102], inside: [40, 220] } as const;
 
 export interface Env {
@@ -90,6 +92,7 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
 
   const tmp = new THREE.Vector3();
   const phase: PhaseSample = { a: LIGHTING_PHASES[0], b: LIGHTING_PHASES[1], blend: 0 };
+  const inSky = new THREE.Color(), inGround = new THREE.Color(), day = new THREE.Color();
   const skyFill = new THREE.Color(), earthFill = new THREE.Color(), woodFog = new THREE.Color();
   let shadows = false;
   let compiledClouds: CloudVariant = 'procedural';
@@ -158,14 +161,22 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
         uni.uCloudShade.value.lerpColors(a.cloudShade, b.cloudShade, f);
         uni.uCloudOpacity.value = env.clouds ? mix(a.cloudOpacity, b.cloudOpacity) : 0;
         sun.color.lerpColors(a.sun, b.sun, f);
-        sun.intensity = mix(a.direct, b.direct) * visibleSun * (1 - 0.5 * k) * (1 - 0.14 * woodland);
+        // Where the baked light field knows which surfaces are indoors, the whole view is no longer dimmed for the player's room.
+        const kl = k * (1 - fieldAuthority(focus.x, focus.y - 1.6, -focus.z));
+        sun.intensity = mix(a.direct, b.direct) * visibleSun * (1 - 0.5 * kl) * (1 - 0.14 * woodland);
         hemi.color.lerpColors(a.sky, b.sky, f);
         hemi.groundColor.lerpColors(a.earth, b.earth, f);
         skyFill.copy(IN.sky).lerp(hemi.color, evening * 0.8);
         earthFill.copy(IN.bounce).lerp(hemi.groundColor, evening * 0.75);
-        hemi.color.lerp(WOOD.sky, 0.15 * woodland * (1 - evening)).lerp(skyFill, 0.7 * k);
-        hemi.groundColor.lerp(earthFill, 0.7 * k);
-        hemi.intensity = mix(a.hemi, b.hemi) * (1 - 0.38 * k) * (1 - 0.04 * woodland);
+        hemi.color.lerp(WOOD.sky, 0.15 * woodland * (1 - evening));
+        const fill = mix(a.hemi, b.hemi);
+        inSky.copy(hemi.color).lerp(skyFill, 0.7).multiplyScalar(fill * 0.74);
+        // indoors the light from below is not dark soil but a lit floor: ceilings read as timber instead of near-black
+        inGround.copy(hemi.groundColor).lerp(earthFill, 0.7).lerp(FLOOR_BOUNCE, 0.55).multiplyScalar(fill * 0.95);
+        hemi.color.lerp(skyFill, 0.7 * kl);
+        hemi.groundColor.lerp(earthFill, 0.7 * kl);
+        hemi.intensity = fill * (1 - 0.38 * kl) * (1 - 0.04 * woodland);
+        setFieldLight(inSky, inGround, day.copy(uni.uHorizon.value).multiplyScalar(fill), elevation);
         const n = HAZE.open[0] + (HAZE.wood[0] - HAZE.open[0]) * woodland;
         const far = HAZE.open[1] + (HAZE.wood[1] - HAZE.open[1]) * woodland;
         fog.near = THREE.MathUtils.lerp(n, HAZE.inside[0], k); fog.far = THREE.MathUtils.lerp(far, HAZE.inside[1], k);

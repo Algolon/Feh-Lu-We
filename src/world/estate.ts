@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { buildInteriorGreenery, registerGreeneryRegions } from './interiorGreenery';
 import { surface } from './surfaces';
+import { respond } from './relief';
+import { installLightField } from './lightField';
 import { installOpaqueBatches } from './opaqueBatches';
 import { EXTERIOR_STUDY, exteriorMats } from './exteriorStudy';
 import { driveGravel } from './arrivalStudy';
@@ -212,6 +214,9 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   installStableLivingMaterials(w);
   installOpaqueBatches(w);
   bindStableLiving(w);
+  for (const [m, r] of [[getKit().M.tile, { relief: 0.006, sheen: 1 }], [getKit().M.wood, { relief: 0.004, sheen: 0.7 }], [getKit().M.slate, { relief: 0.02 }],
+    [exteriorMats().wall, { relief: 0.02 }], [exteriorMats().gravel, { relief: 0.014 }], [exteriorMats().dressed, { relief: 0.004 }]] as const) respond(m, r);
+  installLightField(w, () => (g.state.open['door.front'] ? 1 : 0));
   return { world: w, extras: { env, isIndoor, surfaceAt, rooms: R } };
 }
 

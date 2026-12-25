@@ -35,3 +35,15 @@ export const ART: { set: ArtSet; ext: ArtSet; light: LightSet; tm: ToneSet } = {
   light: pick(q.get('light'), ['base', 'sample'] as const, 'sample'),
   tm: pick(q.get('tm'), ['aces', 'neutral'] as const, 'aces'),
 };
+
+/**
+ * FLW-VISUAL-EVOLUTION-01 pilot (arrival → entrance → hall). `?ve=0` is the previous look; `?ve=field,relief` builds only
+ * the listed parts, so each can be judged on its own. `?field=0` leaves only the baked light field out (used by its bake).
+ */
+const veList = q.get('ve')?.split(',');
+const part = (n: string) => !veList || veList.includes(n);
+export const VE = {
+  field: part('field') && q.get('field') !== '0',
+  relief: part('relief'),
+  joinery: part('joinery'),
+};
