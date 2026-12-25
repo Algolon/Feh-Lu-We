@@ -67,7 +67,7 @@ Productie zat op veel plekken al boven het eigen budget (750.000 driehoeken, 150
 **Gecontroleerd**
 
 - Typecontrole, build, 539/539 unittests en 4/4 budgettests: geslaagd.
-- 2.342 botsvlakken, 140 vloeren, 8 hellingen en 140 interacties: identiek aan productie, in beide edities.
+- 2.343 botsvlakken, 140 vloeren, 8 hellingen en 141 interacties: identiek aan productie. Familie-editie (2.342 en 140): ook identiek.
 - Botsingen en opslag 21/21. Aanraakbediening en het scherm bij ontbrekende WebGL: geslaagd. Rooktest familie-editie: geslaagd (met aangepast browserpad).
 - Browsertests met fouten: 3 lichttests (L1, L4, L5), 12 budgetmetingen en `walkthrough`. **Dezelfde fouten treden op in productie.** De
   walkthrough loopt vast omdat het script de verplaatste voordeur niet kent.
