@@ -17,7 +17,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest became 26.04 (Dec 2026) and playwright-core 1.56.1 installs no Chromium there.
+    # Playwright 1.66 supports 26.04; move both together, since it also replaces the browser the release gates run in.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
