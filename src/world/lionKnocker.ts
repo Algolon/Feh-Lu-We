@@ -1,6 +1,7 @@
 // FRONT-R04 — authored volumetric lion mesh, baked offline with explicit anatomy.
 // Unlike the old radial heightfield, this is a full, closed 3D sculpture with
 // nontrivial depth and shaped rear/side silhouette. No runtime SDF calculations.
+import { LION_LODS } from './lionSculptLods';
 import * as THREE from 'three';
 import { geo, type Batcher } from './kit';
 import { LION_SCULPT } from './lionSculptData';
@@ -89,9 +90,12 @@ export function castBronzeMetal(g:THREE.BufferGeometry):THREE.BufferGeometry {
 export function addLionKnocker(b:Batcher,metal:THREE.Material,cx:number,cy:number,th:number){
   const front=-th/2;
   const relief=lionHeadSculptGeometry();
+  // VIS-02C: the full sculpt within arm's length; beyond that it has more triangles than it covers pixels
+  const simple=LION_LODS.map(data=>{const b=decodeBase64(data),g=relief.clone();g.setIndex(Array.from(new Uint16Array(b.buffer,b.byteOffset,b.byteLength/2)));g.userData={keepColor:true};return g;});
+  relief.userData.lod={levels:simple,from:[1.6,6]};
   // Keep the back against timber, face raised into outdoor space.
   geo(b,metal,'#ffffff',relief,cx,cy,front-.012,{jitter:0});
-  relief.dispose();
+  relief.dispose();simple.forEach(g=>g.dispose());
 
   // The ring is caught by the dark open jaw; its top passes under the muzzle.
   const ring=castBronzeMetal(new THREE.TorusGeometry(.062,.009,9,32));

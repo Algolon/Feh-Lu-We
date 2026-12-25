@@ -77,6 +77,9 @@ interface RegionDoor { door: string; x: number; y: number; z: number; r: number;
 /** An exterior opening in plan: centre, outward normal, half width, and its height range (world y). */
 interface Aperture { x: number; z: number; nx: number; nz: number; half: number; y0: number; y1: number; depth: number }
 /** A bounding box in plan coordinates (x east, z north) with its world height range. */
+/** The outer face of a straight exterior wall (plan): `at` on `axis`, facing `out`, solid from `lo` to `hi`; what stands
+ * against it reaches `proud` metres out, between `from` and `to`. */
+export interface WallFace { axis: 'x' | 'z'; at: number; out: 1 | -1; lo: number; hi: number; proud: number; from: number; to: number }
 interface PlanBox { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
 
 export class World {
@@ -108,10 +111,17 @@ export class World {
   private regions: { meshes: THREE.Object3D[]; rooms: Set<string>; on: boolean; far: number; outFar: number; sph: THREE.Sphere; shade?: boolean; doors?: RegionDoor[]; ext?: PlanBox[]; win?: (PlanBox | null)[]; meshOn?: boolean[] }[] = [];
   visibleRooms = new Set<string>(['out']);
   hereRoom = 'out';
+  /** VIS-02C: false draws as before the recovery (all regions by room only, no distance detail): for same-frame comparison. */
+  static recover = true;
+  /** VIS-02C: meshes with simpler geometry for a distance; `from[i]` metres is where levels[i + 1] takes over. */
+  private details: { mesh: THREE.Mesh; levels: THREE.BufferGeometry[]; from: number[]; box: THREE.Box3; at: number }[] = [];
+  /** VIS-02C: meshes whose geometry holds the triangles above a height first; only those are drawn from ground level outside. */
+  private sills: { mesh: THREE.Mesh; high: number; cut: boolean }[] = [];
   constructor(public readonly id: SceneId) {}
 
   /** Register every non-static top-level object for distance (and room) culling. Call once after building. */
   setupCulling() {
+    this.scene.traverse((o) => { const d = o.userData.detail as { levels: THREE.BufferGeometry[]; from: number[] } | undefined; if (d) this.distanceDetail(o as THREE.Mesh, d.levels, d.from); });
     const box = new THREE.Box3(), sph = new THREE.Sphere();
     for (const o of this.scene.children) {
       const im = o as THREE.InstancedMesh;
@@ -226,6 +236,80 @@ export class World {
       });
       r.meshOn = r.meshes.map(() => r.on);
     }
+  }
+  /** VIS-02C: register simpler geometry for a distance (same mesh and material: no extra draw call, no pop in placement). */
+  distanceDetail(mesh: THREE.Mesh, levels: THREE.BufferGeometry[], from: number[]) {
+    mesh.updateWorldMatrix(true, false);
+    this.details.push({ mesh, levels, from, box: new THREE.Box3().setFromObject(mesh), at: 0 });
+  }
+  /**
+   * VIS-02C: an upper-floor batch seen from the grounds. A sight line from below the sill through a window only rises,
+   * so nothing that lies wholly below the sill can show. The triangles are put in two runs, those reaching above the
+   * sill first (each run keeps its order), and from ground level outside only the first run is drawn: same draw call.
+   */
+  aboveSill(chunks: string[], sill: number, min = 3000) {
+    for (const o of this.scene.children) {
+      const m = o as THREE.Mesh, g = m.geometry;
+      if (!m.isMesh || !chunks.includes(m.userData.chunk) || !g || g.index || g.attributes.position.count < min * 3) continue;
+      const pos = g.attributes.position, n = pos.count / 3, hi: number[] = [], lo: number[] = [];
+      for (let t = 0; t < n; t++) (Math.max(pos.getY(t * 3), pos.getY(t * 3 + 1), pos.getY(t * 3 + 2)) > sill ? hi : lo).push(t);
+      if (!lo.length) continue;
+      const order = hi.concat(lo);
+      for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) {
+        const src = a.array, dst = src.slice(), k = a.itemSize * 3;
+        order.forEach((t, i) => dst.set(src.subarray(t * k, t * k + k), i * k));
+        a.array = dst; a.needsUpdate = true;
+      }
+      this.sills.push({ mesh: m, high: hi.length * 3, cut: false });
+    }
+  }
+  /** VIS-02C: a solid block of the house (three.js world box): what it covers completely, from outside, need not be drawn. */
+  solid: THREE.Box3 | null = null;
+  /** Shadow maps on: what the house hides from the eye may still cast a shadow into view, so nothing is skipped for it. */
+  shadows = false;
+  /**
+   * Is the whole box behind the solid block? The space a convex block hides from a point is convex, so eight hidden
+   * corners prove the box hidden. The block is taken 0.4 m smaller on every side: a proof from here then also holds
+   * for every eye within 0.3 m (the distance the camera may move before the trees are tested again).
+   */
+  behindSolid(eye: THREE.Vector3, b: THREE.Box3) {
+    const s = this.solid;
+    if (!s || !World.recover || this.shadows || this.hereRoom !== 'out') return false;
+    const m = 0.4, lo = [s.min.x + m, s.min.y - 9, s.min.z + m], hi = [s.max.x - m, s.max.y - m, s.max.z - m], e = [eye.x, eye.y, eye.z];
+    for (let c = 0; c < 8; c++) {
+      const q = [c & 1 ? b.max.x : b.min.x, c & 2 ? b.max.y : b.min.y, c & 4 ? b.max.z : b.min.z];
+      let t0 = 0, t1 = 1;
+      for (let a = 0; a < 3; a++) {
+        const d = q[a] - e[a];
+        if (Math.abs(d) < 1e-6) { if (e[a] < lo[a] || e[a] > hi[a]) return false; continue; }
+        const u = (lo[a] - e[a]) / d, v = (hi[a] - e[a]) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+        if (t0 > t1) return false;
+      }
+    }
+    return true;
+  }
+  private updateDetail(eye: THREE.Vector3) {
+    for (const d of this.details) {
+      const dist = d.box.distanceToPoint(eye);
+      let at = 0;
+      if (World.recover) while (at < d.from.length && dist >= d.from[at] + (d.at > at ? -1 : 0)) at++; // 1 m hysteresis
+      if (at !== d.at) { d.at = at; d.mesh.geometry = d.levels[at]; }
+    }
+    // cut only well below the lowest sill (the eye may stand on a step or a low bank)
+    const cut = World.recover && this.hereRoom === 'out' && eye.y < 3.4;
+    for (const s of this.sills) if (cut !== s.cut) { s.cut = cut; s.mesh.geometry.setDrawRange(0, cut ? s.high : Infinity); }
+  }
+  /**
+   * VIS-02C: is the wall itself in front of everything that stands against its outer face? True when the eye is behind
+   * the wall's plane and its sight lines to every part cross that plane within the wall (0.3 m inside its ends).
+   */
+  private behindWall(eye: THREE.Vector3, w: WallFace) {
+    const across = w.axis === 'x' ? eye.x : -eye.z, along = w.axis === 'x' ? -eye.z : eye.x;
+    const e = (w.at - across) * w.out; // depth of the eye behind the outer face
+    if (e < 0.5) return false;
+    const t = e / (e + w.proud);
+    return [w.from, w.to].every((q) => { const c = along + (q - along) * t; return c > w.lo + 0.3 && c < w.hi - 0.3; });
   }
   /** PERF-R03-B: the clear windows in view while the outdoors is seen only through glass (else null). */
   glassApertures: Aperture[] | null = null;
@@ -510,19 +594,20 @@ export class World {
       // the wedges use every clear window of a reachable room in the view cone (plus a turn allowance), without the
       // sampled line of sight that qualifies a window above (it can miss a sliver of glass seen between balusters or
       // past a jamb), and every open doorway in line of sight in any direction
-      const glass = glassOnly ? this.exteriorApertures(eye, cam, this.rooms.portals.filter((p) => p.kind === 'window' && p.seeThrough && this.clearWindowInView(eye, cam, p, reachable, false)), true) : null;
+      const glass = World.recover && glassOnly ? this.exteriorApertures(eye, cam, this.rooms.portals.filter((p) => p.kind === 'window' && p.seeThrough && this.clearWindowInView(eye, cam, p, reachable, false)), true) : null;
       const glassKey = glass ? glass.map((a) => `${a.x},${a.z},${a.y0}`).join('|') : '';
       this.glassApertures = glass;
       if (glassKey !== this.glassKey) { this.glassKey = glassKey; this.outdoorWindowsVersion++; }
       for (const r of this.regions) {
         let on = false;
-        if (r.ext) { // PERF-R03-A: exterior region (exteriorRegion)
+        if (r.ext && !World.recover) on = this.visibleRooms.has('out') || this.hereRoom !== 'out'; // as part of the manor shell
+        else if (r.ext) { // PERF-R03-A: exterior region (exteriorRegion)
           const boxes = r.ext;
           on = this.hereRoom === 'out' || this.hereRoom === 'cons' || (apertures ??= this.exteriorApertures(eye, cam, clearWindows)).some((a) => boxes.some((b) => this.apertureShows(eye, a, b)));
         } else for (const id of r.rooms) if (this.visibleRooms.has(id)) { on = true; break; }
         // PERF-R02 integration (WINDOW-R02): a doorway region seen through one of its own clear windows is drawn
         // whatever its doorways show (the doorway rule only removes rooms that are behind solid walls)
-        if (on && r.doors && !r.rooms.has(this.hereRoom) && !clearWindows.some((p) => r.rooms.has(p.a === 'out' ? p.b : p.a))) on = this.doorwayInView(eye, cam, r.doors, r.rooms);
+        if (on && World.recover && r.doors && !r.rooms.has(this.hereRoom) && !clearWindows.some((p) => r.rooms.has(p.a === 'out' ? p.b : p.a))) on = this.doorwayInView(eye, cam, r.doors, r.rooms);
         if (on && r.far < Infinity) on = r.sph.center.distanceTo(eye) - r.sph.radius < r.far;
         if (on && r.outFar < Infinity && this.hereRoom === 'out') on = this.interiorThroughDoor && r.sph.center.distanceTo(eye) - r.sph.radius < r.outFar;
         if (r.win) {
@@ -534,6 +619,11 @@ export class World {
             if (v !== r.meshOn![i]) { r.meshOn![i] = v; const m = r.meshes[i]; m.visible = v; m.userData.regionOff = !v; }
           }
         } else if (on !== r.on) { r.on = on; for (const m of r.meshes) { m.visible = on; m.userData.regionOff = !on; } }
+        // VIS-02C: plants against an outer wall, seen from outside on the wall's other side: the wall hides them
+        if (r.ext && r.on) for (const m of r.meshes) if (m.userData.wall) {
+          const v = !(World.recover && this.hereRoom === 'out' && this.behindWall(eye, m.userData.wall as WallFace));
+          m.visible = v; m.userData.regionOff = !v;
+        }
         // an interior seen from outside (through a doorway) lies under its own roof: it casts no sun shadow worth a
         // second render of its furniture in the shadow pass; inside, its casters are restored
         const shade = this.hereRoom !== 'out' || r.rooms.has('out');
@@ -543,6 +633,7 @@ export class World {
         }
       }
     }
+    this.updateDetail(eye);
     for (const v of this.veg) {
       const d = Math.max(0, v.c.distanceTo(eye) - v.r);
       let on = !v.m.userData.regionOff && d < World.VEG_FAR;

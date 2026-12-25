@@ -43,7 +43,7 @@ import { drawSymbol, SYMBOLS } from '../content/symbols';
 import { mulberry32 } from '../core/rng';
 import { CLIMBERS_CHUNK } from './exteriorGreenery';
 import { estateRooms } from './roomdefs';
-import { ESTATE, SITES, DRIVEWAY, TERRACE, GF, HILL, WOODS, lakeQ, COTTAGE_PAD, WELLNESS } from './layout';
+import { MANOR, ESTATE, SITES, DRIVEWAY, TERRACE, GF, HILL, WOODS, lakeQ, COTTAGE_PAD, WELLNESS } from './layout';
 import { FOREST_PATHS, TCELL, TERRAIN_DIMS, gridAt, gridHeight, inHole, terrainHeight, walkHeight, entranceMound } from './terrain';
 import { FOOTPRINTS, vegetationClear, mushroomKeepout } from './footprints';
 import { inRect as inR } from './geom2d';
@@ -162,6 +162,8 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   w.roomRegion(['mUpR'], ['reis'], Infinity, IN_FAR, ['door.reis']); // DEV-04D D3-b2: the Reiskamer, drawn only while it is visible (release: and its doorway seen through)
   w.roomRegion(['mUpS'], ['sterren'], Infinity, IN_FAR, ['door.sterren']); // DEV-04D release: the Sterrenkamer split from mUpR (the rooms share no door)
   w.roomRegion(['mUpG'], ['storage'], Infinity, IN_FAR, ['door.storage']); // DEV-04D D3-b2: the north guest room, drawn only while it is visible (release: and its doorway seen through)
+  w.solid = new THREE.Box3(new THREE.Vector3(MANOR.x0, 0, -MANOR.z1), new THREE.Vector3(MANOR.x1, 6, -MANOR.z0)); // VIS-02C: the main block up to just under the eaves
+  w.aboveSill(['mUp', 'mUpE', 'mUpR', 'mUpS', 'mUpG'], 4.0); // VIS-02C: the lowest upstairs sill is 4.15 m
   w.roomRegion(['mAttic'], [...atticRooms, 'atticStair'], Infinity, IN_FAR); // seen through the open stair doors (atticStair is then visible)
   w.roomRegion(['mB'], basementRooms);
   w.roomRegion(['ug'], ugRooms);

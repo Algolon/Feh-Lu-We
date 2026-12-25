@@ -177,7 +177,7 @@ export class EstateWoods {
       for (const q of p.plants) pb.add(q.kind, q.v, mat(q.x, q.y, q.z, q.yaw, q.scale), q.tint);
       for (const l of p.litter) pb.addGeo('litter', litterLeafModel, mat(l.x, l.y, l.z, l.yaw, l.scale), WOOD.litter[l.color], 13, 'litter');
       for (const st of p.stones) rb.addGeo('stone', stoneG, mat(st.x, st.y, st.z, st.yaw, st.scale), new THREE.Color(WOOD.rock).multiplyScalar(st.k), 32, 'stone');
-      stumpsV2(c, p.stumps);
+      stumpsV2(c, p.stumps, db); // VIS-02C: with the dead wood, drawn per stump instead of as one estate-wide mesh
     }
     for (const q of this.garden) pb.add(q.kind, q.v, mat(q.x, q.y ?? terrainHeight(q.x, q.z) - 0.02, q.z, hash01(q.x, q.z, 12) * 6.28, q.s), new THREE.Color(1, 1, 1).offsetHSL(0, 0, (hash01(q.z, q.x, 13) - 0.5) * 0.08), q.show ?? (q.kind === 'foxglove' ? 30 : 22));
     for (const t of extraTrees) { tb.add({ kind: 'tree', species: t.species, v: t.v }, mat(t.x, t.y, t.z, t.yaw, t.scale), t.tint); contactAt(t.x, t.z, DECAL[t.species] * t.scale[0] * 1.4, 0.35, t.yaw); }

@@ -91,9 +91,15 @@ export function gardenHouseplant(variant=0) {
 
 /** Leaves cover top, both long sides and ends of the clipped hedge. The dark inset core never forms the outer face. */
 export function gardenHedge(length:number) {
+  const g=hedgeLeaves(length,3,2);
+  // VIS-02C: 7,400 leaves of 13 cm: past 8 m a leaf is a few pixels, past 16 m about one; same places, tints and area
+  g.userData.lod={levels:[hedgeLeaves(length,2,2,1.12),hedgeLeaves(length,2,1,1.3)],from:[8,16]};
+  return g;
+}
+function hedgeLeaves(length:number,segments:number,across:number,wide=1) {
   const r=mulberry32(8813+Math.round(length*100)),parts:THREE.BufferGeometry[]=[];
   const leaf=(center:THREE.Vector3,normal:THREE.Vector3,a:number)=>{
-    const g=gardenLeaf(new THREE.Vector3(-.066,0,0),new THREE.Vector3(1,0,0),.132,.044,.012,new THREE.Color('#c5d6b8'),new THREE.Color('#eff4cf'),0,3,2);
+    const g=gardenLeaf(new THREE.Vector3(-.066,0,0),new THREE.Vector3(1,0,0),.132,.044*wide,.012,new THREE.Color('#c5d6b8'),new THREE.Color('#eff4cf'),0,segments,across);
     g.rotateY(a);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y,normal));g.translate(center.x,center.y,center.z);
     g.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:g.attributes.position.count*2},(_,i)=>i%2?0:30),2));parts.push(g);
   };
