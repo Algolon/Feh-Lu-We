@@ -78,10 +78,12 @@ async function walkthrough() {
     await page.evaluate(() => { window.__simTicks = 0; });
     await shot(page, '03-estate-gate');
     // --- arrival: the drive to the manor and the hall drawer
-    await step('walk the driveway to the manor', () => T.walk([[90, 30], [90.5, 48], [90, 62], [87, 70], [89.6, 77.6], [90, 79.0]], true));
+    await step('walk the driveway to the manor', () => T.walk([[90, 30], [90.5, 48], [90, 62], [87, 70], [89.6, 74.2], [90, 75.6]], true)); // ENT-R02: the front door stands at z 76.8
     await shot(page, '04-manor-front');
     await step('unlock front door', () => { T.act('door.front', 'Ontgrendelen'); T.wait(1.2); });
-    await step('enter hall', () => T.walk([[90, 82], [90, 86]]));
+    await step('enter the foyer', () => T.walk([[90, 78.5], [90, 82.6]]));
+    await step('open the glass doors to the hall', () => { T.act('door.entranceHall', 'Openen'); T.wait(1.2); }); // ENT-GLASS-R01
+    await step('enter hall', () => T.walk([[90, 86]]));
     await shot(page, '05-hall');
     await step('read mantelpiece', () => { T.walk([[86.5, 88.5], [83, 89.2], [77.5, 89.2], [75.2, 88.6], [74.6, 86.7]]); T.act('inspect.mantel'); T.closeModal(); });
     await shot(page, '06-living');
@@ -141,14 +143,14 @@ async function walkthrough() {
     await shot(page, '07-library');
     await step('B: floor plan, guestbook, desk', () => {
       T.act('inspect.libraryPlan', 'plattegrond'); T.closeModal();
-      T.walk([[83.6, 103.5], [83.8, 105.0]]); T.act('inspect.guestbookTabs', 'gastenboek'); T.closeModal();
-      T.walk([[82.6, 103.0], [82.5, 101.2]]); T.act('library.catalog', 'Boeken');
+      T.walk([[80.2, 104.8], [79.2, 106.4]]); T.act('inspect.guestbookTabs', 'gastenboek'); T.closeModal();
+      T.walk([[74.8, 104.2], [74.8, 99.4]]); T.act('library.catalog', 'Boeken'); // LIB-R03: the writing desk stands against the west wall
       UI.place([['ster', 'rond'], ['varen', 'punt'], ['koffer', 'vierkant']]);
       T.wait(1.2);
       if (!T.G().state.flags.catalogSolved) throw new Error('catalogue not solved');
     });
     await step('B: brass key and archive card', () => { T.act('pk.studyKey', 'messing'); T.closeModal(); });
-    await step('B: read the note on secret writing', () => { T.walk([[82.5, 99.2], [79.5, 99.4], [75.0, 99.4], [74.6, 101.1]]); T.act('inspect.cipherExample', 'notitie'); T.closeModal(); });
+    await step('B: read the note on secret writing', () => { T.walk([[74.6, 101.1]]); T.act('inspect.cipherExample', 'notitie'); T.closeModal(); });
     await step('B: up the grand stair', () => { const p = T.walk([[75.0, 99.4], [79.5, 99.4], [82.5, 99.2], [84.0, 101.0], [86.2, 101.0], [88.5, 99.5], [90, 92], [94.0, 85.6], [94.0, 96.3], [93.0, 97.3]]); if (p.y < 3.3) throw new Error('not upstairs: ' + JSON.stringify(p)); });
     await shot(page, '08-landing');
     await step('B: unlock the study', () => { T.walk([[96.5, 97.3], [98.2, 97.3]]); T.act('door.study', 'Ontgrendelen'); T.wait(1.2); T.walk([[98.2, 94.6]]); });
@@ -157,7 +159,7 @@ async function walkthrough() {
     await step('B: desk lock Put–Schuur–Vuur', () => { T.walk([[98.2, 83.6]]); T.act('study.compartment', 'Slot bekijken'); UI.keys(['put', 'schuur', 'vuur']); T.wait(1.5); if (!T.G().state.flags.studyLockSolved) throw new Error('study lock'); });
     await step('B: take the archive seal', () => T.act('pk.archiveSeal', 'Archiefzegel'));
     // --- thread C: buiten de paden
-    await step('C: downstairs and out of the front door', () => { const p = T.walk([[98.2, 94.6], [98.2, 97.3], [93.0, 97.3], [94.0, 96.3], [94.0, 85.6], [90, 85], [90, 82], [90, 79.0], [87, 72.5], [84, 68]]); if (p.y > 0.2) throw new Error('still elevated ' + JSON.stringify(p)); });
+    await step('C: downstairs and out of the front door', () => { const p = T.walk([[98.2, 94.6], [98.2, 97.3], [93.0, 97.3], [94.0, 96.3], [94.0, 85.6], [90, 85], [90, 82], [90, 78.6], [90, 75.2], [87, 72.5], [84, 68]]); if (p.y > 0.2) throw new Error('still elevated ' + JSON.stringify(p)); });
     await step('C: forest path to the shed', () => T.walk([[82, 67.5], [71, 62], [58, 51], [48.5, 42.5], [46.4, 39.0]], true));
     await shot(page, '10-shed');
     await step('C: unlock shed', () => { T.act('door.shed', 'Ontgrendelen'); T.wait(1.2); T.walk([[43.6, 38.95]]); });
@@ -209,7 +211,7 @@ async function walkthrough() {
     });
     await shot(page, '16-route');
     await step('D: take the letter strip', () => { T.walk([[84.1, 92.2]]); T.act('pk.cipherStrip', 'Letterstrook'); T.closeModal(); });
-    await step('D: up and out to the forest', () => { const p = T.walk([[83, 92.2], [83, 99.2], [82.4, 101.2], [82.4, 104.5], [87, 107.2], [90.6, 107.2], [93.5, 106.6], [93.5, 104.3], [93.5, 98.9], [90.6, 98.9], [88.5, 95], [90, 86], [90, 82], [90, 79.0], [87, 72.5], [90, 62], [90.5, 48], [90, 26], [88, 11.2]], true); if (p.y < -0.1) throw new Error('still below ' + JSON.stringify(p)); });
+    await step('D: up and out to the forest', () => { const p = T.walk([[83, 92.2], [83, 99.2], [82.4, 101.2], [82.4, 104.5], [87, 107.2], [90.6, 107.2], [93.5, 106.6], [93.5, 104.3], [93.5, 98.9], [90.6, 98.9], [88.5, 95], [90, 86], [90, 82], [90, 78.6], [90, 75.2], [87, 72.5], [90, 62], [90.5, 48], [90, 26], [88, 11.2]], true); if (p.y < -0.1) throw new Error('still below ' + JSON.stringify(p)); });
     await step('D: west along the southern loop to the fork signpost', () => { T.walk([[76, 9.4], [57.5, 8.0]], true); T.act('inspect.fork', 'wegwijzer'); T.closeModal(); });
     await step('D: up the side path into the cut', () => T.walk([[59.5, 10.4], [63, 12.4], [63, 16.4]]));
     await shot(page, '17-boslust');
