@@ -1,6 +1,6 @@
 // The A / B / C directions, applied through the hooks of core/study.ts. A = production (all hooks empty).
 import * as THREE from 'three';
-import { STUDY, type Part } from '../core/study';
+import { LATER, STUDY, type Part } from '../core/study';
 import { getKit, planMatrix, type Batcher } from '../world/kit';
 import { artMats } from '../world/artkit';
 import { surface } from '../world/surfaces';
@@ -48,19 +48,24 @@ function partB(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4,
   return { ...r, color: c.lerp(new THREE.Color(l * 1.12, l * 0.98, l * 0.8), 0.25) };
 }
 
+/** By name, for the room files. */
+export const studyMaterials: Record<string, () => THREE.Material> = { wood: woodC, cloth: clothC, stone: stoneC, metal: metalC, glaze: glazeC };
 /** What the study put in the estate, for the triangle account. */
 export const placed: { x: number; z: number; tris: number }[] = [];
-export function put(b: Batcher, parts: Piece[], chunk: string, x: number, y0: number, z: number, yaw: number) { const m = planMatrix(x, y0, z, yaw).clone(); placed.push({ x, z, tris: parts.reduce((n, p) => n + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0) }); for (const p of parts) { b.add(p.mat, p.g, m, p.color, chunk, true, 0.015); p.g.dispose(); } }
+export function put(b: Batcher, parts: Piece[], chunk: string, x: number, y0: number, z: number, yaw: number) { if (LATER.dry(chunk)) { b.add(getKit().M.paint, getKit().unitBox, new THREE.Matrix4(), '#ffffff', chunk); return; } // comes from a file: the batcher only notes that
+  const m = planMatrix(x, y0, z, yaw).clone(); placed.push({ x, z, tris: parts.reduce((n, p) => n + (p.g.index ? p.g.index.count : p.g.attributes.position.count) / 3, 0) }); for (const p of parts) { b.add(p.mat, p.g, m, p.color, chunk, true, 0.015); p.g.dispose(); } }
 /** The production bookcase without its carcass: only what stands on the shelves. */
 class Contents { constructor(private b: Batcher) {} add(...a: Parameters<Batcher['add']>) { const hex = new THREE.Color(a[2] && a[3]).getHexString(); if (a[0] === getKit().M.wood || (a[0] === artMats().timber && hex !== '6e4a2c')) return; this.b.add(...a); } }
 const qOf = () => CHOICE.q;
 const memo = new Map<string, Piece[]>();
 const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) memo.set(k, (p = packed(k, f))); return p.map((x) => ({ ...x, g: x.g.clone() })).map((x, i) => { x.g.userData = { ...p![i].g.userData }; return x; }); };
 
+/** In a room that comes from a file, what the generators made beforehand need not be there. */
+const quiet = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => { LATER.idle = LATER.dry('mLiv'); try { return f(...a); } finally { LATER.idle = false; } };
 export function applyChoice() {
   placed.length = 0;
-  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'X'; STUDY.hearth = lr === 'D' ? hearthPlace : null;
-  STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? dressLiving({ level: lr }) : lr === 'D' ? dressPlace : blockout(lr);
+  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'X'; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : null;
+  STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? quiet(dressLiving({ level: lr })) : lr === 'D' ? quiet(dressPlace) : blockout(lr);
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;
   else if (m === 'B') STUDY.part = partB;

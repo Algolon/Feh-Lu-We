@@ -2,6 +2,7 @@
 // botanical plates, a cover, an album page) and `rug` (one quarter, mirrored). Drawn by code, made once by scripts/assets/pack.mjs.
 // Nothing here is a clue, a name or a date: the map shows what every visitor sees from the drive.
 import * as THREE from 'three';
+import { LATER } from '../core/study';
 import { rng } from './veluwe';
 
 type X = CanvasRenderingContext2D;
@@ -83,7 +84,9 @@ export function drawRug(): HTMLCanvasElement { const N = 154, S = 5, c = documen
 // ---------------------------------------------------------------------------------------------- as textures
 const src: { prints?: ImageBitmap; rug?: ImageBitmap } = {}, made = new Map<string, THREE.Texture>();
 export async function loadPrints() { await Promise.all((['prints', 'rug'] as const).map(async (k) => { if (src[k]) return; const r = await fetch(k === 'rug' ? new URL('./rug.webp', import.meta.url).href : new URL('./prints.webp', import.meta.url).href); if (r.ok) src[k] = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }).catch(() => undefined); })); }
-export function printTexture(k: 'prints' | 'rug') { let t = made.get(k); if (t) return t; t = new THREE.Texture((src[k] ?? (k === 'rug' ? drawRug() : drawPrints())) as unknown as HTMLImageElement); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (k === 'rug') t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = true; made.set(k, t); return t; }
+export function printTexture(k: 'prints' | 'rug') { let t = made.get(k); if (t) return t; const wait = !src[k] && LATER.dry('mLiv'); t = new THREE.Texture((wait ? undefined : src[k] ?? (k === 'rug' ? drawRug() : drawPrints())) as unknown as HTMLImageElement); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; if (k === 'rug') t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.needsUpdate = !wait; made.set(k, t); return t; }
+/** VIS-02J: the pictures come with the room. */
+export async function printsLater() { await loadPrints(); for (const [k, t] of made) { const i = src[k as 'prints' | 'rug']; if (!i) throw new Error('pictures'); if (!t.image) { t.image = i; t.needsUpdate = true; } } }
 /** A flat print w × h, facing −z, upright. */
 export function printQuad(k: Print, w: number, h: number): THREE.BufferGeometry { const [u, v, a, b] = RECTS[k], g = new THREE.BufferGeometry(), s = 1024, i = 0.8, x0 = (u + i) / s, x1 = (u + a - i) / s, y0 = (v + i) / s, y1 = (v + b - i) / s;
   g.setAttribute('position', new THREE.Float32BufferAttribute([-w / 2, -h / 2, 0, w / 2, -h / 2, 0, w / 2, h / 2, 0, -w / 2, h / 2, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([x1, y1, x0, y1, x0, y0, x1, y0], 2)); g.setIndex([0, 2, 1, 0, 3, 2]); return g; }

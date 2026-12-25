@@ -27,7 +27,7 @@ export const PALETTE = { oak: '#5f4731', walnut: '#4a3222', sage: '#82856c', lim
 const K = PALETTE;
 const ao = (key: string, f: () => Piece[], cell = 0.016, reach = 0.24, strength = 0.75) => made(`${key} D`, () => bakeOcclusion(f(), { cell, reach, strength }));
 const mats = new Map<string, THREE.Material>();
-const picture = (k: 'prints' | 'rug') => { let m = mats.get(k); if (!m) mats.set(k, (m = surface(new THREE.MeshLambertMaterial({ vertexColors: true, map: printTexture(k) }), k === 'rug' ? 'fabric' : 'paint'))); return m; };
+export const picture = (k: 'prints' | 'rug') => { let m = mats.get(k); if (!m) mats.set(k, (m = surface(new THREE.MeshLambertMaterial({ vertexColors: true, map: printTexture(k) }), k === 'rug' ? 'fabric' : 'paint'))); return m; };
 const print = (k: Print, w: number, h: number): Piece => ({ mat: picture('prints'), color: '#ffffff', g: printQuad(k, w, h) });
 /** A framed print: oak or gilt moulding, a linen slip, hung on the wall plane. */
 const frame = (k: Print, w: number, h: number, wood: string, slip = 0.03, gilt = false): Piece[] => [...F.framed([[0, 0, 1], [0.022, 0, 1], [0.026, 0.008], [0.018, 0.022], [0.024, 0.036], [0.034, 0.044], [0.034, 0.052, 1], [0, 0.056, 1]], w + 2 * slip, h + 2 * slip, E0).map((g) => (gilt ? F.brass(g, '#a5854a') : F.timber(g, wood, 0))), F.paint(F.quad(-w / 2 - slip, -h / 2 - slip, w / 2 + slip, h / 2 + slip, -0.008), '#d8ccb0'), ((p) => ({ ...p, g: F.at(p.g, 0, 0, -0.011) }))(print(k, w, h))];

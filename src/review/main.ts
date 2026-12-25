@@ -4,18 +4,21 @@ import '../ui/style.css';
 import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
-import { apply, CONFIGS, cost, count, dusk, memory, room, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { apply, CONFIGS, LATE, cost, count, dusk, memory, room, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
 import { placed } from '../studio/variants';
 import { pack, REC } from '../studio/pack';
+import { record } from '../studio/roomBake';
+import { probeFile } from '../studio/ambitious';
 import { makeWood } from '../studio/wood';
 import { bakeLamps } from '../studio/lampmap';
 import { drawPrints, drawRug } from '../studio/prints';
 
-type Memo = { quality: 'low' | 'high'; cfg: CfgId; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
+type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
 const memo: Memo = { quality: 'low', cfg: 'B' };
 try { Object.assign(memo, JSON.parse(window.name || '{}')); } catch { /* a fresh tab */ }
 if (!(memo.cfg in CONFIGS)) memo.cfg = 'B';
-quality.low = memo.quality === 'low';
+{ const q = new URLSearchParams(location.search), v = q.get('v'); if (v && v in CONFIGS) memo.cfg = v as CfgId; if (q.get('rooms') === 'later') memo.later = true; if (q.get('q') === 'high') memo.quality = 'high'; }
+quality.low = memo.quality === 'low'; LATE.on = !!memo.later;
 const remember = () => { window.name = JSON.stringify(memo); };
 
 storage.set(SETTINGS_KEY, JSON.stringify({ quality: memo.quality, muted: true })); // before the renderer: anti-aliasing is fixed at creation
@@ -29,7 +32,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { REC, pack, makeWood, drawPrints, drawRug, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { record, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -83,6 +86,7 @@ function mount() {
   }
   const study = el('div', 'rv-row');
   for (const id of ['MB', 'MC', 'GB', 'GC', 'N', 'LB', 'LP', 'LD', 'LC'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+ en D)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of SPOTS) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });

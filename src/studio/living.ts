@@ -16,6 +16,7 @@ import { lampLight } from './lampmap';
 import * as F from './families';
 import { FORGED, TINT } from './forged';
 import { made } from './pack';
+import { LATER } from '../core/study';
 
 const WOOD = '#5d3a22', WALNUT = '#4e3320', DADO = '#757865', CREAM = '#e4dac2', RED = '#7d2a26', MOSS = '#5d6b47', OCHRE = '#b3813f', INK = '#33505c', CHINA = '#dfe3dc';
 export interface LivingStyle { level: 'B' | 'C' }
@@ -34,6 +35,7 @@ export const HEAVY: Record<string, (q: number, wood: string) => Piece[]> = {
 };
 const memo = new Map<string, Piece[]>();
 export const heavy = (k: string, lv: 'B' | 'C', color: THREE.ColorRepresentation) => {
+  if (LATER.idle) return [];
   const id = `${k}${lv}`; let p = (lv === 'B' && FORGED.get(k)) || memo.get(id); if (!p) memo.set(id, (p = made(`${k} ${lv}`, () => HEAVY[k](lv === 'C' ? 1 : 0.4, TINT[k]))));
   const M = artMats().upholstery; return p.map((x) => ({ ...x, color: x.mat === M ? new THREE.Color(color).multiply(new THREE.Color(x.color)) : x.color }));
 };

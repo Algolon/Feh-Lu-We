@@ -113,6 +113,8 @@ export class World {
   readonly patches = new LightPatches();
   readonly ownMaterials: THREE.Material[] = [];
   readonly ownTextures: THREE.Texture[] = [];
+  /** VIS-02J: what must be there before the first frame at this pose (rooms from a file). */
+  ready: (() => Promise<void>) | null = null;
   spawn: PlayerPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   /** Reduced-motion: procedural animation (fire, steam, water, flicker) holds a still, informative pose. */
   reducedMotion = false;
@@ -273,6 +275,7 @@ export class World {
   aboveSill(chunks: string[], sill: number, min = 3000) {
     for (const o of this.scene.children) {
       const m = o as THREE.Mesh, g = m.geometry;
+      if (m.userData.high && chunks.includes(m.userData.chunk)) this.sills.push({ mesh: m, high: m.userData.high, cut: false }); // from a file: already in this order
       if (!m.isMesh || !chunks.includes(m.userData.chunk) || !g || g.index || g.attributes.position.count < min * 3) continue;
       const pos = g.attributes.position, n = pos.count / 3, hi: number[] = [], lo: number[] = [];
       for (let t = 0; t < n; t++) (Math.max(pos.getY(t * 3), pos.getY(t * 3 + 1), pos.getY(t * 3 + 2)) > sill ? hi : lo).push(t);
@@ -400,10 +403,11 @@ export class World {
           return ids.map((i) => ks[i]);
         };
         if (!meets(b)) {
-          const e: (typeof beyond)[number] = { m, r, b };
+          const e: (typeof beyond)[number] = { m, r, b, bins: m.userData.bins };
           if (n > 3000 && sliced.includes(m.userData.chunk)) { const ks = order((p) => Math.floor((p.x0 + p.x1) / 2 / 0.5)); const x = g.attributes.position; e.bins = []; ks.forEach((k, i) => { if (i === 0 || k !== ks[i - 1]) e.bins!.push({ x0: Infinity, x1: -Infinity, from: i * 3 }); const l = e.bins!.at(-1)!; for (let j = i * 3; j < i * 3 + 3; j++) { l.x0 = Math.min(l.x0, x.getX(j)); l.x1 = Math.max(l.x1, x.getX(j)); } }); }
           beyond.push(e);
-        } else if (n > 3000) { const ks = order((p) => (meets(p) ? 0 : 1)), own = ks.lastIndexOf(0) + 1; if (n - own > 1500) beyond.push({ m, r, b, own: own * 3 }); }
+        } else if (m.userData.own) beyond.push({ m, r, b, own: m.userData.own });
+        else if (n > 3000) { const ks = order((p) => (meets(p) ? 0 : 1)), own = ks.lastIndexOf(0) + 1; if (n - own > 1500) beyond.push({ m, r, b, own: own * 3 }); }
       }
     }
     this.closed.push({ room, openings, beyond, was: false });

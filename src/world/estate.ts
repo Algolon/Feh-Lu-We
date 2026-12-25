@@ -18,6 +18,7 @@ import { referenceHedgeModel, referenceHedgeCore, referenceTopiaryModel, woodMat
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type GameApi } from '../interactions/world';
+import { LATER } from '../core/study';
 import { bindStableLiving, installStableLivingMaterials } from './stableLighting';
 import type { SceneExtras } from '../core/game';
 import { makeCtx, floor, type Ctx } from './arch';
@@ -235,6 +236,7 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   installOpaqueBatches(w);
   bindStableLiving(w);
   installLightField(w, () => (g.state.open['door.front'] ? 1 : 0));
+  LATER.start?.(w, g); // VIS-02J: rooms that come from a file
   return { world: w, extras: { env, isIndoor, surfaceAt, rooms: R } };
 }
 

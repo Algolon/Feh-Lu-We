@@ -20,3 +20,23 @@ export const STUDY: {
   /** VIS-02H: return true when the study built the living room's surround, firebox and hearth (same footprint, shelf and mantel slots); gets back the flames to show and hide. */
   hearth: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, o: { x: number; z: number; y: number; facing: number; ceil: number; chunk: string }) => THREE.Object3D) | null;
 } = { part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
+
+/**
+ * VIS-02J: rooms whose merged shapes come from a file when somebody is on the way there (world/roomFiles.ts). Empty in the
+ * ordinary game. The generators of such a room still run at the start, for everything play depends on: colliders, puzzles,
+ * lamps, switches. Only what they hand to the batcher is left out.
+ */
+export const LATER: {
+  /** For every part: undefined = make it now; a number = leave it out, and this is the batcher's jitter seed after the room. */
+  skip: ((chunk: string, mat: THREE.Material) => number | undefined) | null;
+  /** The generators may skip the work on the shapes too. */
+  dry: (chunk: string) => boolean;
+  idle: boolean;
+  /** The batcher is done: put the empty meshes of the rooms it left out in the scene. */
+  place: ((parent: THREE.Object3D, chunks: Set<string>) => void) | null;
+  /** The estate is finished. */
+  start: ((w: World, g: GameApi) => void) | null;
+  /** While the files are being made (studio/roomBake.ts). */
+  part: ((chunk: string, raw: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color, seed: number, mat: THREE.Material) => void) | null;
+  built: ((mesh: THREE.Mesh) => void) | null;
+} = { skip: null, dry: () => false, idle: false, place: null, start: null, part: null, built: null };

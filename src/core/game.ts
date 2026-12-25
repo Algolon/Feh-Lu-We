@@ -243,6 +243,7 @@ export class Game implements GameApi {
     this.indoor = world.rooms && world.rooms.roomAt(this.player.x, this.player.y + 0.8, this.player.z) !== 'out' ? 1 : 0;
     this.applyQuality();
     this.updateHud();
+    if (world.ready) await world.ready();
     // compile shaders up-front to avoid hitches on first view
     this.player.applyCamera(this.camera);
     this.extras.env?.update(this.dusk, this.camera.position);

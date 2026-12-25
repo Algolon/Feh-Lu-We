@@ -4,12 +4,14 @@
 import * as THREE from 'three';
 import { artMats, projectUV } from '../world/artkit';
 import { getKit } from '../world/kit';
+import { LATER } from '../core/study';
 import type { Piece } from './sculpt';
 
 const PACK = new Map<string, Piece[]>();
 /** Filled only while the pack is being made: every key asked for, its pieces and what it cost. */
 export const REC: { on: boolean; out: Map<string, { ms: number; parts: Piece[] }> } = { on: false, out: new Map() };
 export function made(key: string, make: () => Piece[]): Piece[] {
+  if (LATER.idle) return []; // VIS-02J: this room comes from a file
   const p = PACK.get(key); if (p) return p;
   if (!REC.on) return make();
   const t = performance.now(), q = make(); if (!REC.out.has(key)) REC.out.set(key, { ms: performance.now() - t, parts: q.map((x) => ({ ...x, g: Object.assign(x.g.clone(), { userData: x.g.userData }) })) }); return q;
@@ -47,12 +49,14 @@ export function pack(entries: [string, Piece[]][]): { head: PackEntry[]; body: U
   return { head, body, skipped };
 }
 
-let loading: Promise<void> | null = null;
-export const loadPack = () => (loading ??= load());
-async function load() {
-  const r = await fetch(new URL('./room.pack', import.meta.url).href); if (!r.ok) return; // no pack: everything is made on the spot
+const loading: Partial<Record<'all' | 'shared', Promise<void>>> = {};
+/** shared: only the pieces that other rooms use too (bookcases, armchairs, newels). */
+export const loadPack = (shared = false) => (loading[shared && !loading.all ? 'shared' : 'all'] ??= load(shared ? new URL('./shared.pack', import.meta.url).href : new URL('./room.pack', import.meta.url).href));
+async function load(url: string) {
+  const r = await fetch(url); if (!r.ok) return; // no pack: everything is made on the spot
   const b = await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), hl = new Uint32Array(b, 0, 1)[0];
   const head = (JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))) as { parts: PackEntry[] }).parts; let p = pad(4 + hl);
+  if (PACK.size) PACK.clear(); // the whole pack holds the shared one
   for (const e of head) {
     const q = new Int16Array(b, p, e.n * 3); p += pad(e.n * 6); const nr = new Int8Array(b, p, e.n * 3); p += pad(e.n * 3); const sh = new Uint8Array(b, p, e.n); p += pad(e.n); const ix = new Uint16Array(b, p, e.t * 3); p += pad(e.t * 6);
     // straight to unindexed: that is what the batcher wants, and it saves a copy

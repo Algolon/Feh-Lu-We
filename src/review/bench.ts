@@ -7,12 +7,16 @@ import type { Game } from '../core/game';
 import { LEAN, VE } from '../core/artflags';
 import { getKit } from '../world/kit';
 import { applyChoice, CHOICE, type Dir, type Room } from '../studio/variants';
-import { finishLiving } from '../studio/ambitious';
+import { finishLiving, showProbe, useProbe } from '../studio/ambitious';
 import { loadForged } from '../studio/forged';
 import { loadPack } from '../studio/pack';
 import { loadWood } from '../studio/wood';
 import { loadLamps } from '../studio/lampmap';
-import { loadPrints } from '../studio/prints';
+import { loadPrints, printsLater } from '../studio/prints';
+import { NAMED, roomsLater } from '../world/roomFiles';
+import { probeOf, roomsOf } from '../studio/roomPilot';
+import { studyMaterials } from '../studio/variants';
+import { picture } from '../studio/place';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
@@ -77,14 +81,25 @@ export function draw(g: Game) {
 }
 
 export const quality = { low: true };
+/** VIS-02J: living room and library from a file, when somebody is on the way there. Works for the versions that have files. */
+export const LATE = { on: false };
+for (const [k, f] of Object.entries(studyMaterials)) NAMED.set(k, f);
+for (const k of ['prints', 'rug'] as const) NAMED.set(k, () => picture(k));
+const reflect = async (url: string, prints: boolean) => { showProbe((await Promise.all([useProbe(url), prints && printsLater()]))[0]); };
+const setOf = (c: Cfg) => (Object.keys(CONFIGS) as CfgId[]).find((k) => CONFIGS[k].name === c.name) ?? '';
+const late = (c: Cfg) => LATE.on && roomsOf(setOf(c)).length > 0;
+export const CURRENT: { cfg: Cfg } = { cfg: CONFIGS.A };
 export function select(c: Cfg) {
+  CURRENT.cfg = c;
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
   Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', lamps: false, q: 1, low: quality.low }, c.study);
+  if (late(c)) showProbe(null);
+  roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, CHOICE.living === 'D') } : r)) : []);
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D')) await Promise.all([loadForged(), loadPack(), s.material === 'C' && loadWood(quality.low), s.living === 'D' && loadPrints(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), s.living === 'D' && !late(c) && loadPrints(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);
@@ -103,6 +118,7 @@ export async function apply(g: Game, c: Cfg) {
 /** Living room extras that need a finished world: the probe (B and C) and the shadow-casting lamps (C). Call again when the light changes. */
 export function room(g: Game) {
   const p = priv(g), was = p.player.pose(), inside = CHOICE.living !== 'A';
+  if (late(CURRENT.cfg)) { finishLiving(g.renderer, g.world!.scene, CHOICE.living, true); return; } // the picture is taken when the room is there
   if (inside) { p.player.setPose({ x: 80, y: 0.15, z: 88.4, yaw: 0, pitch: 0 }); for (let i = 0; i < 20; i++) p.tick(1 / 30); } // what stands in the picture must be switched on
   finishLiving(g.renderer, g.world!.scene, CHOICE.living);
   if (inside) { p.player.setPose(was); p.tick(1 / 1000); }

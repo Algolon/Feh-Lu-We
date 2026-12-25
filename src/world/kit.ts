@@ -2,7 +2,7 @@
 // a handful of draw calls. All placement helpers take PLAN coordinates (x = east, z = north, y = up);
 // they convert to three.js space (x, y, -z) internally so the world is not mirrored.
 import * as THREE from 'three';
-import { STUDY } from '../core/study';
+import { LATER, STUDY } from '../core/study';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeTextures } from './textures';
 import { surface } from './surfaces';
@@ -94,14 +94,18 @@ export interface PartLod { levels: THREE.BufferGeometry[]; from: number[] }
 export class Batcher {
   private groups = new Map<string, Group>();
   private rnd = 0.5;
+  private left: Set<string> | null = null;
   add(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, chunk = 'main', shadow = true, jitter = 0.04) {
+    const later = LATER.skip?.(chunk, mat);
+    if (later !== undefined) { this.rnd = later; (this.left ??= new Set()).add(chunk); return; } // VIS-02J: this room comes from a file
     let lod = geo.userData.lod as PartLod | undefined;
-    const st = STUDY.part?.(mat, geo, m, color); // review build only (core/study.ts)
+    const raw = mat, st = STUDY.part?.(mat, geo, m, color); // review build only (core/study.ts)
     if (st) { if (lod) lod = { from: lod.from, levels: lod.levels.map((l) => STUDY.part!(mat, l, m, color)?.geo ?? l) }; ({ mat, geo, color } = st); }
     // tiny deterministic per-part brightness jitter: painterly variation without extra materials
     this.rnd = (this.rnd * 9301 + 0.49297) % 1;
     const k = 1 + (this.rnd - 0.5) * 2 * jitter;
     const g = this.part(geo, m, color, k);
+    LATER.part?.(chunk, raw, geo, m, tmpColor, this.rnd, mat);
     const key = `${mat.uuid}|${chunk}|${shadow}`;
     let grp = this.groups.get(key);
     if (!grp) this.groups.set(key, (grp = { mat, geos: [], shadow, chunk }));
@@ -146,7 +150,9 @@ export class Batcher {
       mesh.updateMatrix();
       parent.add(mesh);
       out.push(mesh);
+      LATER.built?.(mesh);
     }
+    if (this.left) { LATER.place?.(parent, this.left); this.left = null; }
     this.groups.clear();
     return out;
   }

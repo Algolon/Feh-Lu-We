@@ -1,0 +1,70 @@
+// VIS-02J: does the loading of rooms hold up? Walks a real build and watches living room and library come and go.
+//   node scripts/rooms-check.mjs <url> [scenario,scenario…]      CHROME=… to choose the browser
+// url: …/?autotest=1&rooms=later (game, /game/) or the review build …/?v=LD&rooms=later. Software rendering: times compare, they do not predict a phone.
+import { chromium } from 'playwright-core';
+const url = process.argv[2], only = process.argv[3]?.split(','), review = /[?&]v=/.test(url), later = /rooms=later/.test(url), res = [];
+const ok = (n, pass, info = '') => { res.push(pass); console.log(pass ? 'PASS ' : 'FAIL ', n, typeof info === 'string' ? info : JSON.stringify(info)); };
+const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
+const HALL = [90, 88, 1.5], open = { 'door.front': true, 'door.entranceHall': true, 'door.livLib': false };
+async function start(pose, { net, block, view = [480, 240] } = {}) {
+  const c = await b.newContext({ viewport: { width: view[0], height: view[1] } }), p = await c.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.errs = errs; p.block = block ?? 0; p.asked = 0;
+  await p.route(/\.room(\?|$)/, (r) => { p.asked++; return p.block-- > 0 ? r.abort() : r.continue(); });
+  const save = { version: 4, scene: 'estate', inventory: ['torch'], unlocked: ['lock.door.front'], open, flags: { leftHome: true }, player: { estate: { x: pose[0], y: pose[3] ?? 0.15, z: pose[1], yaw: pose[2], pitch: 0 } } };
+  await p.addInitScript(([s, pose]) => { try { for (const k of ['fehluwe', 'fehluwe.family']) { localStorage.setItem(`${k}.settings`, JSON.stringify({ quality: 'low', muted: true })); localStorage.setItem(`${k}.save`, JSON.stringify(s)); } } catch { /* none */ } if (!window.name) window.name = JSON.stringify({ quality: 'low', pose }); }, [save, save.player.estate]);
+  await p.goto(url); await p.waitForFunction((r) => (r ? window.__bench : document.querySelector('[data-cont]')), review);
+  if (net) { const d = await c.newCDPSession(p); await d.send('Network.enable'); await d.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: net * 125, uploadThroughput: net * 125 }); }
+  const ms = await p.evaluate(async (review) => { const t = performance.now(); (review ? document.querySelector('#start .btn:not(.primary)') : document.querySelector('[data-cont]')).click(); while (!(window.__game?.world?.id === 'estate' && __game.running && __game.renderer.info.render.frame > 1)) await new Promise(requestAnimationFrame); return performance.now() - t; }, review);
+  await p.evaluate((open) => {
+    const G = __game, gl = G.renderer.getContext(), px = new Uint8Array(4); G.running = false; Object.assign(G.state.open, open); G.world.syncAll();
+    const T = window.T = { R: () => G.world.scene.userData.roomFiles, frames: [], pop: 0, state: () => (T.R()?.rooms ?? []).map((r) => r.state).join(), frame(dt) { const t = performance.now(); G.tick(dt); G.mushroomVision.render(G.renderer, G.world.scene, G.camera, G.time, true, false, G.settings.quality === 'high'); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = performance.now() - t; T.frames.push(ms); const s = (T.R()?.rooms ?? []).some((r) => r.seen && r.state !== 'here'); if (s) T.pop++; return s; },
+      door(id, on) { G.state.open[id] = on; G.world.syncAll(); },
+      /** Walk through points at v m/s, looking ahead; real time, so a slow line stays slow. */
+      async walk(pts, v, each) { let p = pts[0]; for (const q of pts.slice(1)) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), yaw = Math.atan2(q[0] - p[0], q[1] - p[1]); let d = 0, last = performance.now(); while (d < L) { const now = performance.now(), dt = Math.min(0.1, Math.max(1 / 60, (now - last) / 1000)); last = now; d = Math.min(L, d + v * dt); const k = d / L; G.player.setPose({ x: p[0] + (q[0] - p[0]) * k, y: G.player.y, z: p[1] + (q[1] - p[1]) * k, yaw, pitch: 0 }); G.player.y = G.world.col.supportHeight(G.player.x, G.player.z, G.player.y, 0.42); T.frame(dt); each?.(d); await new Promise((f) => setTimeout(f)); } p = q; } },
+      async until(f, s = 20) { const t = performance.now(); while (!f() && performance.now() - t < s * 1000) { T.frame(1 / 30); await new Promise((f) => setTimeout(f, 15)); } return f(); }, here: () => T.state().split(',').every((s) => s === 'here'),
+      sum() { const f = T.frames.splice(0).sort((a, b) => a - b), q = (k) => +(f[Math.min(f.length - 1, Math.floor(f.length * k))] ?? 0).toFixed(0), pop = T.pop; T.pop = 0; return { frames: f.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), worst: q(1), popIn: pop }; } };
+  }, open);
+  p.ms = Math.round(ms); return p;
+}
+const S = {
+  /** From far away: nothing is asked for; on the way to the door the rooms come; walking in shows no gap. */
+  async approach() {
+    const p = await start([90, 20, 0, 0]); const far = await p.evaluate(() => T.state()), asked = p.asked;
+    const r = await p.evaluate(async () => { T.frames.length = 0; const at = {}; await T.walk([[90, 20], [90, 72], [90, 88]], 5, () => { const k = T.state(); at[k] ??= +__game.player.z.toFixed(0); }); const way = T.sum(); await T.walk([[90, 88], [84, 88.5], [79, 88.5], [79, 92]], 3); const into = T.sum(); T.door('door.livLib', true); await T.walk([[79, 92], [79, 97], [79, 100]], 3); return { at, way, into, library: T.sum() }; });
+    if (later) ok('approach: nothing loaded far away, both rooms there before the door', far === 'away,away' && asked === 0 && r.into.popIn === 0 && r.library.popIn === 0, { startMs: p.ms, ...r }); else console.log('BASE  approach', JSON.stringify({ startMs: p.ms, ...r })); return p;
+  },
+  /** Doors, turning on the spot, quick changes of direction round the edge where rooms are loaded and freed. */
+  async turns() {
+    const p = await start(HALL); const r = await p.evaluate(async () => { await T.until(T.here); T.sum(); for (let i = 0; i < 6; i++) { T.door('door.livLib', i % 2 === 0); await T.walk([[82, 88.5], [79, 91.5], [82, 88.5]], 6); } const doors = T.sum(), n = T.R().log.length; for (let i = 0; i < 3; i++) await T.walk([[90, 70], [90, 48], [90, 70]], 9); return { doors, edge: T.sum(), reloads: T.R().log.slice(n).filter((l) => l.what === 'fetch').length, state: T.state() }; });
+    ok('turns: doors and rapid changes of direction leave no gap and cause no reloading', r.doors.popIn === 0 && r.edge.popIn === 0 && r.reloads === 0, r); return p;
+  },
+  /** Through the windows from the garden, close by and running past. */
+  async windows() {
+    const p = await start([68, 70, 0, 0]); const r = await p.evaluate(async () => { await T.until(T.here); T.sum(); await T.walk([[68, 70], [69, 88], [69, 104], [76, 108]], 6); return { ...T.sum(), state: T.state() }; }); ok('windows: the rooms are there when you look in', r.popIn === 0, r); return p;
+  },
+  /** A saved game inside such a room: no first frame without furniture, colliders as always. */
+  async save() {
+    for (const [n, pose] of [['living room', [79, 91.2, 2]], ['library', [80, 99, 0]]]) { const p = await start(pose); const r = await p.evaluate(() => { const first = T.frame(1 / 60); return { seenMissing: first, state: T.state(), pose: [__game.player.x, __game.player.z].map((v) => +v.toFixed(1)) }; }); ok(`save: starting in the ${n}`, !r.seenMissing && Math.hypot(r.pose[0] - pose[0], r.pose[1] - pose[1]) < 0.3, { startMs: p.ms, ...r }); errors(p, 'save'); await p.context().close(); }
+  },
+  /** Away and back, again and again: what is freed stays freed. */
+  async cycles() {
+    const p = await start(HALL); const r = await p.evaluate(async () => { const G = __game, out = [], lim = (T.R().limits.linger = 0.5), m = () => { gc(); const i = G.renderer.info; return { geometries: i.memory.geometries, textures: i.memory.textures, programs: i.programs.length, heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), roomMB: +(T.R().bytes / 1e6).toFixed(1) }; };
+      const go = async (x, z) => { G.player.setPose({ x, y: 0.15, z, yaw: 1.5, pitch: 0 }); G.player.y = G.world.col.supportHeight(x, z, 0.15, 0.42); }; await T.until(T.here); for (let i = 0; i < 6; i++) { await go(90, 20); if (!(await T.until(() => T.state() === 'away,away', 30))) return { stuck: T.state() }; const away = m(); await go(82, 88.5); if (!(await T.until(T.here))) return { stuck: T.state() }; T.frame(1 / 30); T.frame(1 / 30); out.push({ away, here: m() }); } return { first: out[1], last: out[5] }; });
+    const a = r.first, z = r.last; ok('cycles: six times away and back, no growth', !!z && z.here.geometries === a.here.geometries && z.away.geometries === a.away.geometries && z.here.programs === a.here.programs && z.here.textures === a.here.textures && z.here.heapMB - a.here.heapMB < 8, r); return p;
+  },
+  /** 1.6 Mbit/s: blocks stand in until the room is there; the game goes on. */
+  async slow() {
+    const p = await start([90, 40, 0, 0], { net: 1600 }); const r = await p.evaluate(async () => { T.frames.length = 0; const t = performance.now(); await T.walk([[90, 40], [90, 72], [90, 88], [80, 88.5]], 5); const walk = T.sum(), at = T.state(); const blocks = T.R().rooms.some((r) => r.seen && r.blocks.visible && r.blocks.count > 0); await T.until(T.here, 40); const wait = T.sum(); return { walk, at, blocks, wait, seconds: +((performance.now() - t) / 1000).toFixed(1), state: T.state() }; });
+    ok('slow line: blocks first, then the room, no stop', r.state === 'here,here' && (r.walk.popIn === 0 || r.blocks), r); return p;
+  },
+  /** The first four requests fail. */
+  async fail() {
+    const p = await start([90, 20, 0, 0]); p.block = 4; const r = await p.evaluate(async () => { T.sum(); await T.walk([[90, 40], [90, 88], [82, 88.5]], 8); const at = T.state(); await T.until(T.here, 25); const L = T.R().log; return { at, state: T.state(), failed: L.filter((l) => l.what.startsWith('failed')).length, ...T.sum() }; }); ok('failed requests: tried again, room complete', r.state === 'here,here' && r.failed === 4, r); return p;
+  },
+  /** A file that never comes: playable, no hanging start. */
+  async gone() {
+    const p = await start([79, 91.2, 2], { block: 1e9 }); const r = await p.evaluate(async () => { const s = T.frame(1 / 30); await T.walk([[79, 91.2], [79, 88.5], [84, 88.5]], 3); return { blocks: T.R().rooms[0].blocks.count, s, pose: +__game.player.x.toFixed(1), y: __game.player.y, ...T.sum() }; }); ok('file missing: the game starts and plays on with blocks', r.blocks > 0 && r.pose === 84 && r.popIn === r.frames, { startMs: p.ms, ...r }); return p;
+  },
+};
+const errors = (p, n) => p.errs.length && ok(`${n}: page errors`, false, p.errs);
+for (const [n, f] of Object.entries(S)) if (only ? only.includes(n) : later) try { const p = await f(); if (p) { errors(p, n); await p.context().close(); } } catch (e) { ok(n, false, String(e.message).slice(0, 300)); }
+await b.close(); console.log(`${res.filter(Boolean).length}/${res.length} checks passed`); process.exit(res.every(Boolean) ? 0 : 1);

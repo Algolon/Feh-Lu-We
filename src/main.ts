@@ -57,6 +57,8 @@ function boot() {
     if (first) first.textContent = 'Laden…';
     await new Promise((r) => setTimeout(r, 30)); // let the loading state paint before the synchronous build
     try {
+      // VIS-02J pilot, off unless asked for: living room and library come from a file when you are on the way there
+      if (new URLSearchParams(location.search).get('rooms') === 'later') (await import('./studio/roomPilot')).later();
       await game.start(fresh);
       if (REVIEW === 'lighting') mountLightingReview(game);
       else if (REVIEW && REVIEW !== 'dev01') mountReviewBar(game);
