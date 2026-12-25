@@ -59,18 +59,21 @@ export function framed(pts: Pt[], w: number, h: number, e: number): THREE.Buffer
     return at(mesh(pos, nor, ix), 0, 0, 0, 0, 0, k * Math.PI / 2); });
 }
 const quad = (x0: number, y0: number, x1: number, y1: number, z: number) => mesh([x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z], [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], [0, 2, 1, 0, 3, 2]);
-/** Family PANEL: a raised field in a frame. Wall panelling, cabinet doors and drawer fronts are all this one. */
-export function panel(w: number, h: number, e: number, make: (g: THREE.BufferGeometry, shade: number) => Piece, o: { stile?: number; depth?: number; raise?: number } = {}): Piece[] {
-  const st = o.stile ?? 0.07, dp = o.depth ?? 0.014, fine = e < 5e-4, iw = w - 2 * st, ih = h - 2 * st, P: Piece[] = [], m = Math.min(0.022, st * 0.45), fr = o.raise ?? 0.045;
-  const u = 0.0015; // the frame runs on a little behind the moulding, so no pixel can fall between the two
-  P.push(make(quad(-w / 2, -h / 2, w / 2, -ih / 2 + u, 0), 1), make(quad(-w / 2, ih / 2 - u, w / 2, h / 2, 0), 1), make(quad(-w / 2, -ih / 2, -iw / 2 + u, ih / 2, 0), 1), make(quad(iw / 2 - u, -ih / 2, w / 2, ih / 2, 0), 1));
+/** Several surfaces of one piece of wood (or one coat of paint), each with its own baked shade. */
+function joined(list: [THREE.BufferGeometry, number][]) {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], ix: number[] = [];
+  for (const [g, k] of list) { const b = pos.length / 3, P = g.attributes.position; pos.push(...(P.array as Float32Array)); nor.push(...(g.attributes.normal.array as Float32Array)); for (let i = 0; i < P.count; i++) col.push(k, k, k); for (const i of g.index!.array) ix.push(b + i); }
+  const g = mesh(pos, nor, ix); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.userData.keepColor = true; return g;
+}
+/** Family PANEL: a raised field in a frame, made as a joiner does: rails, stiles and one board for the field. Wall panelling, doors and drawer fronts. */
+export function panel(w: number, h: number, e: number, make: (g: THREE.BufferGeometry, grain: 0 | 1) => Piece, o: { stile?: number; depth?: number; raise?: number; field?: 0 | 1 } = {}): Piece[] {
+  const st = o.stile ?? 0.07, dp = o.depth ?? 0.014, fine = e < 5e-4, iw = w - 2 * st, ih = h - 2 * st, m = Math.min(0.022, st * 0.45), fr = o.raise ?? 0.045, u = 0.0015; // the frame runs on a little behind the moulding, so no pixel can fall between the two
   // the moulding steps down into the panel, the field rises again: both catch light, the bottom keeps a baked shadow
-  const step: Pt[] = fine ? [[0, 0, 1], [0.004, 0.003], [0.004, 0.006], [0.001, 0.009, 1], [-dp * 0.3, 0.012], [-dp * 0.8, m * 0.8], [-dp, m, 1]] : [[0, 0, 1], [-dp, m, 1]];
-  for (const g of framed(step, iw, ih, e)) P.push(make(g, 0.86));
-  const a = iw - 2 * m, b = ih - 2 * m, gap = 0.012, rise: Pt[] = [[-dp, 0, 1], [-dp, gap, 1], [-dp * 0.35, gap + fr, 1], [-dp * 0.1, gap + fr + 0.001, 1]];
-  for (const g of framed(rise, a, b, e)) P.push(make(g, 0.93));
-  const f = gap + fr + 0.001; P.push(make(quad(-a / 2 + f, -b / 2 + f, a / 2 - f, b / 2 - f, dp * 0.1), 1.02));
-  return P;
+  const step: Pt[] = fine ? [[0, 0, 1], [0.004, 0.003], [0.004, 0.006], [0.001, 0.009, 1], [-dp * 0.3, 0.012], [-dp * 0.8, m * 0.8], [-dp, m, 1]] : [[0, 0, 1], [-dp, m, 1]], mo = framed(step, iw, ih, e);
+  const a = iw - 2 * m, b = ih - 2 * m, gap = 0.012, rise: Pt[] = [[-dp, 0, 1], [-dp, gap, 1], [-dp * 0.35, gap + fr, 1], [-dp * 0.1, gap + fr + 0.001, 1]], f = gap + fr + 0.001;
+  return [make(joined([[quad(-w / 2, -h / 2, w / 2, -ih / 2 + u, 0), 1], [quad(-w / 2, ih / 2 - u, w / 2, h / 2, 0), 1], [mo[0], 0.86], [mo[2], 0.86]]), 0),
+    make(joined([[quad(-w / 2, -ih / 2, -iw / 2 + u, ih / 2, 0), 1], [quad(iw / 2 - u, -ih / 2, w / 2, ih / 2, 0), 1], [mo[1], 0.86], [mo[3], 0.86]]), 1),
+    make(joined([...framed(rise, a, b, e).map((g): [THREE.BufferGeometry, number] => [g, 0.93]), [quad(-a / 2 + f, -b / 2 + f, a / 2 - f, b / 2 - f, dp * 0.1), 1.02]]), o.field ?? 1)];
 }
 const shadeOf = (c: Col, k: number) => new THREE.Color(c).multiplyScalar(k);
 
@@ -84,7 +87,7 @@ export function tableParts(o: TableOpts): Piece[] {
   const lh = h - t, bh = ap + 0.02; // the leg is turned below the apron and square where the joints are
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { P.push(timber(at(turned(LEG(lh - bh, r), e), sx * ix, 0, sz * iz), wood)); P.push(timber(at(bx(r * 2, bh, r * 2), sx * ix, lh - bh / 2, sz * iz), wood)); }
   for (const s of [-1, 1]) { P.push(timber(at(bx(2 * ix - r, ap, 0.02), 0, lh - ap / 2, s * iz), shadeOf(wood, 0.95), 0)); P.push(timber(at(bx(0.02, ap, 2 * iz - r), s * ix, lh - ap / 2, 0), shadeOf(wood, 0.95), 2)); }
-  if (o.drawers) { const dw = (2 * ix - r * 2 - 0.02) / o.drawers; for (let i = 0; i < o.drawers; i++) { const x = -ix + r + 0.01 + dw * (i + 0.5); for (const q of panel(dw - 0.02, ap - 0.02, e, (g, k) => timber(g, shadeOf(wood, 1.04 * k), 0), { stile: 0.014, depth: 0.006, raise: 0.01 })) { at(q.g, x, lh - ap / 2, -iz - 0.0105); P.push(q); } P.push(brass(at(knob(e), x, lh - ap / 2, -iz - 0.0105))); } }
+  if (o.drawers) { const dw = (2 * ix - r * 2 - 0.02) / o.drawers; for (let i = 0; i < o.drawers; i++) { const x = -ix + r + 0.01 + dw * (i + 0.5); for (const q of panel(dw - 0.02, ap - 0.02, e, (g, k) => timber(g, shadeOf(wood, 1.04), k), { stile: 0.014, depth: 0.006, raise: 0.01, field: 0 })) { at(q.g, x, lh - ap / 2, -iz - 0.0105); P.push(q); } P.push(brass(at(knob(e), x, lh - ap / 2, -iz - 0.0105))); } }
   const X = w / 2 - 0.021, Z = d / 2 - 0.021, prof = TABLE_EDGE(t); for (const [l, off, ry] of [[2 * X, Z, 0], [2 * Z, X, Math.PI / 2], [2 * X, Z, Math.PI], [2 * Z, X, -Math.PI / 2]] as const) { const g = run(prof, l, e, 1); at(g, 0, lh, 0); at(g, 0, 0, -off); at(g, 0, 0, 0, 0, ry); P.push(timber(g, wood, ry % Math.PI ? 2 : 0)); }
   const long = d > w ? 2 : 0; P.push(timber(at(new THREE.BoxGeometry(2 * X + 0.034, 0.002, 2 * Z + 0.034), 0, h - 0.001, 0), wood, long));
   if (o.shelf) { P.push(timber(at(softBox(2 * ix + r, 0.018, 2 * iz + r, fine ? 0.006 : 0.004, fine ? 3 : 1), 0, 0.105, 0), shadeOf(wood, 0.94), long)); }
@@ -116,10 +119,10 @@ export function sideboardParts(o: { w: number; d: number; h: number; e: number; 
   const { w, d, h, e, wood, bays } = o, P: Piece[] = [], fh = 0.1, t = 0.032, F = -d / 2, bw = (w - 0.06) / bays, H = h - t - fh, dh = 0.17, dk = shadeOf(wood, 0.86);
   P.push(timber(at(new THREE.BoxGeometry(w, H, d - 0.012), 0, fh + H / 2, 0.006), wood, 0));
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(timber(at(turned([[0, 0, 1], [0.022, 0, 1], [0.03, 0.02], [0.04, 0.05], [0.036, 0.07], [0.024, 0.078, 1], [0.04, 0.086], [0.04, fh, 1]], e), sx * (w / 2 - 0.06), 0, sz * (d / 2 - 0.06)), wood));
-  const face = (g: THREE.BufferGeometry, k: number) => timber(g, shadeOf(wood, k), 1), wide = (g: THREE.BufferGeometry, k: number) => timber(g, shadeOf(wood, 1.05 * k), 0);
+  const face = (g: THREE.BufferGeometry, k: 0 | 1) => timber(g, wood, k), wide = (g: THREE.BufferGeometry, k: 0 | 1) => timber(g, shadeOf(wood, 1.05), k);
   const y1 = h - t - 0.035, front = (x: number, y: number, ww: number, hh: number, mk: typeof face, so: object) => { for (const p of panel(ww - 0.006, hh - 0.006, e, mk, so)) { at(p.g, x, y, F - 0.012); P.push(p); } for (const s of [-1, 1]) { P.push(timber(at(new THREE.BoxGeometry(0.0015, hh - 0.006, 0.012), x + s * (ww / 2 - 0.0035), y, F - 0.006), dk), timber(at(new THREE.BoxGeometry(ww - 0.006, 0.0015, 0.012), x, y + s * (hh / 2 - 0.0035), F - 0.006), dk, 0)); } };
   for (let i = 0; i < bays; i++) { const x = -w / 2 + 0.03 + bw * (i + 0.5), y0 = fh + 0.055, dy = y1 - dh / 2, doorH = y1 - dh - y0;
-    front(x, dy, bw - 0.012, dh, wide, { stile: 0.028, depth: 0.008, raise: 0.016 }); for (const s of [-1, 1]) P.push(brass(at(knob(e), x + s * bw * 0.24, dy, F - 0.0125)));
+    front(x, dy, bw - 0.012, dh, wide, { stile: 0.028, depth: 0.008, raise: 0.016, field: 0 }); for (const s of [-1, 1]) P.push(brass(at(knob(e), x + s * bw * 0.24, dy, F - 0.0125)));
     for (const s of [-1, 1]) { front(x + s * (bw - 0.012) / 4, y0 + doorH / 2, (bw - 0.012) / 2, doorH, face, { stile: 0.055, depth: 0.012 }); P.push(brass(at(knob(e), x + s * 0.028, y0 + doorH * 0.56, F - 0.0125))); } }
   const box3 = (prof: Pt[], y: number, c: Col) => { for (const [l, off, ry] of [[w, d / 2, 0], [d, w / 2, Math.PI / 2], [d, w / 2, -Math.PI / 2]] as const) P.push(timber(at(at(run(prof, l, e, 1), 0, y, -off), 0, 0, 0, 0, ry), c, ry ? 2 : 0)); };
   box3([[0, 0.055, 1], [0.004, 0.05], [0.012, 0.036, 1], [0.014, 0.036, 1], [0.014, 0, 1], [0, 0, 1]].map((p) => [p[0], p[1], 1] as Pt).reverse(), fh, dk);

@@ -49,7 +49,7 @@ export function dressLiving(st: LivingStyle) {
     const hi = 0.86, shade = (k: number) => new THREE.Color(DADO).multiplyScalar(k);
     const wall = (x0: number, z0: number, x1: number, z1: number, yaw: number) => {
       const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 0.78)), pw = len / n, P: Piece[] = [];
-      for (let i = 0; i < n; i++) for (const p of F.panel(pw, hi - 0.17, e, (gg, k) => F.paint(gg, shade(k)), { stile: 0.075, depth: 0.014, raise: 0.05 })) { F.at(p.g, -len / 2 + pw * (i + 0.5), 0.15 + (hi - 0.17) / 2, -0.022); P.push(p); }
+      for (let i = 0; i < n; i++) for (const p of F.panel(pw, hi - 0.17, e, (gg) => F.paint(gg, shade(1)), { stile: 0.075, depth: 0.014, raise: 0.05 })) { F.at(p.g, -len / 2 + pw * (i + 0.5), 0.15 + (hi - 0.17) / 2, -0.022); P.push(p); }
       P.push(F.paint(F.run([[0.022, 0, 1], [0.04, 0, 1], [0.04, 0.1, 1], [0.036, 0.112], [0.03, 0.128], [0.03, 0.134, 1], [0.022, 0.15, 1]], len, e), shade(0.8)));
       P.push(F.paint(F.at(F.run([[0.022, -0.045, 1], [0.028, -0.043, 1], [0.03, -0.03], [0.042, -0.018, 1], [0.05, -0.016, 1], [0.053, -0.006], [0.046, 0.002, 1], [0, 0.002, 1]], len, e), 0, hi + 0.02, 0), shade(1.1)));
       place(P, (x0 + x1) / 2, (z0 + z1) / 2, yaw);
