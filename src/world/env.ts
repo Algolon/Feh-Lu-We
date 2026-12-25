@@ -34,6 +34,8 @@ const D = {
 const FLOOR_BOUNCE = new THREE.Color('#b99f7c');
 export const HAZE = { open: [16, 165], wood: [7, 102], inside: [40, 220] } as const;
 
+/** Frames between two drawings of the sun's shadow map while indoors (High only); 1 = every frame, as before. */
+export const SHADOW_REST = { indoors: 4 };
 export interface Env {
   sun: THREE.DirectionalLight;
   hemi: THREE.HemisphereLight;
@@ -94,7 +96,7 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
   const phase: PhaseSample = { a: LIGHTING_PHASES[0], b: LIGHTING_PHASES[1], blend: 0 };
   const inSky = new THREE.Color(), inGround = new THREE.Color();
   const skyFill = new THREE.Color(), earthFill = new THREE.Color(), woodFog = new THREE.Color();
-  let shadows = false;
+  let shadows = false, rest = 0;
   let compiledClouds: CloudVariant = 'procedural';
   let cloudAtlas: THREE.Texture | null = null;
   const env: Env = {
@@ -198,6 +200,10 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
       sun.position.copy(focus).addScaledVector(tmp, 70);
       sun.target.position.copy(focus);
       sky.position.copy(focus);
+      // VIS-02C: indoors the sun's shadow map is redrawn every fourth frame. The map and its matrix are kept together, so
+      // still things stay exactly right; only a tree swaying outside the window moves its shadow a little less often.
+      sun.shadow.autoUpdate = !(SHADOW_REST.indoors > 1 && indoor > 0.98);
+      if (!sun.shadow.autoUpdate && (++rest >= SHADOW_REST.indoors || !sun.shadow.map)) { rest = 0; sun.shadow.needsUpdate = true; }
     },
     setShadows(on, mapSize) {
       shadows = on;

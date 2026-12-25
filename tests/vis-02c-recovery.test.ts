@@ -1,5 +1,6 @@
 // VIS-02C: the recovery may only skip what cannot be seen, or simplify what is a few pixels large.
 import { afterEach, describe, expect, it } from 'vitest';
+import { addEnvironment } from '../src/world/env';
 import * as THREE from 'three';
 import { World } from '../src/interactions/world';
 import { Batcher } from '../src/world/kit';
@@ -89,5 +90,17 @@ describe('VIS-02C distance detail', () => {
   it('the knocker levels index the authored sculpt', () => {
     const n = lionHeadSculptGeometry().attributes.position.count, sizes = LION_LODS.map((d) => { const a = new Uint16Array(Uint8Array.from(atob(d), (c) => c.charCodeAt(0)).buffer); expect(Math.max(...a)).toBeLessThan(n); return a.length / 3; });
     expect(sizes).toEqual([6000, 900]);
+  });
+});
+
+describe('VIS-02C sun shadow indoors', () => {
+  it('draws every frame outdoors and every fourth frame indoors, never without a map', () => {
+    const w = new World('estate'), e = addEnvironment(w, false), s = e.sun.shadow, at = new THREE.Vector3(80, 1.8, -88);
+    e.setShadows(true, 1024); e.update(0, at, 0); expect(s.autoUpdate).toBe(true);
+    e.update(0, at, 0.99); expect(s.autoUpdate).toBe(false); expect(s.needsUpdate).toBe(true); // no map yet: draw at once
+    s.map = new THREE.WebGLRenderTarget(4, 4) as never; let drawn = 0;
+    for (let i = 0; i < 40; i++) { s.needsUpdate = false; e.update(0, at, 1); if (s.needsUpdate) drawn++; }
+    expect(drawn).toBe(10);
+    e.update(0, at, 0.5); expect(s.autoUpdate).toBe(true); w.dispose();
   });
 });
