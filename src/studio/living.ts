@@ -66,8 +66,8 @@ export function dressLiving(st: LivingStyle) {
     for (const [i, z] of [83, 90.5].entries()) drape(W, z, Math.PI / 2, i); for (const [i, x] of [75.5, 79, 82.5].entries()) drape(x, S, 0, i + 2);
 
     // ---- lamps: one material and one mesh for all shades
-    const shades: THREE.BufferGeometry[] = [], lamp = (kind: 'gourd' | 'jar' | 'bottle', color: string, x: number, z: number, y: number, s = 1) => { const L = F.lampParts(kind, color, e, s); place(L.body, x, z, 0, y); shades.push(L.shade.applyMatrix4(planMatrix(x, y, z, 0))); LAMPS.push({ x, y: y + L.bulbY, z, on }); return y + L.bulbY; };
-    const light = (id: string, x: number, y: number, z: number, i: number) => !C && w.lamps.push({ id, pos: v3(x, y, z), color: '#ffc77a', intensity: i, distance: 7, on });
+    const shades: THREE.BufferGeometry[] = [], lamp = (kind: 'gourd' | 'jar' | 'bottle', color: string, x: number, z: number, y: number, s = 1, shadow = true) => { const L = F.lampParts(kind, color, e, s); place(L.body, x, z, 0, y); shades.push(L.shade.applyMatrix4(planMatrix(x, y, z, 0))); if (shadow) LAMPS.push({ x, y: y + L.bulbY, z, on }); return y + L.bulbY; };
+    const light = (id: string, x: number, y: number, z: number, i: number, always = false) => (always || !C) && w.lamps.push({ id, pos: v3(x, y, z), color: '#ffc77a', intensity: i, distance: 7, on });
 
     // ---- by the fire: sofa, two chairs, coffee table; a table with lamps closes the back of the sofa
     place(heavy('sofa', st.level, MOSS), 79.0, 86.7, -Math.PI / 2); sh.add(79.0, fy(79, 86.7), 86.7, 2.66, 1.26, -Math.PI / 2, 0.95);
@@ -97,6 +97,8 @@ export function dressLiving(st: LivingStyle) {
     place(heavy('stool', st.level, '#8a4636'), 82.95, 91.05, -Math.PI / 2 + 0.2); solid([82.72, 90.76, 83.18, 91.34], 0.38); sh.add(82.95, GF + 0.004, 91.05, 0.8, 0.66, -Math.PI / 2 + 0.2, 0.8);
     place(F.openBook(e, INK), 82.95, 91.05, -Math.PI / 2 + 0.5, GF + 0.385); place(F.ceramic('mug', '#8a4a38', e), 83.78, 92.18, 1, GF + 0.62);
 
+    // a reading chair needs its own light; in C this one stays without a shadow map (a fifth does not fit in the texture units)
+    light('ve.livingReading', 83.86, lamp('bottle', INK, 84.07, 92.57, GF + 0.62, 0.92, false) + 0.1, 92.3, 3.6, true);
     rug(c, 83.15, 91.2, GF + 0.004, 2.7, 1.9, 0, '#d8cfc0', 'medallion', true);
     // ---- the long east wall: pressed plants from the garden, lit by the floor lamp
     for (const [i, dz] of [-0.86, -0.43, 0, 0.43, 0.86].entries()) place(F.pressedParts(0.32, 0.42, [0, 1, 2, 1, 0][i], e, WALNUT), E - 0.002, 85.0 + dz, -Math.PI / 2, GF + 1.72);
