@@ -17,6 +17,6 @@ export const STUDY: {
   living: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, onFloor: (x: number, z: number) => number) => void) | null;
   /** VIS-02H: `living` brings its own layout too: rug, seats, tables, beams and their colliders. */
   livingOwn: boolean;
-  /** VIS-02H: return true when the study built the living room's surround, firebox and hearth (same footprint, shelf and mantel slots). */
-  hearth: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, o: { x: number; z: number; y: number; facing: number; ceil: number; lit: () => boolean }) => boolean) | null;
+  /** VIS-02H: return true when the study built the living room's surround, firebox and hearth (same footprint, shelf and mantel slots); gets back the flames to show and hide. */
+  hearth: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, o: { x: number; z: number; y: number; facing: number; ceil: number; chunk: string }) => THREE.Object3D) | null;
 } = { part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };

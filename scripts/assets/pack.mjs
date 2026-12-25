@@ -1,15 +1,15 @@
 // VIS-02G: everything the new rooms compute, computed once → src/studio/room.pack, wood-low.webp, wood-high.webp (under a minute).
-//   node scripts/assets/pack.mjs [version,version…]      (review build on :4180, REVIEW_URL overrides; default LB)
+//   node scripts/assets/pack.mjs [version,version…] [rooms+wood+pictures+lamps]      (review build on :4180, REVIEW_URL overrides; default LB)
 // The review build runs each version with the recorder on; every key it asks for is stored once, whichever room asked.
 import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-export const SOURCES = ['assets.ts', 'families.ts', 'sculpt.ts'];
+export const SOURCES = ['assets.ts', 'families.ts', 'sculpt.ts', 'veluwe.ts', 'place.ts', 'living.ts'];
 const here = (f) => new URL(`../../src/studio/${f}`, import.meta.url), url = process.env.REVIEW_URL ?? 'http://localhost:4180/', cfgs = (process.argv[2] ?? 'LB').split(',');
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const b64 = `const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };`;
-const open = async () => { const p = await b.newPage({ viewport: { width: 420, height: 200 } }); await p.route(/room.*\.pack|wood-.*\.webp/, (r) => r.fulfill({ status: 404 })); await p.goto(url); await p.waitForFunction(() => window.__bench, null, { timeout: 30000 }); return p; };
+const open = async () => { const p = await b.newPage({ viewport: { width: 420, height: 200 } }); await p.route(/room.*\.pack|(wood-|prints|rug|lamps).*\.webp/, (r) => r.fulfill({ status: 404 })); await p.goto(url); await p.waitForFunction(() => window.__bench, null, { timeout: 30000 }); return p; };
 const rooms = async () => { const p = await open(); const r = await p.evaluate(`(async () => { ${b64} const B = __bench; await __game.start(false); B.REC.on = true; for (const c of ${JSON.stringify(cfgs)}) await B.apply(B.CONFIGS[c]);
   const L = [...B.REC.out], x = B.pack(L.map(([k, v]) => [k, v.parts])); return { head: x.head, body: b64(x.body), skipped: x.skipped, ms: L.map(([k, v]) => [k, v.ms]) }; })()`);
   const src = createHash('sha256'); for (const f of SOURCES) src.update(readFileSync(here(f)));
@@ -19,4 +19,6 @@ const wood = async (low) => { const p = await open(); const s = await p.evaluate
   for (let j = 0; j < n * H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 4, a = j * 2 * W + i, q = (a + W) * 4; for (let k = 0; k < 3; k++) { im.data[a * 4 + k] = d[o + k]; im.data[q + k] = d[o + 3]; } im.data[a * 4 + 3] = im.data[q + 3] = 255; }
   x.putImageData(im, 0, 0); return b64(new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/webp', 0.86))).arrayBuffer())); })()`);
   const u = Buffer.from(s, 'base64'); writeFileSync(here(`wood-${low ? 'low' : 'high'}.webp`), u); console.log(`wood-${low ? 'low' : 'high'}.webp`, (u.length / 1024).toFixed(0), 'KB'); };
-const only = process.argv[3]; await Promise.all([only !== 'wood' && rooms(), only !== 'rooms' && wood(true), only !== 'rooms' && wood(false)]); await b.close();
+const pictures = async () => { const p = await open(); for (const [k, f, q] of [['prints', 'drawPrints', 0.88], ['rug', 'drawRug', 0.86]]) { const s = await p.evaluate(`(async () => { ${b64} const c = __bench.${f}(); return b64(new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/webp', ${q}))).arrayBuffer())); })()`), u = Buffer.from(s, 'base64'); writeFileSync(here(`${k}.webp`), u); console.log(`${k}.webp`, (u.length / 1024).toFixed(0), 'KB'); } };
+const lamps = async () => { for (const c of cfgs.filter((k) => k === 'LP' || k === 'LD')) { const p = await open(), t = Date.now(), s = await p.evaluate(`(async () => { ${b64} const B = __bench; await __game.start(false); await B.apply(B.CONFIGS.${c}); const a = B.bake(), v = document.createElement('canvas'); v.width = 1024; v.height = 512; const x = v.getContext('2d'), im = x.createImageData(1024, 512); for (let i = 0; i < a.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = a[i]; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0); return b64(new Uint8Array(await (await new Promise((r) => v.toBlob(r, 'image/webp', 0.92))).arrayBuffer())); })()`), u = Buffer.from(s, 'base64'), f = `lamps-${c === 'LD' ? 'D' : 'B'}.webp`; writeFileSync(here(f), u); console.log(f, (u.length / 1024).toFixed(0), 'KB', ((Date.now() - t) / 1000).toFixed(0), 's'); await p.close(); } };
+const only = process.argv[3], want = (k) => !only || only.split('+').includes(k); await Promise.all([want('rooms') && rooms(), want('wood') && wood(true), want('wood') && wood(false), want('pictures') && pictures(), want('lamps') && lamps()]); await b.close();

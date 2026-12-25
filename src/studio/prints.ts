@@ -62,17 +62,18 @@ export function drawPrints(): HTMLCanvasElement { const c = document.createEleme
 // ---------------------------------------------------------------------------------------------- the rug
 const M: Record<string, string[]> = { // knotted in steps, as a weaver reads them
   pine: ['....#....', '...###...', '..#####..', '...###...', '..#####..', '.#######.', '..#####..', '.#######.', '#########', '....#....', '....#....'],
-  deer: ['#.#......#.#', '##.#....#.##', '.###....###.', '..##....##..', '...##..##...', '...######...', '....####....', '....###.....', '#########...', '##########..', '#########...', '##.....##...', '#.......#...', '#.......#...', '#.......#...'],
+  deer: ['#..#.........', '#.##..#......', '.##..##......', '..####.......', '..##.........', '####.........', '.####........', '..####.......', '..##########.', '..###########', '..##########.', '..#########..', '..##....###..', '..#......#...', '..#......#...'],
   sprig: ['..#..', '.###.', '#.#.#', '.###.', '#.#.#', '..#..', '..#..'],
 };
 const COL = { oxblood: [112, 45, 38], dark: [58, 62, 46], cream: [206, 188, 150], ochre: [170, 124, 58], blue: [56, 74, 88], sage: [120, 126, 96], heather: [128, 84, 98] };
 /** One quarter: the middle of the rug is at the bottom right, its corner at the top left. */
 export function drawRug(): HTMLCanvasElement { const N = 154, S = 5, c = document.createElement('canvas'); c.width = c.height = N * S; const x = c.getContext('2d')!, im = x.createImageData(N * S, N * S), r = rng(14), grid: number[][] = Array.from({ length: N * N }, () => COL.oxblood);
   const set = (i: number, j: number, k: number[]) => { if (i >= 0 && j >= 0 && i < N && j < N) grid[j * N + i] = k; }, stamp = (m: string, i: number, j: number, k: number[]) => M[m].forEach((row, b) => [...row].forEach((q, a) => q === '#' && set(i + a, j + b, k)));
+  const lie = (m: string, i: number, j: number, k: number[]) => M[m].forEach((row, b) => [...row].forEach((q, a) => q === '#' && set(i + b, j + a, k))); // the same figure for who sits at the long side
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = Math.min(i, j); set(i, j, d < 5 ? COL.dark : d < 7 ? COL.ochre : d < 9 ? COL.dark : d < 27 ? COL.cream : d < 29 ? COL.dark : d < 32 ? COL.oxblood : d < 34 ? COL.ochre : d < 36 ? COL.blue : COL.oxblood); if (d >= 29 && d < 32 && (Math.max(i, j) >> 1) % 3 === 0) set(i, j, COL.cream); if (d < 5 && (i + j) % 7 === 0) set(i, j, COL.sage); }
-  for (let k = 0; k < 12; k++) { const p = 33 + k * 14; if (k % 3 === 2) { stamp('deer', p - 3, 11, COL.oxblood); } else stamp('pine', p, 13, k % 3 ? COL.blue : COL.dark); // along the short end the figures stand up; down the long side they do too
-    if (k % 3 === 2) stamp('deer', 12, p - 1, COL.oxblood); else stamp('pine', 13, p + 1, k % 3 ? COL.dark : COL.blue); }
-  for (let a = -2; a < 2 * N; a++) for (let b = 0; b < 3; b++) { const i = 13 + ((a * 1) % 14), j = 13 + b; if (a < 14) set(i, j, COL.dark); } stamp('sprig', 15, 15, COL.ochre);
+  for (let k = 0; k < 12; k++) { const p = 33 + k * 14; if (k % 3 === 2) { stamp('deer', p - 3, 11, COL.oxblood); } else stamp('pine', p, 13, k % 3 ? COL.blue : COL.dark);
+    if (k % 3 === 2) lie('deer', 11, p - 3, COL.oxblood); else lie('pine', 13, p, k % 3 ? COL.dark : COL.blue); }
+  stamp('sprig', 15, 14, COL.ochre);
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const u = 45 + i * 16 + (j % 2) * 8, v = 44 + j * 15; if (u + 5 > N) continue; stamp('sprig', u, v, (i + j) % 3 === 0 ? COL.ochre : (i + j) % 3 === 1 ? COL.heather : COL.sage); }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const d = Math.abs(N - 6 - i) / 1.15 + Math.abs(N - 6 - j); if (d < 46) set(i, j, d < 6 ? COL.ochre : d < 10 ? COL.dark : d < 26 ? COL.blue : d < 29 ? COL.cream : d < 41 ? COL.dark : d < 43 ? COL.ochre : COL.oxblood); if (d >= 29 && d < 41 && (i + j) % 6 < 2) set(i, j, COL.sage); if (d >= 13 && d < 23 && (i - j + 600) % 8 < 2) set(i, j, COL.cream); }
   const ab = Array.from({ length: N }, (_, j) => 0.94 + 0.05 * Math.sin(j * 0.21) + 0.04 * Math.sin(j * 0.057 + 2) + 0.04 * (r() - 0.5)); // each batch of wool took the dye differently

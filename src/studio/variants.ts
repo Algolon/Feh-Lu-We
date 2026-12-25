@@ -13,12 +13,13 @@ import type { Piece } from './sculpt';
 import { dressLiving, heavy } from './living';
 import { FORGED } from './forged';
 import { blockout } from './blockout';
+import { dressPlace, hearthPlace } from './place';
 import { made as packed } from './pack';
 
 export type Dir = 'A' | 'B' | 'C';
 /** The living room knows more versions: X1…X3 = layout blockouts, D = "a place that remembers". */
 export type Room = Dir | 'D' | 'X1' | 'X2' | 'X3' | 'X4';
-export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, low: false, q: 1 };
+export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();
@@ -58,8 +59,8 @@ const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) me
 
 export function applyChoice() {
   placed.length = 0;
-  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'X'; STUDY.hearth = null;
-  STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? dressLiving({ level: lr }) : blockout(lr);
+  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'X'; STUDY.hearth = lr === 'D' ? hearthPlace : null;
+  STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? dressLiving({ level: lr }) : lr === 'D' ? dressPlace : blockout(lr);
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;
   else if (m === 'B') STUDY.part = partB;

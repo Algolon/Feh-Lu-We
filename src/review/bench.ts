@@ -11,10 +11,12 @@ import { finishLiving } from '../studio/ambitious';
 import { loadForged } from '../studio/forged';
 import { loadPack } from '../studio/pack';
 import { loadWood } from '../studio/wood';
+import { loadLamps } from '../studio/lampmap';
+import { loadPrints } from '../studio/prints';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
-export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; q: number }>;
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number }>;
 const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
   A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
@@ -30,7 +32,9 @@ export const CONFIGS = {
   GC: { ...PILOT, name: 'Pilot + vormen C (bespaard)', study: { armchair: 'C', bookcase: 'C', newel: 'C', q: 0.4 } },
   N: { ...PILOT, name: 'Voorstel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', q: 0.4 } },
   LB: { ...PILOT, name: 'Woonkamer B (efficiënt)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'B', q: 0.4 } },
+  LP: { ...PILOT, name: 'Woonkamer B+ (lamplicht met schaduw)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'B', lamps: true, q: 0.4 } },
   LC: { ...PILOT, name: 'Woonkamer C (kwaliteitsgrens)', study: { material: 'C', armchair: 'C', bookcase: 'C', newel: 'C', living: 'C', q: 1 } },
+  LD: { ...PILOT, name: 'Woonkamer D (een plek die herinnert)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'D', lamps: true, q: 0.4 } },
   X1: { ...PILOT, name: 'Indeling 1: haardkring', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X1', q: 0.4 } },
   X2: { ...PILOT, name: 'Indeling 2: tegenover elkaar', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X2', q: 0.4 } },
   X4: { ...PILOT, name: 'Indeling 4: haardkring en lange tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X4', q: 0.4 } },
@@ -76,11 +80,11 @@ export const quality = { low: true };
 export function select(c: Cfg) {
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
-  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', q: 1, low: quality.low }, c.study);
+  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', lamps: false, q: 1, low: quality.low }, c.study);
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C')) await Promise.all([loadForged(), loadPack(), s.material === 'C' && loadWood(quality.low)]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D')) await Promise.all([loadForged(), loadPack(), s.material === 'C' && loadWood(quality.low), s.living === 'D' && loadPrints(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);

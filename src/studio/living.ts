@@ -11,7 +11,8 @@ import { rug } from '../world/furniture';
 import { GF, CEIL } from '../world/layout';
 import { armchairParts } from './assets';
 import { bakeOcclusion, type Piece } from './sculpt';
-import { put, glazeC } from './variants';
+import { put, glazeC, CHOICE } from './variants';
+import { lampLight } from './lampmap';
 import * as F from './families';
 import { FORGED, TINT } from './forged';
 import { made } from './pack';
@@ -26,6 +27,7 @@ type Box = [x0: number, z0: number, x1: number, z1: number];
 export const HEAVY: Record<string, (q: number, wood: string) => Piece[]> = {
   chair: (q, wood) => armchairParts({ w: 0.88, d: 0.86, color: '#ffffff', wood, level: 'C', q }),
   sofa: (q, wood) => armchairParts({ w: 2.3, d: 0.9, color: '#ffffff', wood, level: 'C', q, seats: 3 }),
+  sofaL: (q, wood) => armchairParts({ w: 2.8, d: 0.98, color: '#ffffff', wood, level: 'C', q, seats: 3 }),
   pillow: (q) => F.pillowParts({ s: 0.44, t: 0.13, q, color: '#ffffff' }),
   stool: (q, wood) => bakeOcclusion(F.footstoolParts({ w: 0.56, d: 0.42, h: 0.38, e: q > 0.7 ? 2e-4 : 1.2e-3, q, color: '#ffffff', wood })),
   sideChair: (q, wood) => bakeOcclusion(F.sideChairParts({ e: q > 0.7 ? 2e-4 : 1.2e-3, wood, color: '#ffffff', q }), { cell: 0.012, reach: 0.2 }),
@@ -114,6 +116,6 @@ export function dressLiving(st: LivingStyle) {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(all, 3)); sg.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); const col = new Float32Array(all.length); for (let i = 0; i < all.length; i += 3) { const p = Math.max(0, Math.min(1, (all[i + 1] - GF - 0.76) / 0.9)); col[i] = col[i + 1] = col[i + 2] = 0.8 + 0.2 * p; } sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const sm = w.material(new THREE.MeshLambertMaterial({ color: '#e6d8b8', side: THREE.DoubleSide, vertexColors: true })), mesh = new THREE.Mesh(sg, sm); mesh.userData.chunk = c.chunk; mesh.userData.static = true; mesh.userData.noCull = true; w.scene.add(mesh);
     w.onSync(() => { sm.emissive.set(on() ? '#a8702c' : '#000000'); });
-    
+    if (CHOICE.lamps) lampLight(w, g, c.chunk, 'B');
   };
 }

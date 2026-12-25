@@ -15,7 +15,7 @@ export function made(key: string, make: () => Piece[]): Piece[] {
   const t = performance.now(), q = make(); if (!REC.out.has(key)) REC.out.set(key, { ms: performance.now() - t, parts: q.map((x) => ({ ...x, g: Object.assign(x.g.clone(), { userData: x.g.userData }) })) }); return q;
 }
 
-const MATS = { timber: () => artMats().timber, cloth: () => artMats().upholstery, brass: () => artMats().brass, stone: () => artMats().stone, ceramic: () => artMats().ceramic, paint: () => getKit().M.paint, wood: () => getKit().M.wood, bark: () => getKit().M.bark } as const;
+const MATS = { timber: () => artMats().timber, cloth: () => artMats().upholstery, brass: () => artMats().brass, stone: () => artMats().stone, ceramic: () => artMats().ceramic, paint: () => getKit().M.paint, wood: () => getKit().M.wood, bark: () => getKit().M.bark, plaster: () => getKit().M.plaster } as const;
 type MatId = keyof typeof MATS;
 /** s = metres per step of the 16-bit positions; far = this mesh is the distant version of the piece before it. */
 export interface PackEntry { k: string; m: MatId; c: [number, number, number]; s: number; n: number; t: number; grain?: 0 | 1 | 2; far?: number }
@@ -59,7 +59,7 @@ async function load() {
     const n = ix.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const j = ix[i]; for (let k = 0; k < 3; k++) { pos[i * 3 + k] = q[j * 3 + k] * e.s; nor[i * 3 + k] = nr[j * 3 + k] / 127; col[i * 3 + k] = sh[j] / 255; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    if (e.m === 'cloth') projectUV(g, 0.25); else projectUV(g, 1, e.grain === undefined ? 'x' : (['x', 'y', 'z'] as const)[e.grain]);
+    if (e.m === 'cloth') projectUV(g, 0.25); else if (e.m === 'stone') projectUV(g, 0.9); else if (e.m === 'plaster') projectUV(g, 2.4); else projectUV(g, 1, e.grain === undefined ? 'x' : (['x', 'y', 'z'] as const)[e.grain]);
     g.userData = { keepColor: true, ...(e.grain !== undefined ? { grain: e.grain } : {}) };
     const list = PACK.get(e.k) ?? []; PACK.set(e.k, list);
     if (e.far) { const l = (list[list.length - 1].g.userData.lod ??= { levels: [], from: [] }) as { levels: THREE.BufferGeometry[]; from: number[] }; l.levels.push(g); l.from.push(e.far); }

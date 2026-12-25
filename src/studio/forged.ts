@@ -5,7 +5,7 @@ import { artMats, projectUV } from '../world/artkit';
 import type { Piece } from './sculpt';
 
 interface Entry { asset: string; level: number; kind: string; n: number; t: number }
-export const TINT: Record<string, string> = { chair: '#4e3320', sofa: '#4e3320', stool: '#4e3320', sideChair: '#5d3a22', newel: '#4a2f1a' };
+export const TINT: Record<string, string> = { chair: '#4e3320', sofa: '#4e3320', sofaL: '#4e3320', stool: '#4e3320', sideChair: '#5d3a22', newel: '#4a2f1a' };
 export const FORGED = new Map<string, Piece[]>();
 const FAR = 3; // metres from the batch
 export async function loadForged() {

@@ -1,5 +1,6 @@
 // Sky dome, sun, hemisphere fill and fog. A single `dusk` value (0 = daylight, 1 = late dusk)
 // is driven by puzzle progress so the mood slowly shifts from warm familiarity to gentle unease.
+import { STUDY } from '../core/study';
 import * as THREE from 'three';
 import type { World } from '../interactions/world';
 import { ART, REVIEW } from '../core/artflags';
@@ -178,6 +179,9 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
         hemi.color.lerp(skyFill, 0.7 * kl);
         hemi.groundColor.lerp(earthFill, 0.7 * kl);
         hemi.intensity = fill * (1 - 0.38 * kl) * (1 - 0.04 * woodland);
+        if (STUDY.livingOwn) { // review build, variant D: from a lit room the evening garden is darker than for who walks in it
+          const out = 1 - 0.55 * k * evening; hemi.intensity *= out; for (const c of [uni.uZenith.value, uni.uHorizon.value, uni.uCloudLight.value, uni.uCloudShade.value, fog.color] as THREE.Color[]) c.multiplyScalar(out);
+        }
         setFieldLight(inSky, inGround, elevation);
         const n = HAZE.open[0] + (HAZE.wood[0] - HAZE.open[0]) * woodland;
         const far = HAZE.open[1] + (HAZE.wood[1] - HAZE.open[1]) * woodland;

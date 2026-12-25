@@ -9,6 +9,7 @@ import { makeFire } from './fire';
 import { makeInspect, makeAction, place, lightableItemLabel } from '../interactions/props';
 import { MANTEL, mantelSlots } from '../content/canon';
 import { has } from '../core/state';
+import { STUDY } from '../core/study';
 import { hearthV2, mantelV2, embers } from './livingSample';
 import type { ContactShadows } from './artkit';
 
@@ -39,7 +40,9 @@ export function buildHearth(w: World, g: GameApi, c: Ctx, o: HearthOpts) {
   const yaw = o.facing - Math.PI / 2;
   const Y = o.y;
   // surround + firebox in a local compound placed at the wall point (rotated as one piece)
-  if (o.style === 'v2') hearthV2(c, o.shadows!, o, o.ceil);
+  const own = o.style === 'v2' ? STUDY.hearth?.(w, g, c, o.shadows!, { x: o.x, z: o.z, y: o.y, facing: o.facing, ceil: o.ceil, chunk: c.chunk }) : undefined; // review build only
+  if (own) { /* built by the study */ }
+  else if (o.style === 'v2') hearthV2(c, o.shadows!, o, o.ceil);
   else {
   const body = compound((b: Batcher) => {
     const B = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, mat: THREE.Material, col: string, uv = 1.2) =>
@@ -73,14 +76,14 @@ export function buildHearth(w: World, g: GameApi, c: Ctx, o: HearthOpts) {
   // the fire itself: in front of the dark back wall, on the grate
   const lit = () => g.state.lit[o.id] ?? o.defaultLit ?? false;
   const fp = P(0.32, 0);
-  const fire = makeFire(w, { kind: 'hearth', x: fp.x, y: Y + 0.09, z: fp.z, s: 0.95, owner: { region: c.chunk } }); // DEV-04C: drawn with its room
+  const fire = own ?? makeFire(w, { kind: 'hearth', x: fp.x, y: Y + 0.09, z: fp.z, s: 0.95, owner: { region: c.chunk } }); // DEV-04C: drawn with its room
   const lp = P(0.95, 0);
   w.lamps.push({ id: o.id, pos: v3(lp.x, Y + 0.6, lp.z), color: '#ff9a4a', intensity: 7, distance: 8, on: lit, flicker: 0.3 });
   w.emitters.push({ kind: 'fire', pos: v3(fp.x, Y + 0.5, fp.z), on: lit });
   if (o.style === 'v2') {
-    embers(fire, w);
+    if (!own) embers(fire, w);
     const pp = P(1.15, 0); // softer, wider pool spread along the hearth
-    w.patches.add(pp.x, Y + 0.03, pp.z, 1.45, '#ff8a3a', lit, 0.34, { soft: true, aspect: 1.35, yaw: o.facing });
+    w.patches.add(pp.x, Y + (own ? 0.066 : 0.03), pp.z, 1.45, '#ff8a3a', lit, own ? 0.24 : 0.34, { soft: true, aspect: 1.35, yaw: o.facing });
   } else {
     const pp = P(1.25, 0);
     w.patches.add(pp.x, Y + 0.03, pp.z, 1.7, '#ff8a3a', lit, 0.5);
