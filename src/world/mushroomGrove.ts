@@ -183,6 +183,8 @@ vGroveGlow*=groveData.x*(1.+sin(groveTime*.63+groveData.y)*.07*groveMotion*step(
   // VIS-R01: lights, pools + spores and undergrowth hang in their own groups (World's room culling owns the meshes'
   // own visibility); the lights leave the scene where their intensity has reached zero, 45 m from the centre.
   const lightGroup=new T.Group(),ambient=new T.Group(),undergrowth=new T.Group();root.add(lightGroup,ambient,undergrowth);
+  // Off from the first frame, unless the saved game starts near: a first frame with the wrong light count makes every lit shader twice.
+  const start=g.state.player?.estate;lightGroup.visible=!!start&&Math.hypot(start.x-MUSHROOM.x,start.z-MUSHROOM.z)<45;
   lights.forEach((l,i)=>{l.position.set(MUSHROOM.x+(i?5.5:-5.5),terrainHeight(MUSHROOM.x+(i?5.5:-5.5),MUSHROOM.z+2)+2.6,MUSHROOM.z+2);lightGroup.add(l);});
   // Radial pools are projected onto the existing terrain (no hovering flat disks).
   const v:number[]=[],c:number[]=[],indices:number[]=[];
@@ -220,9 +222,26 @@ vGroveGlow*=groveData.x*(1.+sin(groveTime*.63+groveData.y)*.07*groveMotion*step(
   ambient.add(new T.Points(pg,pm));
   w.scene.userData.mushrooms={placements:list,species:MUSHROOM_SPECIES,centre:MUSHROOM};
   let lit=false,grown=true;
+  // The two lights change the light count, so everything lit that is drawn there needs a second shader; inside the grove the
+  // vision pass (core/mushroomVision.ts) draws into a texture, and that is a third. Both are made one at a time on the way there,
+  // not at the start of the game and not all at once at the edge. What is drawn changes along the way: look again every second.
+  const centre=new T.Vector3(MUSHROOM.x,0,-MUSHROOM.z),warmed=[new Set<string>(),new Set<string>()];let queue:T.Mesh[]=[],queued=0,nextScan=0,odd=false;
+  const shaderKey=(m:T.Mesh)=>[m.material].flat().map(x=>x.uuid).join()+(m as T.InstancedMesh).isInstancedMesh+!!(m as T.InstancedMesh).instanceColor+(m as T.BatchedMesh).isBatchedMesh+m.receiveShadow;
+  const warmUp=(t:number,vision:0|1)=>{
+    if(queued!==vision){queue=[];queued=vision;nextScan=0;}
+    if(!queue.length&&t>=nextScan){nextScan=t+1;const s=new T.Sphere(),done=warmed[vision];
+      const visit=(near:boolean)=>(o:T.Object3D)=>{const m=o as T.Mesh;if(!m.isMesh)return;const k=shaderKey(m);if(done.has(k))return;
+        if(near){if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();s.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);if(s.center.distanceTo(centre)-s.radius>25)return;}
+        done.add(k);queue.push(m);};
+      root.traverse(visit(false));w.scene.traverseVisible(visit(false));w.scene.traverse(visit(true));}
+    if(!vision&&(odd=!odd))return; // there is time enough on the way: every other frame
+    const m=queue.pop();if(!m)return;
+    const was=root.visible,on=lightGroup.visible;root.visible=lightGroup.visible=true;g.precompile!(m,w.scene,vision===1);root.visible=was;lightGroup.visible=on;
+  };
   w.onUpdate((_dt,t)=>{
     const p=g.playerXZ(),distance=Math.hypot(p.x-MUSHROOM.x,p.z-MUSHROOM.z),edge=Math.max(0,-mushroomAreaDistance(p.x,p.z));
     lit=distance<(lit?47:45);lightGroup.visible=lit;
+    if(g.precompile&&distance<95)warmUp(t,lit?1:0);
     grown=edge<profile.ambient.undergrowth+(grown?3:-3);undergrowth.visible=grown;
     const fade=Math.min(1,Math.max(0,(profile.ambient.exit-edge)/(profile.ambient.exit-profile.ambient.full)));
     ambient.visible=fade>0;poolMat.opacity=0.32*fade;
