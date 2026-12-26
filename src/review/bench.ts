@@ -43,6 +43,7 @@ export const CONFIGS = {
   LC: { ...PILOT, name: 'Woonkamer C (kwaliteitsgrens)', study: { material: 'C', armchair: 'C', bookcase: 'C', newel: 'C', living: 'C', q: 1 } },
   LD: { ...PILOT, name: 'Woonkamer D (een plek die herinnert)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'D', lamps: true, q: 0.4 } },
   LE: { ...PILOT, name: 'Woonkamer E (de heerd)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E', q: 0.4 } },
+  LEP: { ...PILOT, name: 'Woonkamer E+ (de heerd, verfijnd)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', q: 0.4 } },
   X1: { ...PILOT, name: 'Indeling 1: haardkring', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X1', q: 0.4 } },
   X2: { ...PILOT, name: 'Indeling 2: tegenover elkaar', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X2', q: 0.4 } },
   X4: { ...PILOT, name: 'Indeling 4: haardkring en lange tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X4', q: 0.4 } },
@@ -107,11 +108,11 @@ export function select(c: Cfg) {
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
   Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', lamps: false, q: 1, low: quality.low }, c.study);
   if (late(c)) showProbe(null);
-  roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, CHOICE.living === 'D' || CHOICE.living === 'E', CHOICE.living === 'E') } : r)) : []);
+  roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, /^[DE]/.test(CHOICE.living), CHOICE.living[0] === 'E') } : r)) : []);
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), (s.living === 'D' || s.living === 'E') && !late(c) && loadPrints(), s.living === 'E' && !late(c) && loadHeerd(), s.living === 'E' && loadDay(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);

@@ -14,7 +14,7 @@ import { makeWood } from '../studio/wood';
 import { bakeLamps } from '../studio/lampmap';
 import { drawPrints, drawRug } from '../studio/prints';
 import { drawHeerd } from '../studio/heerdArt';
-import { bakeDay, ROOM_LOOK } from '../studio/daymap';
+import { bakeDay, ROOM_LOOK, ROOM_LOOK_PLUS } from '../studio/daymap';
 import { FIRST } from '../world/firstDraws';
 
 type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; /** anti-aliasing and pixels per screen point, apart from the game's own two qualities; undefined = as the game does */ aa?: boolean; dpr?: number; sweep?: { stage: number; rows: Row[]; at: number }; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
@@ -40,7 +40,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { THREE, FIRST, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { THREE, FIRST, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -94,8 +94,8 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['A', 'LP', 'LD', 'LE', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
-  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D en E)')); parts.append(l); }
+  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E en E+)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   const light = el('div', 'rv-row'); for (const [t, v] of [['Dag', 0], ['Gouden uur', 1 / 3], ['Schemering', 2 / 3], ['Avond', 1]] as const) light.append(btn(t, () => { dusk(game, v); draw(game); log.reset(); }));
@@ -104,7 +104,7 @@ function mount() {
   for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+, D en E', () => void run('room')), btn('Meting: beeldkwaliteit (E)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E)', () => void runLater('eerste')));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E en E+', () => void run('room')), btn('Meting: beeldkwaliteit (E)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E)', () => void runLater('eerste')));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
@@ -138,7 +138,7 @@ const PLANS: Record<Kind, CfgId[]> = {
   quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
   study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
-  room: ['A', 'LP', 'LD', 'LE', 'LE', 'LD', 'LP', 'A'],
+  room: ['A', 'LD', 'LE', 'LEP', 'LEP', 'LE', 'LD', 'A'],
 };
 async function run(kind: Kind) {
   if (busy) return;

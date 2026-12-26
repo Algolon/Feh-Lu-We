@@ -40,15 +40,22 @@ const worn = (x: number, z: number) => Math.min(1, Math.max(line(x, z, 85, 88.5,
 /** Every wooden piece of E keeps its own grey hue instead of taking the orange of the shared board texture. */
 const lay = (c: Ctx, P: Piece[], x: number, y: number, z: number, yaw = 0) => { for (const p of P) p.g.userData.hue = 0.86; put(c.b, P, c.chunk, x, y, z, yaw); };
 
-export function hearthHeerd(w: World, _g: GameApi, c: Ctx, sh: ContactShadows, o: { x: number; z: number; y: number; facing: number; ceil: number; chunk: string }): THREE.Object3D {
-  F.GLAZE.mat = glazeC; const place = (P: Piece[]) => lay(c, P, o.x, o.y, o.z, o.facing);
-  place(ao('schouw', H.schouw, 0.025, 0.2, 0.7)); place(ao('hearthstone', () => V.hearthstone(3.1, 1.16, 0.06), 0.02, 0.15)); place(ao('beam', () => V.bressummer(3.44, 0.8, 1.33), 0.03, 0.25, 0.5)); place(made('hood E', () => H.hood(3.0, 1.72, 0.37, 0.3, 1.33, o.ceil - o.y - 0.005)));
-  place(H.valance(2.86, 0.155, 24).map((p) => ({ ...p, mat: swayMat(), g: F.at(p.g, 0, 1.175, -0.725) })));
+type HearthAt = { x: number; z: number; y: number; facing: number; ceil: number; chunk: string };
+/** Tiled fire place, hearthstone, beam and fire; `above` puts what hangs over it (E: a hood; E+: a straight breast). */
+export function hearthCore(w: World, c: Ctx, sh: ContactShadows, o: HearthAt, place: (P: Piece[]) => void, above: () => void): THREE.Object3D {
+  F.GLAZE.mat = glazeC;
+  place(ao('schouw', H.schouw, 0.025, 0.2, 0.7)); place(ao('hearthstone', () => V.hearthstone(3.1, 1.16, 0.06), 0.02, 0.15)); place(ao('beam', () => V.bressummer(3.44, 0.8, 1.33), 0.03, 0.25, 0.5)); above();
   const LOGS = [[0.86, 0.064, 1, 1, false, -0.02, 0.17, -0.24, 0.05, 0], [0.74, 0.058, 2, 0.95, true, 0.04, 0.165, -0.38, -0.12, 0.02], [0.66, 0.052, 3, 0.9, true, -0.1, 0.26, -0.31, 0.42, 0.13], [0.52, 0.044, 4, 0.8, false, 0.14, 0.275, -0.28, -0.55, -0.1]] as const;
   const cracks: THREE.BufferGeometry[] = [], logs = LOGS.flatMap(([l, r, s, b, sp, x, y, z, yaw, roll]) => { const q = V.burntLog(l, r, s, b, sp), M = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, yaw, roll, 'YZX'))); cracks.push(q.glow.applyMatrix4(M)); return q.log.map((p) => ({ ...p, g: p.g.applyMatrix4(M) })); }); place(ao('logs', () => logs, 0.014, 0.12, 0.8));
   const back = patch((u, v, p) => p.set((u - 0.5) * 1.5, 0.08 + v * 1.0, -0.135), 12, 9, { dir: [0, 0, -1] }), n = back.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const x = back.attributes.position.getX(i), y = back.attributes.position.getY(i), k = 0.2 * Math.exp(-((x / 0.42) ** 2) - (((y - 0.3) / 0.34) ** 2)); col[i * 3] = k; col[i * 3 + 1] = k * 0.32; col[i * 3 + 2] = k * 0.06; } back.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const fire = new THREE.Group(); const deep = 0.32; fire.applyMatrix4(planMatrix(o.x, o.y, o.z, o.facing)); fire.translateZ(-deep); /* the group stands where the flames are, as every other fire here */ const f = flames(w, 1.0, 0.66, [[-0.2, 0.85, 1, 1], [-0.31, 1, 0.84, 2.3], [-0.43, 0.8, 0.5, 4.1]]); f.position.y = 0.13; const lit = glow(w, cracks, back); lit.position.z += deep; f.position.z += deep; fire.add(lit, f); fire.userData.fire = true; w.scene.add(fire); regionOwned(w, fire, o.chunk);
   const fx = Math.sin(o.facing), fz = Math.cos(o.facing); sh.add(o.x + fx * 0.35, o.y + 0.066, o.z + fz * 0.35, 2.5, 0.7, o.facing, 0.55); sh.add(o.x + fx * 0.6, o.y + 0.012, o.z + fz * 0.6, 3.3, 1.35, o.facing, 0.5);
+  return fire;
+}
+export function hearthHeerd(w: World, _g: GameApi, c: Ctx, sh: ContactShadows, o: HearthAt): THREE.Object3D {
+  const place = (P: Piece[]) => lay(c, P, o.x, o.y, o.z, o.facing);
+  const fire = hearthCore(w, c, sh, o, place, () => { place(made('hood E', () => H.hood(3.0, 1.72, 0.37, 0.3, 1.33, o.ceil - o.y - 0.005)));
+    place(H.valance(2.86, 0.155, 24).map((p) => ({ ...p, mat: swayMat(), g: F.at(p.g, 0, 1.175, -0.725) }))); });
   place(frame('painting', 1.02, 0.612, H.OAK.dark, 0).map((p) => ({ ...p, g: F.at(p.g, 0, 2.28, -0.34, 0.035) })));
   return fire;
 }

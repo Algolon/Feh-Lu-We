@@ -13,10 +13,14 @@ let done = false;
 export function installResponse() {
   if (done) return; done = true;
   const C = THREE.ShaderChunk as unknown as Record<string, string>;
-  C.map_pars_fragment = `#ifdef FLW_WOOD\nuniform sampler2DArray map;\n#else\n${C.map_pars_fragment}\n#endif`;
+  // VIS-03F, FLW_WOOD_CALM: how much of the figure stays. Planed and waxed oak shows less of its pores than the sheet does; the mean of each layer, measured
+  C.map_pars_fragment = `#ifdef FLW_WOOD\nuniform sampler2DArray map;\n#ifdef FLW_WOOD_CALM\nconst vec3 FLW_MEAN[8] = vec3[8](vec3(.2166,.1020,.0372),vec3(.2526,.1218,.0455),vec3(.1164,.0589,.0232),vec3(.1139,.0504,.0246),vec3(.0587,.0263,.0131),vec3(.1031,.0583,.0300),vec3(.0616,.0345,.0176),vec3(.2210,.1088,.0428));\n#endif\n#else\n${C.map_pars_fragment}\n#endif`;
   C.map_fragment = `#ifdef FLW_WOOD
   float flwLayer = floor(vMapUv.y / 64.0);
   vec4 sampledDiffuseColor = texture(map, vec3(vMapUv.x, vMapUv.y - flwLayer * 64.0, flwLayer));
+#ifdef FLW_WOOD_CALM
+  sampledDiffuseColor.rgb = mix(FLW_MEAN[int(flwLayer)], sampledDiffuseColor.rgb, FLW_WOOD_CALM);
+#endif
   diffuseColor.rgb *= sampledDiffuseColor.rgb;
 #else
 ${C.map_fragment}

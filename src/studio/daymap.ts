@@ -13,15 +13,20 @@ import { tree } from './lampmap';
 import { FIRE_UNIFORMS } from '../world/fire';
 import { FRAME } from './heerd';
 import { BEDSTEE } from './heerdParts';
+import { NOOK } from './heerdPlusParts';
+import { BEAMS } from './heerdPlus';
+import { CHOICE, type Room } from './variants';
 
 const X0 = 72.425, X1 = 84.915, Z0 = 80.425, Z1 = 93.915, H = CEIL - GF, N = 1024, CELL = 0.025;
 interface Side { o: number[]; u: number[]; v: number[]; at: [number, number]; n: number[]; alb: number; holes?: [number, number, number, number][] }
-let made: Side[] | null = null;
+const made: Partial<Record<Room, Side[]>> = {};
+/** The same three strips of ceiling in both versions: in E the outer two slope down over the aisles, in E+ all are flat. */
+const plan = () => (CHOICE.living === 'E+' ? { rows: BEAMS.z, up: H - 0.012, lo: H - 0.012, wall: NOOK } : { rows: FRAME.rows, up: H - 0.1, lo: FRAME.wall, wall: BEDSTEE });
 /** Plan space: x, height, z north. */
 export function sides(): Side[] {
-  if (made) return made; const W = X1 - X0, D = Z1 - Z0, win = (a: number): [number, number, number, number] => [a - 0.56, 0.9, a + 0.56, 2.5], [RS, RN] = FRAME.rows, up = H - 0.1, lo = FRAME.wall, q = 0.014, bz = Z1 - BEDSTEE.d;
+  const P = plan(), BEDSTEE = P.wall, had = made[CHOICE.living]; if (had) return had; const W = X1 - X0, D = Z1 - Z0, win = (a: number): [number, number, number, number] => [a - 0.56, 0.9, a + 0.56, 2.5], [RS, RN] = P.rows, up = P.up, lo = P.lo, q = 0.014, bz = Z1 - BEDSTEE.d;
   const slope = (z0: number, z1: number, at: [number, number]): Side => { const dz = z1 - z0, dy = lo - up, l = Math.hypot(dz, dy), n = [0, -Math.abs(dz) / l, Math.sign(dz) * dy / l]; return { o: [X0, GF + up + n[1] * q, z0 + n[2] * q], u: [W, 0, 0], v: [0, dy, dz], at, n, alb: 0.72 }; };
-  return (made = [
+  return (made[CHOICE.living] = [
     { o: [X0, GF + 0.032, Z0], u: [W, 0, 0], v: [0, 0, D], at: [0, 0], n: [0, 1, 0], alb: 0.26 },
     { o: [X0, CEIL - 0.022, RS], u: [W, 0, 0], v: [0, 0, RN - RS], at: [512, 0], n: [0, -1, 0], alb: 0.5 },
     slope(RS, Z0, [512, 240]), slope(RN, Z1, [512, 380]),
@@ -35,22 +40,22 @@ export function sides(): Side[] {
 const len = (a: number[]) => Math.hypot(a[0], a[1], a[2]), size = (s: Side): [number, number] => [Math.round(len(s.u) / CELL), Math.round(len(s.v) / CELL)];
 
 // ------------------------------------------------------------------------------------------------------ in the game
-let IMG: Uint8Array | null = null;
+const IMG: Partial<Record<Room, Uint8Array>> = {}, sheet = (v: Room) => (v === 'E+' ? new URL('./day-EP.webp', import.meta.url) : new URL('./day-E.webp', import.meta.url)).href;
 /** Four grey pictures on one sheet → four channels of one texture. */
-export async function loadDay() { if (IMG) return; const r = await fetch(new URL('./day-E.webp', import.meta.url).href); if (!r.ok) return; try { const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(2 * N, 2 * N).getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); const out = new Uint8Array(N * N * 4); for (let k = 0; k < 4; k++) { const d = x.getImageData((k & 1) * N, (k >> 1) * N, N, N).data; for (let i = 0; i < N * N; i++) out[i * 4 + k] = d[i * 4]; } IMG = out; } catch { /* the room does without */ } }
+export async function loadDay(v: Room = 'E') { if (IMG[v]) return; const r = await fetch(sheet(v)); if (!r.ok) return; try { const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }), x = new OffscreenCanvas(2 * N, 2 * N).getContext('2d', { willReadFrequently: true })!; x.drawImage(b, 0, 0); b.close(); const out = new Uint8Array(N * N * 4); for (let k = 0; k < 4; k++) { const d = x.getImageData((k & 1) * N, (k >> 1) * N, N, N).data; for (let i = 0; i < N * N; i++) out[i * 4 + k] = d[i * 4]; } IMG[v] = out; } catch { /* the room does without */ } }
 /** k: how much of the light in the room is daylight (0 at night … 1). */
 export const dayLight: { k: number; install: ((w: World, g: GameApi, chunk: string) => void) | null; gain: number } = { k: 0, install, gain: 1 };
 const ss = THREE.MathUtils.smoothstep;
 function install(w: World, g: GameApi, chunk: string) {
   const uni = { map: { value: null as THREE.Texture | null }, on: { value: new THREE.Vector2() }, gold: { value: 0 }, sun: { value: new THREE.Vector2() }, uTime: FIRE_UNIFORMS.uTime, uMotion: FIRE_UNIFORMS.uMotion }, beam = { ray: { value: new THREE.Vector3() }, how: { value: new THREE.Vector4() } }; let a = 1, b = 1;
-  const fresh = () => { const el = FIELD_SUN.elevation, day = ss(el, -3, 18), gold = FIELD_SUN.low * ss(el, 2, 16), blue = ss(el, -10.5, -4) * (1 - day), L = ROOM_LOOK; uni.gold.value = gold; dayLight.k = day; uni.sun.value.set(day * (1 - FIELD_SUN.low), day * FIELD_SUN.low); { const r = THREE.MathUtils.degToRad(Math.max(el, 6)), z = THREE.MathUtils.degToRad(245), low = FIELD_SUN.low, up = ss(el, 1, 12); beam.ray.value.set(-Math.sin(z) / Math.tan(r), -1, Math.cos(z) / Math.tan(r)); beam.how.value.set(1.0, 0.93 - 0.17 * low, 0.8 - 0.36 * low, up * (0.05 + 0.06 * low)); }
+  const fresh = () => { const el = FIELD_SUN.elevation, day = ss(el, -3, 18), gold = FIELD_SUN.low * ss(el, 2, 16), blue = ss(el, -10.5, -4) * (1 - day), L = CHOICE.living === 'E+' ? ROOM_LOOK_PLUS : ROOM_LOOK; uni.gold.value = gold; dayLight.k = day; uni.sun.value.set(day * (1 - FIELD_SUN.low), day * FIELD_SUN.low); { const r = THREE.MathUtils.degToRad(Math.max(el, 6)), z = THREE.MathUtils.degToRad(245), low = FIELD_SUN.low, up = ss(el, 1, 12); beam.ray.value.set(-Math.sin(z) / Math.tan(r), -1, Math.cos(z) / Math.tan(r)); beam.how.value.set(1.0, 0.93 - 0.17 * low, 0.8 - 0.36 * low, up * (0.05 + 0.06 * low)); }
     uni.on.value.set(a * (1 - 0.82 * day), b * (1 - 0.84 * day)); // by day a lamp hardly shows, and a fire only just
     const warm = (1 - day) * (1 - blue), sum = Math.max(day + 0.62 * blue + 0.6 * warm, 1e-3), c = [0, 1, 2].map((i) => (day * (L.cool[i] + (L.gold[i] - L.cool[i]) * gold) + 0.62 * blue * L.blue[i] + 0.6 * warm * L.lamp[i]) / sum); ROOM_TINT.value.set(c[0], c[1], c[2], Math.min(1, sum));
     ROOM_DAY.value.set(L.night + (L.ambient - L.night) * day - 0.3 * gold - 0.28 * blue, L.floor - 0.2 * blue - 0.12 * gold + 0.1 * warm, L.window * (1 + 0.25 * gold) * day + 1.5 * blue, 1 - L.lampsAway * day); };
   w.onSync(() => { a = g.state.lit['lamp.livingFloor'] ?? true ? 1 : 0; b = g.state.lit['fire.living'] ?? true ? 1 : 0; }); w.onUpdate(fresh); fresh();
   const undo = w.dispose.bind(w); w.dispose = () => { ROOM_DAY.value.set(1, 1, 0, 1); ROOM_TINT.value.set(1, 1, 1, 0); undo(); };
-  if (!IMG) return;
-  const t = w.texture(new THREE.DataTexture(IMG, N, N)); t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; uni.map.value = t;
+  const IMG_ = IMG[CHOICE.living]; if (!IMG_) return;
+  const t = w.texture(new THREE.DataTexture(IMG_, N, N)); t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; uni.map.value = t;
   const pos: number[] = [], uv: number[] = [], ix: number[] = []; for (const s of sides()) { const q = pos.length / 3, [m, n] = size(s); for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(s.o[0] + s.u[0] * i + s.v[0] * j, s.o[1] + s.u[1] * i + s.v[1] * j, -(s.o[2] + s.u[2] * i + s.v[2] * j)); uv.push((s.at[0] + 0.5 + i * (m - 1)) / N, (s.at[1] + 0.5 + j * (n - 1)) / N); } ix.push(q, q + 1, q + 2, q, q + 2, q + 3); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
   const m = w.material(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
@@ -73,6 +78,8 @@ function install(w: World, g: GameApi, chunk: string) {
 }
 /** The look by day: room light as a whole, how dark it is far from a window, how much it gains near one, how far lamps step back. */
 export const ROOM_LOOK = { night: 0.9, ambient: 1.45, floor: 0.9, window: 1.2, lampsAway: 0.76, /** colour of the light from outside: at noon, in the last sun, just after it, and by lamplight */ cool: [0.93, 1.0, 1.19], gold: [1.08, 1.0, 0.9], blue: [0.72, 0.94, 1.42], lamp: [1.22, 1.0, 0.72] };
+/** E+: the same day; a warmer evening, and less light where no lamp stands. */
+export const ROOM_LOOK_PLUS = { ...ROOM_LOOK, lamp: [1.28, 1.0, 0.68] };
 
 // ------------------------------------------------------------------------------------------------------ made beforehand
 export function bakeDay(scene: THREE.Scene): Uint8Array {
@@ -94,7 +101,7 @@ export function bakeDay(scene: THREE.Scene): Uint8Array {
   const base = S.map((s) => { const t0 = Math.abs(s.n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], b = [s.n[1] * t0[2] - s.n[2] * t0[1], s.n[2] * t0[0] - s.n[0] * t0[2], s.n[0] * t0[1] - s.n[1] * t0[0]], l = len(b); for (let k = 0; k < 3; k++) b[k] /= l; return { b, t: [b[1] * s.n[2] - b[2] * s.n[1], b[2] * s.n[0] - b[0] * s.n[2], b[0] * s.n[1] - b[1] * s.n[0]] }; });
   const Q = 6, dims = S.map((s) => { const [a, b] = size(s); return [Math.ceil(a / Q), Math.ceil(b / Q)]; }), start: number[] = []; let total = 0; for (const [a, b] of dims) { start.push(total); total += a * b; }
   const to = new Int32Array(total * RAYS), sky = new Float32Array(total); { let id = 0; S.forEach((s, si) => { const { b, t } = base[si]; grid(s, Q, (x, y, z, mu, mv) => { const k = id++; if (hole(s, mu, mv)) { to.fill(-2, k * RAYS, (k + 1) * RAYS); return 0; } const turn = ((k * 0.754877) % 1) * 6.2832, cr = Math.cos(turn), sr = Math.sin(turn); let sum = 0; for (let i = 0; i < RAYS; i++) { const [p0, q0, r] = dirs[i], p = p0 * cr - q0 * sr, q = p0 * sr + q0 * cr, d = [b[0] * p + t[0] * q + s.n[0] * r, b[1] * p + t[1] * q + s.n[1] * r, b[2] * p + t[2] * q + s.n[2] * r]; let best = 1e9, j = -1;
-    const plane = (n: number, tt: number) => { if (tt > 0.01 && tt < best) { best = tt; j = n; } }; if (d[1] < 0) plane(0, (GF - y) / d[1]); else { const zz = z, inN = zz > FRAME.rows[0] && zz < FRAME.rows[1]; const tn = (GF + 2.86 - y) / d[1], hz = z + d[2] * tn; void inN; plane(hz > FRAME.rows[1] ? 3 : hz < FRAME.rows[0] ? 2 : 1, tn); } if (d[0] < 0) plane(4, (X0 - x) / d[0]); else plane(5, (X1 - x) / d[0]); if (d[2] < 0) plane(6, (Z0 - z) / d[2]); else plane(7, (Z1 - z) / d[2]);
+    const plane = (n: number, tt: number) => { if (tt > 0.01 && tt < best) { best = tt; j = n; } }; if (d[1] < 0) plane(0, (GF - y) / d[1]); else { const tn = (GF + 2.86 - y) / d[1], hz = z + d[2] * tn, rows = plan().rows; plane(hz > rows[1] ? 3 : hz < rows[0] ? 2 : 1, tn); } if (d[0] < 0) plane(4, (X0 - x) / d[0]); else plane(5, (X1 - x) / d[0]); if (d[2] < 0) plane(6, (Z0 - z) / d[2]); else plane(7, (Z1 - z) / d[2]);
     if (hit(x + s.n[0] * 0.006, y + s.n[1] * 0.006, z + s.n[2] * 0.006, d[0], d[1], d[2], Math.max(0.01, best - 0.04))) { to[k * RAYS + i] = -1; continue; }
     const h = S[j], X = x + d[0] * best, Y = y + d[1] * best, Z = z + d[2] * best, ru = Math.abs(h.u[0]) > 0 ? X - h.o[0] : Z - h.o[2], rv = j < 4 ? Math.abs(Z - h.o[2]) * (len(h.v) / Math.abs(h.v[2])) : Y - GF; if (j > 3 && hole(h, ru, rv)) { to[k * RAYS + i] = -2; if (j === 4 || j === 6) sum += 0.82 * (d[1] > 0 ? 0.75 + 0.5 * d[1] : 0.3); else sum += 0.05; continue; }
     const [m, n] = dims[j], ci = Math.min(m - 1, Math.max(0, Math.floor(ru / CELL / Q))), cj = Math.min(n - 1, Math.max(0, Math.floor(rv / CELL / Q))); to[k * RAYS + i] = start[j] + cj * m + ci; } sky[k] = sum / RAYS; return 0; }); }); }
