@@ -1,7 +1,8 @@
 // VIS-03F: what the four "art sample" checks of scripts/e2e.mjs mean, asked of a living room with its own furniture. Those checks
 // compare with the old layout (same colliders, same three meshes in the fire, same place for the sofa); this one asks the thing itself:
 //   1. every object you can use and every lamp of the game is still there, in the same place;   2. extra lamps are only extra;
-//   3. with reduced motion the fire burns on, still;   4. nothing solid can be walked through (furniture shapes against colliders, 5 cm grid).
+//   3. with reduced motion the fire burns on, still;   4. nothing solid can be walked through (furniture shapes against colliders, 5 cm grid). A spot the game itself already has
+//      (a leaf of the house plant at 83.78,80.78) is named, not blamed on the variant; it has to be the same spot of the same size.
 //   node scripts/living-contract.mjs LD,LE,LEP
 import { chromium } from 'playwright-core';
 const cfgs = (process.argv[2] ?? 'LD,LE,LEP').split(',');
@@ -28,5 +29,5 @@ const look = (c) => p.evaluate(async (c) => {
 }, c);
 const A = await look('A'), say = (ok, t) => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', t); }; console.log('A: vaste vormen waar je doorheen kunt', A.open.join(' ') || 'geen');
 for (const c of cfgs) { const r = await look(c), lost = (a, b) => a.filter((x) => !b.includes(x)); say(!lost(A.items, r.items).length && r.items.length === A.items.length, `${c} dezelfde ${A.items.length} bruikbare objecten op dezelfde plek ${lost(A.items, r.items)}`); say(!lost(A.lamps, r.lamps).length, `${c} alle ${A.lamps.length} lampen van het spel onveranderd; extra: ${lost(r.lamps, A.lamps).length} ${lost(A.lamps, r.lamps)}`);
-  say(r.fire.shown && r.fire.motion === 0 && r.fire.triangles > 100, `${c} minder beweging: vuur zichtbaar en stil ${JSON.stringify(r.fire)}`); say(!r.open.length, `${c} door geen enkel meubel heen te lopen (${(r.solid * 25 / 1e4).toFixed(1)} m² vaste vorm) ${r.open.join(' ')}`); }
+  say(r.fire.shown && r.fire.motion === 0 && r.fire.triangles > 100, `${c} minder beweging: vuur zichtbaar en stil ${JSON.stringify(r.fire)}`); const added = lost(r.open, A.open); say(!added.length, `${c} nergens nieuw door een vaste vorm te lopen (${(r.solid * 25 / 1e4).toFixed(1)} m² vaste vorm) ${added.join(' ')}${r.open.length > added.length ? `; zat al in het spel: ${r.open.filter((k) => A.open.includes(k)).join(' ')}` : ''}`); }
 await b.close(); process.exit(bad ? 1 : 0);

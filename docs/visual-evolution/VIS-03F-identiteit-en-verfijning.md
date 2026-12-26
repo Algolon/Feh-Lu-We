@@ -60,7 +60,7 @@ Klopt het dat gebint, bedstede en landelijke decoratie samen naar een museum tre
 | Avond | Rustig, wat koel | Lamp achter de bank, in de nis, boven de tafel en bij de leesstoel; warmere lampkleur |
 | Hout van dichtbij | Poriën te grof en te hard | Tekening half zo sterk, zonder extra textuur; gelijkmatiger vloer |
 | Schilderijen | "De kust na de regen" (FLW-D2-026) hing los aan de zuidwand; boven de haard hing een illustratie die voor E was gemaakt | FLW-D2-026 boven de haard: zelfde asset, zelfde ID, nu de hoofdrol. Daarnaast plattegrond, eik en heide |
-| Overgang naar de hal | Vergrijsd hout tegen mahonie | Warm bruin eiken en doorlopende lambrisering |
+| Overgang naar de hal | Vergrijsd hout tegen mahonie | Warm bruin eiken, dat naast de hal klopt. Nog niet gelijk: de lambrisering is in de hal 80 cm en donker hout, in E+ 86 cm en grijsgroen geschilderd |
 | Kapitelen | Schoren | Eikenblad, naar FLW-S3-001 uit de eigen beeldenreeks |
 
 **Eigen kunst.** FLW-S3-001 staat in de inventaris op REVIEW_READY. Het motief is nagebouwd, niet de asset gebruikt; jouw akkoord op dat motief is nog nodig.
@@ -102,16 +102,19 @@ Dat E+ minder opvalt, is de prijs van deze keuze. Ik vind hem terecht: een kamer
 
 Proef op de som: dezelfde kamer al bij de start gebouwd, zonder laden onderweg, gaf een nóg zwaarder beeld (1.467 tegen 1.183 ms). Die meting wacht na elke opdracht op de grafische kaart en is daardoor trager dan het spel.
 
-**Oplossing** (`src/world/firstDraws.ts`, losse wijziging `57da9af1`): onderweg tekent het spel per beeld één driehoek met een materiaal dat nog niet gebruikt is. De muren verbergen hem.
+**Oplossing** (`src/world/firstDraws.ts`, in losse commits): onderweg tekent het spel per beeld één driehoek met een materiaal dat nog niet gebruikt is. Muren of je eigen rug verbergen hem.
 
 | Zwaarste beeld | Zonder | Met |
 |---|---|---|
-| Gewone meting | 783 ms | **333 ms** |
-| Meting die op de kaart wacht | 1.183 ms | **450 ms** (het huidige spel: 433 ms) |
-| Gemiddeld beeld | 183 ms | 183 ms |
+| Wandeling naar E (twee metingen zonder, drie met) | 783 tot 950 ms | **300 tot 383 ms** (E+: 317 ms) |
+| Dezelfde, wachtend op de kaart | 1.183 ms | 450 ms (het huidige spel: 433 ms), eerste versie |
+| Omdraaien in de hal na het starten, E+ | 872 ms | **178 ms** (E: 183 ms) |
+
+Die laatste regel vond ik pas bij de controle. In mijn eerste versie telde een open kamer áchter de speler als al getekend, en bleef het zware beeld gewoon bestaan. Dat is hersteld en krijgt een eigen test.
+**De prijs:** de voorbereiding maakt losse beelden onderweg iets zwaarder (tot circa 300 ms hier) in plaats van één heel zwaar beeld.
 
 Dit is software-rendering. Of een telefoon dezelfde hapering heeft, weet ik niet: daar kan het stuurprogramma dit anders doen. De testversie heeft een knop "Meting: hapering bij binnenkomst (E)".
-Alleen actief bij kamers die later laden (staat standaard uit) en in de testversie. Eerder te doen door ook de hal zo voor te bereiden.
+Alleen actief bij kamers die later laden (staat standaard uit) en in de testversie. De volgende stap, als een telefoon dit nodig heeft: al tijdens het startscherm voorbereiden.
 
 ### De mislukte controles met E
 
@@ -119,16 +122,35 @@ In VIS-03E stond 15 tegen 18 van 21. Dat zijn vier nieuwe meldingen en één die
 
 | Controle | Wat hij aanneemt | Wat er echt telt | Uitkomst E en E+ |
 |---|---|---|---|
-| Botsingen gelijk aan origineel | Zelfde meubels | Nergens door een meubel lopen | {{open}} |
+| Botsingen gelijk aan origineel | Zelfde meubels | Nergens door een meubel lopen | Goed. Eén blad van de kamerplant steekt over het looppad; dat zit ook in het huidige spel |
 | Zelfde lampen | Geen extra lampen | Alle 5 lampen en 14 objecten op hun plek | Ja; er komen lampen bij |
 | Vuur bij minder beweging | Vuur bestaat uit drie delen | Vuur zichtbaar en stil | Ja |
-| Bank, stoel en tafel houden tegen | Meubels op de oude plek | Zie de eerste regel | {{open}} |
+| Bank, stoel en tafel houden tegen | Meubels op de oude plek | Zie de eerste regel | Goed |
 
 **Geen echte regressies.** De tests zijn niet aangepast. `scripts/living-contract.mjs` stelt de bedoelde vraag wel. Pas als je een variant kiest, horen de oude tests een nieuwe basis te krijgen.
 
 ### Kosten en controles
 
-{{kosten}}
+| Stand Laag | D | E | E+ |
+|---|---|---|---|
+| Zwaarste beeld, deuren dicht | 646.000 | 623.000 | 652.000 driehoeken |
+| Bibliotheekdeur open | 796.000 | 772.000 | 801.000 |
+| Alle deuren open | 871.000 | 848.000 | 876.000 |
+| Bestand van de kamer | 1.267 KB | 889 KB | 1.285 KB |
+| Beeldtijd wandeling, midden van 2 rondes | 199 ms | 208 ms | 207 ms |
+| Vrije vloer | n.v.t. | 131 m² | 127 m² (huidig spel: 157 m²) |
+
+E+ kost dus 5% meer vormen dan E en geen meetbare extra tijd. Het verschil van 1 ms valt binnen de spreiding. **Met deuren open blijft E+ boven het budget**, net als D en E. Het budget is niet aangepast.
+
+**Controles:** typecontrole schoon; 601 van 601 unit-tests; budgettest 4 van 4. Speltest met E+ ingebouwd: doorlopen 2/2, botsing en opslaan 21/21, regressie 12/12, aanraken en WebGL 12/12, licht 4/6 en vergelijking met de oude inrichting 15/21.
+De twee lichtfouten en twee van de zes laatste bestaan ook in het huidige spel; de andere vier staan hierboven. 
+
+**Laden per kamer met E+: 7 van 9.** Twee controles falen; beide heb ik nagemeten en niet aangepast.
+
+- *Zes keer heen en terug, geen groei*: vergelijkt ronde 2 met ronde 6. Door de nieuwe voorbereiding komen vijf vaste texturen van het huis pas in ronde 2 in het geheugen. Over negen rondes is er vanaf ronde 3 geen enkele groei. Geen lek, wel een gevolg van mijn wijziging.
+- *Trage verbinding*: slaagde één keer en faalde twee keer. De controle kijkt alleen aan het eind of er een vervanger staat. Is de kamer dan al binnen, dan faalt hij. Per beeld geteld: 26 beelden met een vervanger, geen enkel beeld met een gat.
+
+Voorstel: de eerste laten meten vanaf ronde 3 over meer rondes, de tweede per beeld. Dat maakt ze strenger, maar het is jouw keuze.
 
 ## 5. Advies
 
@@ -143,9 +165,10 @@ In VIS-03E stond 15 tegen 18 van 21. Dat zijn vier nieuwe meldingen en één die
 5. Minstens drie dingen die alleen hier kunnen staan: eigen kunst, eigen motief, spoor van de groep.
 6. Hout met rustige tekening; grove poriën alleen buiten.
 
-**Schaalbaarheid.** {{schaal}}
+**Schaalbaarheid.** Per kamer opnieuw te gebruiken: vloer, balken, lambrisering, vensters, gordijnen, stoelen, tafels, lampen en het berekende daglicht. Nieuw per kamer: indeling, het ene hoofdstuk en een lichtberekening (circa een minuut).
+Het knelpunt is niet het maken maar het budget. In stand Laag gaan D, E en E+ met de bibliotheekdeur open alle drie over de 750.000 driehoeken (het huidige spel: 701.000). Vóór een tweede kamer moet het laden per kamer dus aan staan, of moeten verre kamers eenvoudiger worden getekend. Balken horen niet in elke kamer: keuken en dienstvleugel ja, slaapkamers sober, biljartkamer nee.
 
-**Beste volgende stap voor de hal: niet verbouwen, maar afstemmen.** De hal heeft al een goede vorm. Eerst als studie: mahonie naar het eiken van E+, dezelfde lambrisering, berekend daglicht, één plek voor eigen kunst. Zo zie je de overgang kloppen vóór er iets nieuws gebouwd wordt.
+**Beste volgende stap voor de hal: niet verbouwen, maar afstemmen.** De hal heeft al een goede vorm. Eerst als studie: mahonie naar het eiken van E+, één hoogte en kleur voor de lambrisering, berekend daglicht, één plek voor eigen kunst. Zo zie je de overgang kloppen vóór er iets nieuws gebouwd wordt.
 
 ### Nog te beslissen door jou
 
