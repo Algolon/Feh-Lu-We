@@ -1,0 +1,40 @@
+// VIS-03F: first use of a material, before anybody sees it.
+//
+// The game makes every shader at the start (renderer.compile), but the graphics driver finishes the job only when something is
+// really drawn with it. A room with eight materials of its own therefore stopped the picture in the one frame in which it first came
+// into view, whether its shapes came from a file or had been there from the start (scripts/room-hitch.mjs).
+// On the way to a room this draws ONE triangle a frame of a mesh whose material has not been on screen yet, at its own place, in the
+// ordinary picture. The mesh is hidden because walls stand in between; the same walls hide the triangle. Nothing is kept or changed.
+import * as THREE from 'three';
+import type { GameApi, World } from '../interactions/world';
+import { onFrame } from './vegbatch';
+
+export const FIRST = { on: true, near: 26, /** seconds between two looks round */ every: 0.5 };
+const key = (m: THREE.Mesh) => `${[m.material].flat().map((x) => x.uuid).join()}${(m as THREE.InstancedMesh).isInstancedMesh ? 'i' : ''}${m.receiveShadow}`;
+const drawable = (m: THREE.Mesh) => m.isMesh && !(m as THREE.BatchedMesh).isBatchedMesh && !!m.geometry?.attributes.position?.count && (m.geometry.index?.count ?? 3) >= 3 && m.geometry.drawRange.count >= 3;
+
+export interface FirstDraws { /** How many materials were prepared, and how many are waiting. */ done: number; waiting: number }
+/** Starts preparing for this world; free when there is nothing new near. */
+export function firstDraws(w: World, g: GameApi): FirstDraws {
+  const seen = new Set<string>(), state: FirstDraws = { done: 0, waiting: 0 }, s = new THREE.Sphere(), eye = new THREE.Vector3(); let queue: THREE.Mesh[] = [], look = 0, now = 0, busy: (() => void) | null = null;
+  w.onUpdate((dt) => { now += dt; });
+  const scan = () => {
+    const p = g.playerXZ() as { x: number; z: number; y?: number }; eye.set(p.x, (p.y ?? 0) + 1.6, -p.z); const shown = new Set<THREE.Object3D>(), found = new Map<string, { m: THREE.Mesh; d: number }>();
+    w.scene.traverseVisible((o) => { shown.add(o); const m = o as THREE.Mesh; if (drawable(m)) seen.add(key(m)); }); // in the picture, or about to be
+    w.scene.traverse((o) => {
+      const m = o as THREE.Mesh; if (m.visible || !drawable(m) || !m.parent || !shown.has(m.parent) || !m.layers.isEnabled(0)) return; const k = key(m); if (seen.has(k)) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); s.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld); const d = eye.distanceTo(s.center) - s.radius;
+      if (d < FIRST.near && d < (found.get(k)?.d ?? Infinity)) found.set(k, { m, d });
+    });
+    queue = [...found.values()].sort((a, b) => b.d - a.d).map((f) => f.m);
+  };
+  onFrame(w, () => {
+    if (!FIRST.on || busy) return; if (now >= look) { look = now + FIRST.every; scan(); }
+    let m = queue.pop(); while (m && (m.visible || seen.has(key(m)))) m = queue.pop(); state.waiting = queue.length; if (!m) return;
+    const t = m, q = t.geometry, { start, count } = q.drawRange, cull = t.frustumCulled, n = (t as THREE.InstancedMesh).count; seen.add(key(t)); state.done++;
+    q.setDrawRange(start, 3); t.visible = true; t.frustumCulled = false; if ((t as THREE.InstancedMesh).isInstancedMesh) (t as THREE.InstancedMesh).count = Math.min(1, n);
+    busy = () => { q.setDrawRange(start, count); t.visible = false; t.frustumCulled = cull; if ((t as THREE.InstancedMesh).isInstancedMesh) (t as THREE.InstancedMesh).count = n; };
+  }, true);
+  const prev = w.scene.onAfterRender; w.scene.onAfterRender = function (...a) { busy?.(); busy = null; prev.apply(this, a); };
+  w.scene.userData.firstDraws = state; return state;
+}

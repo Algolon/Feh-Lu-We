@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { LATER } from '../core/study';
 import { artMats } from './artkit';
 import { getKit } from './kit';
+import { firstDraws } from './firstDraws';
 import { onFrame } from './vegbatch';
 import type { GameApi, World } from '../interactions/world';
 
@@ -62,7 +63,7 @@ export function roomsLater(list: RoomSource[]) {
     note(own, chunk, mat); return s.info.seeds[Math.min(at.get(chunk)!, s.info.seeds.length - 1)];
   };
   LATER.place = (parent, chunks) => { for (const s of list) if (chunks.has(s.info.chunk)) { const r = new Room(s); rooms.set(s.info.chunk, r); stand(r, parent, own.get(s.info.chunk) ?? []); } };
-  LATER.start = (w, g) => { new RoomFiles(w, g, [...rooms.values()]); rooms = new Map(); at.clear(); own.clear(); last = ''; };
+  LATER.start = (w, g) => { new RoomFiles(w, g, [...rooms.values()]); firstDraws(w, g); rooms = new Map(); at.clear(); own.clear(); last = ''; };
 }
 
 function stand(r: Room, parent: THREE.Object3D, own: THREE.Material[]) {

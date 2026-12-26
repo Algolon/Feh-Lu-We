@@ -15,6 +15,7 @@ import { bakeLamps } from '../studio/lampmap';
 import { drawPrints, drawRug } from '../studio/prints';
 import { drawHeerd } from '../studio/heerdArt';
 import { bakeDay, ROOM_LOOK } from '../studio/daymap';
+import { FIRST } from '../world/firstDraws';
 
 type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; /** anti-aliasing and pixels per screen point, apart from the game's own two qualities; undefined = as the game does */ aa?: boolean; dpr?: number; sweep?: { stage: number; rows: Row[]; at: number }; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
 const memo: Memo = { quality: 'low', cfg: 'B' };
@@ -39,7 +40,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { THREE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { THREE, FIRST, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -103,7 +104,7 @@ function mount() {
   for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+, D en E', () => void run('room')), btn('Meting: beeldkwaliteit (E)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+, D en E', () => void run('room')), btn('Meting: beeldkwaliteit (E)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E)', () => void runLater('eerste')));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
@@ -169,18 +170,19 @@ async function run(kind: Kind) {
 }
 
 /** VIS-02J: living room D made at the start against loaded on the way, in mirrored order. */
-async function runLater() {
+async function runLater(kind: 'later' | 'eerste' = 'later') { // 'eerste' (VIS-03F): room E from a file, materials first used on sight against prepared on the way (world/firstDraws.ts)
+  const first = kind === 'eerste', id = first ? 'LE' : 'LD', names = first ? ['Zonder', 'Voorbereid'] : ['Bij de start', 'Later laden'];
   if (busy) return;
   busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false'); let hidden = document.hidden; const onHide = () => { hidden = true; }; document.addEventListener('visibilitychange', onHide);
   try {
     cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren(); const R: { later: boolean; r: Awaited<ReturnType<typeof walkIn>> }[] = [];
-    for (const [i, l] of [false, false, true, true, false].entries()) { msg.textContent = i ? `Ronde ${i} van 4: ${l ? 'later laden' : 'alles bij de start'}` : 'Opwarmen (telt niet mee)'; sub.textContent = 'Opbouwen en van de laan naar de bibliotheek lopen'; await nap(40); const r = await walkIn(game, CONFIGS.LD, l); if (i) R.push({ later: l, r }); }
-    current = { ...CONFIGS.LD }; const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : '';
-    const m = (l: boolean, k: keyof (typeof R)[0]['r']) => { const v = R.filter((x) => x.later === l).map((x) => x.r[k]); return v.reduce((a, b) => a + b, 0) / v.length; }, result = { soort: 'later', datum: new Date().toISOString(), build: BUILD, probleem: problem, toestel: device(game), rondes: R };
-    (window as unknown as { __result: object }).__result = result; msg.textContent = problem || 'Klaar: woonkamer D, alles bij de start tegen later laden'; sub.textContent = 'Lager is beter. Zwaarste beeld = de grootste hapering tijdens het lopen.';
-    const t = el('table'), h = el('tr'); h.append(el('th'), el('th', '', 'Bij de start'), el('th', '', 'Later laden')); t.append(h); for (const [n, k] of [['Wereld opbouwen (ms)', 'build'], ['Mediaan per beeld (ms)', 'median'], ['P95 (ms)', 'p95'], ['Zwaarste beeld (ms)', 'worst'], ['Beelden met blokken', 'missing']] as const) { const q = el('tr'); q.append(el('td', '', n), el('td', '', f1(m(false, k))), el('td', '', f1(m(true, k)))); t.append(q); } table.replaceChildren(t);
+    for (const [i, l] of [false, false, true, true, false].entries()) { msg.textContent = i ? `Ronde ${i} van 4: ${first ? (l ? 'materialen voorbereid' : 'zonder voorbereiding') : l ? 'later laden' : 'alles bij de start'}` : 'Opwarmen (telt niet mee)'; sub.textContent = 'Opbouwen en van de laan naar de bibliotheek lopen'; await nap(40); FIRST.on = !first || l; const r = await walkIn(game, CONFIGS[id], first || l); if (i) R.push({ later: l, r }); }
+    current = { ...CONFIGS[id] }; const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : '';
+    const m = (l: boolean, k: keyof (typeof R)[0]['r']) => { const v = R.filter((x) => x.later === l).map((x) => x.r[k]); return v.reduce((a, b) => a + b, 0) / v.length; }, result = { soort: kind, datum: new Date().toISOString(), build: BUILD, probleem: problem, toestel: device(game), rondes: R };
+    (window as unknown as { __result: object }).__result = result; msg.textContent = problem || (first ? 'Klaar: woonkamer E, met en zonder materialen voorbereiden' : 'Klaar: woonkamer D, alles bij de start tegen later laden'); sub.textContent = 'Lager is beter. Zwaarste beeld = de grootste hapering tijdens het lopen.';
+    const t = el('table'), h = el('tr'); h.append(el('th'), ...names.map((n) => el('th', '', n))); t.append(h); for (const [n, k] of [['Wereld opbouwen (ms)', 'build'], ['Mediaan per beeld (ms)', 'median'], ['P95 (ms)', 'p95'], ['Zwaarste beeld (ms)', 'worst'], ['Beelden met blokken', 'missing']] as const) { const q = el('tr'); q.append(el('td', '', n), el('td', '', f1(m(false, k))), el('td', '', f1(m(true, k)))); t.append(q); } table.replaceChildren(t);
     const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
-  } catch (e) { fail(e); } finally { cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
+  } catch (e) { fail(e); } finally { FIRST.on = true; cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
 }
 
 /** VIS-03D: what more pixels, soft edges and real shadows cost this device in living room E. Soft edges need a new drawing surface, so the test reloads itself twice. */

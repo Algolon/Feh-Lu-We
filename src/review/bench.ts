@@ -16,6 +16,7 @@ import { loadHeerd, heerdLater } from '../studio/heerdArt';
 import { loadDay } from '../studio/daymap';
 import { loadPrints, printsLater } from '../studio/prints';
 import { NAMED, roomsLater } from '../world/roomFiles';
+import { firstDraws } from '../world/firstDraws';
 import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
@@ -118,6 +119,7 @@ export async function apply(g: Game, c: Cfg) {
   pause(g);
   g.state.player.estate = priv(g).player.pose();
   await g.loadScene('estate');
+  if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g); // with rooms from a file roomFiles.ts does this
   const t0 = performance.now();
   while (g.world!.scene.userData.lightField === 'loading' && performance.now() - t0 < 20000) await nap(50);
   if (c.field && g.world!.scene.userData.lightField !== 'ready') throw new Error('het lichtveld kon niet worden geladen');
