@@ -5,8 +5,8 @@ import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { LATER } from '../src/core/study';
 import { Batcher, getKit } from '../src/world/kit';
-import { encode, fill, levelBytes, roomsLater, ROOMS, RoomFiles, type MeshInfo, type RoomInfo, type RoomSource } from '../src/world/roomFiles';
-import { record } from '../src/studio/roomBake';
+import { encode, fill, fillSketch, levelBytes, liteBytes, roomsLater, ROOMS, RoomFiles, type MeshInfo, type RoomInfo, type RoomSource } from '../src/world/roomFiles';
+import { record, sketch } from '../src/studio/roomBake';
 // @ts-expect-error plain script
 import { sourceHash } from '../scripts/assets/room-sources.mjs';
 
@@ -37,6 +37,24 @@ function house() {
 const mesh = (s: THREE.Scene, chunk: string, m: THREE.Material) => s.children.find((o) => o.userData.chunk === chunk && (o as THREE.Mesh).material === m) as THREE.Mesh;
 async function baked() { const r = record(['room']), s = house(); return { s, room: r.finish({ closed: [], sills: [] } as never)[0] }; }
 const world = (s: THREE.Scene) => { const up: ((dt: number) => void)[] = []; return { scene: s, up, ready: null as null | (() => Promise<void>), onUpdate: (f: (dt: number) => void) => { up.push(f); }, dispose() {}, updateCulling() {} }; };
+
+describe('VIS-03D: the sketch of a room', () => {
+  it('ships with every room file, small enough to come first', () => {
+    for (const id of Object.values(index.sets).flatMap((r) => Object.values(r))) { const f = readFileSync(new URL(`../src/studio/rooms/${id}.lite`, import.meta.url).pathname), l = index.rooms[id].lite!; expect(f.length, id).toBeLessThan(90e3); expect(l.i / 3).toBeLessThanOrEqual(9000); expect(gunzipSync(f).length).toBe(liteBytes(l)); }
+  });
+  it('keeps the shape and colour of what it stands for', () => {
+    const g = new THREE.SphereGeometry(1, 60, 40).toNonIndexed(), P = g.attributes.position.array, C = new Float32Array(P.length).fill(0.5), box = new THREE.Box3().setFromArray(P as never), s = sketch([{ P, C, tint: new THREE.Color(1, 0.5, 0.2) }], box, 600), o = new THREE.BufferGeometry(); fillSketch(o, s.info, s.body);
+    expect(o.index!.count / 3).toBeLessThanOrEqual(600); expect(o.index!.count / 3).toBeGreaterThan(100); const a = o.attributes;
+    for (let i = 0; i < a.position.count; i++) { expect(Math.hypot(a.position.getX(i), a.position.getY(i), a.position.getZ(i))).toBeCloseTo(1, 0); expect(a.color.getX(i)).toBeCloseTo(0.5, 1); expect(a.color.getZ(i)).toBeCloseTo(0.1, 1); }
+  });
+  it('replaces the blocks as soon as it is there, and makes way for the room', async () => {
+    const { room } = await baked(); roomsLater([{ info: room.info, url: 'x', lite: 'y' }]); const start = LATER.start!, t = house(), w = world(t); let open = false;
+    vi.stubGlobal('fetch', async (u: string) => { if (u === 'x' && !open) throw new Error('offline'); return new Response(new Blob([(u === 'y' ? room.lite : room.body) as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'))); });
+    start(w as never, { playerXZ: () => ({ x: 2, z: 5 }) } as never); const r = (t.userData.roomFiles as RoomFiles).rooms[0], run = async (n: number) => { for (let i = 0; i < n; i++) { w.up.forEach((f) => f(0.03)); await new Promise((f) => setTimeout(f, 5)); } };
+    expect(r.standIn).toBe('blocks'); await run(30); expect(r.standIn).toBe('sketch'); expect(r.blocks.count).toBe(0); expect(r.sketch!.layers.isEnabled(0)).toBe(true); expect(r.sketch!.geometry.index!.count).toBeGreaterThan(0);
+    open = true; r.next = 0; await run(40); expect(r.state).toBe('here'); expect(r.standIn).toBe('none'); expect(r.sketch!.layers.isEnabled(0)).toBe(false);
+  });
+});
 
 describe('VIS-02J: a room from a file', () => {
   beforeEach(() => { roomsLater([]); });

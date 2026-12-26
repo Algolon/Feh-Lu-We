@@ -6,7 +6,9 @@
 // texture coordinates exactly as Batcher would have merged them, welded and compact (scripts/assets/rooms.mjs). The empty
 // meshes stand in the scene from the start, with their own materials and bounds, so the visibility system needs to know nothing.
 //   far away → nothing;  within NEAR → fetched, unpacked, handed to the GPU one mesh a frame;  beyond FAR → freed again.
-// While a room can be seen but is not there yet (slow line, failed request) its pieces show as plain blocks in their own colour.
+// While a room can be seen but is not there yet (slow line, failed request) a sketch of it stands in: the same furniture in a few
+// thousand triangles, one mesh, one draw call (VIS-03D). All sketches come first, right after the start; blocks in the right colour
+// and size are what is left when even the sketch has not arrived.
 import * as THREE from 'three';
 import { LATER } from '../core/study';
 import { artMats } from './artkit';
@@ -15,8 +17,8 @@ import { onFrame } from './vegbatch';
 import type { GameApi, World } from '../interactions/world';
 
 export interface MeshInfo { m: string; cast: boolean; box: number[]; from?: number[]; bins?: { x0: number; x1: number; from: number }[]; /** World's other orders: above the sill first (aboveSill), the room's own part first (closedRoom). */ high?: number; own?: number; levels: { v: number; i: number; /** Corner and step of the texture coordinates. */ uv: [number, number, number] }[] }
-export interface RoomInfo { chunk: string; bytes: number; seeds: number[]; meshes: MeshInfo[]; blocks: string }
-export interface RoomSource { info: RoomInfo; url: string; /** Pictures only this room uses. */ also?: () => Promise<void>; }
+export interface RoomInfo { chunk: string; bytes: number; seeds: number[]; meshes: MeshInfo[]; blocks: string; lite?: { v: number; i: number; box: number[] } }
+export interface RoomSource { info: RoomInfo; url: string; /** The sketch. */ lite?: string; /** Pictures only this room uses. */ also?: () => Promise<void>; }
 
 /** Metres from where the player will be in a second: load, and let go (after `linger` seconds, so that running up and down reloads nothing). */
 export const ROOMS = { near: 26, far: 42, linger: 20, budgetMB: 96, ahead: 1.2, /** ms without a single byte */ timeout: 15000 };
@@ -37,11 +39,14 @@ export function note(own: Map<string, THREE.Material[]>, chunk: string, m: THREE
 
 type State = 'away' | 'coming' | 'filling' | 'here';
 class Room {
-  meshes: THREE.Mesh[] = []; blocks!: THREE.InstancedMesh; box = new THREE.Box3();
+  meshes: THREE.Mesh[] = []; blocks!: THREE.InstancedMesh; sketch: THREE.Mesh | null = null; sketched: 'no' | 'coming' | 'yes' = 'no'; again = 0; box = new THREE.Box3();
   state: State = 'away'; tries = 0; next = 0; bytes = 0; d = Infinity; used = 0; stop: AbortController | null = null; todo: (() => void)[] = [];
   constructor(readonly src: RoomSource) {}
   /** Drawn, or would be if it were there (World sets this from the room graph). */
   get seen() { return this.meshes.some((m) => m.visible); }
+  /** What stands in while the room itself is not there. */
+  get standIn() { return this.state === 'here' ? 'none' : this.sketched === 'yes' ? 'sketch' : 'blocks'; }
+  show() { const s = this.standIn; this.blocks.count = s === 'blocks' ? this.blocks.instanceMatrix.count : 0; this.sketch?.layers.set(s === 'sketch' ? 0 : 9); }
 }
 const empty = (n: number) => new THREE.BufferAttribute(new Float32Array(0), n);
 const drop = function (this: { array: unknown }) { this.array = null; }; // the GPU has it; the file is the copy to go back to
@@ -74,11 +79,20 @@ function stand(r: Room, parent: THREE.Object3D, own: THREE.Material[]) {
   for (let i = 0; i < n; i++) { const v = Array.from(q.subarray(i * 15, i * 15 + 15), (x) => x / 1000); mx.set(v[0], v[1], v[2], v[9], v[3], v[4], v[5], v[10], v[6], v[7], v[8], v[11], 0, 0, 0, 1); // 3 × 3 part by rows, then the place (from the room's corner)
     mx.elements[12] += r.box.min.x; mx.elements[13] += r.box.min.y; mx.elements[14] += r.box.min.z; r.blocks.setMatrixAt(i, mx); r.blocks.setColorAt(i, c.setRGB(v[12], v[13], v[14])); }
   r.blocks.computeBoundingSphere(); Object.assign(r.blocks.userData, { chunk: r.src.info.chunk, static: true, noCull: true }); r.blocks.name = 'blocks'; parent.add(r.blocks);
+  if (r.src.lite && r.src.info.lite) { r.sketch = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })); r.sketch.geometry.setAttribute('position', empty(3)); r.sketch.geometry.boundingSphere = r.box.getBoundingSphere(new THREE.Sphere()); r.sketch.geometry.boundingBox = r.box.clone(); Object.assign(r.sketch.userData, { chunk: r.src.info.chunk, static: true, noCull: true }); r.sketch.name = 'sketch'; r.sketch.layers.set(9); parent.add(r.sketch); }
 }
 function hollow(g: THREE.BufferGeometry) { g.dispose(); g.setIndex(null); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) g.setAttribute(k, empty(n)); }
 
 /** Bytes of one level in the file: per vertex 16-bit position, 8-bit normal, half-float colour, 24-bit uv; 24-bit indices. */
 export const levelBytes = (l: { v: number; i: number }) => l.v * 21 + l.i * 3;
+/** The sketch: 12-bit places in 16, colours as square roots in 8, 16-bit indices. */
+export const liteBytes = (l: { v: number; i: number }) => l.v * 9 + l.i * 2;
+export function fillSketch(g: THREE.BufferGeometry, l: NonNullable<RoomInfo['lite']>, b: Uint8Array) {
+  const n = l.v, pos = new Float32Array(n * 3), c8 = new Uint8Array(n * 3), col = new Uint16Array(n * 3), ix = new Uint16Array(l.i); let p = decode(b, 0, n, 3, 2, pos); p = decode(b, p, n, 3, 1, c8);
+  for (let i = 0; i < n * 3; i++) { const k = i % 3; pos[i] = l.box[k] + (pos[i] / 4095) * (l.box[k + 3] - l.box[k]); col[i] = THREE.DataUtils.toHalfFloat((c8[i] / 255) ** 2 * 2); }
+  let next = 0; for (let i = 0; i < l.i; i++) { const j = next - (b[p + i] | b[p + l.i + i] << 8); ix[i] = j; if (j === next) next++; }
+  g.dispose(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float16BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(ix, 1));
+}
 /** Every number is stored as the difference with the one before it, low bytes apart from high ones: a third of the download. */
 export function encode(src: ArrayLike<number>, comps: number, bytes: 1 | 2 | 3, out: Uint8Array, p: number) {
   const n = src.length / comps; for (let c = 0; c < comps; c++) { let was = 0; for (let i = 0; i < n; i++) { const v = src[i * comps + c], d = v - was; was = v; for (let b = 0; b < bytes; b++) out[p + (c + b * comps) * n + i] = (d >> (8 * b)) & 255; } } return p + n * comps * bytes;
@@ -125,13 +139,15 @@ export class RoomFiles {
   }
   private update(dt: number) {
     this.now += dt; this.look(dt); const t = performance.now();
+    // the sketches first: a few tens of KB each, one at a time, the nearest room first; kept for good
+    if (!this.rooms.some((r) => r.sketched === 'coming')) { const s = this.rooms.filter((r) => r.sketch && r.sketched === 'no' && t >= r.again).sort((a, b) => +b.seen - +a.seen || a.d - b.d)[0]; if (s) void this.draft(s); }
     const want = this.rooms.filter((r) => r.state === 'away' && (r.d < ROOMS.near || r.seen) && t >= r.next).sort((a, b) => +b.seen - +a.seen || a.d - b.d);
     if (want.length && this.rooms.filter((r) => r.state === 'coming').length < 2) void this.fetch(want[0]);
     // unpack one mesh a frame, the room in view first
     const busy = this.rooms.filter((r) => r.state === 'filling').sort((a, b) => +b.seen - +a.seen || a.d - b.d)[0]; if (busy) this.step(busy);
     for (const r of this.rooms) {
       if (r.seen || r.d < ROOMS.far) r.used = this.now;
-      r.blocks.count = r.state === 'here' ? 0 : r.blocks.instanceMatrix.count;
+      r.show();
       if (r.state === 'here' && r.d > ROOMS.far && this.now - r.used > ROOMS.linger) this.free(r, 'far');
     }
     if (this.bytes > ROOMS.budgetMB * 1e6) { const r = this.rooms.filter((q) => q.state === 'here' && !q.seen).sort((a, b) => a.used - b.used || b.d - a.d)[0]; if (r) this.free(r, 'budget'); }
@@ -151,6 +167,13 @@ export class RoomFiles {
       // the room stays as blocks; try again after 1, 2, 4 … 30 seconds while somebody is near
       r.state = 'away'; r.next = performance.now() + Math.min(30, 2 ** r.tries++) * 1000; this.note(r, `failed ${e instanceof Error ? e.message : e}`, performance.now() - t);
     } finally { clearInterval(clock); }
+  }
+  private async draft(r: Room) {
+    r.sketched = 'coming'; const t = performance.now();
+    try {
+      const res = await fetch(r.src.lite!, { signal: AbortSignal.timeout(ROOMS.timeout) }); if (!res.ok) throw new Error(String(res.status)); const b = new Uint8Array(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), l = r.src.info.lite!; if (b.length !== liteBytes(l)) throw new Error('length');
+      fillSketch(r.sketch!.geometry, l, b); r.sketched = 'yes'; r.show(); this.note(r, 'sketch', performance.now() - t);
+    } catch { r.sketched = 'no'; r.again = performance.now() + 5000; }
   }
   private step(r: Room) { const t = performance.now(), f = r.todo.shift(); f?.(); if (f) this.note(r, 'mesh', performance.now() - t); if (!r.todo.length) { r.state = 'here'; this.note(r, 'here'); } }
   private free(r: Room, why: string) {
@@ -173,6 +196,6 @@ export class RoomFiles {
       for (const r of need) while (r.state === 'filling') this.step(r);
       if (need.some((r) => r.state !== 'here')) await new Promise((f) => setTimeout(f, 100));
     }
-    for (const r of need) r.blocks.count = r.state === 'here' ? 0 : r.blocks.instanceMatrix.count;
+    for (const r of need) r.show();
   }
 }

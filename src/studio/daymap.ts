@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { World, GameApi } from '../interactions/world';
 import { CEIL, GF } from '../world/layout';
-import { FIELD_SUN, ROOM_DAY } from '../world/lightField';
+import { FIELD_SUN, ROOM_DAY, ROOM_TINT } from '../world/lightField';
 import { LAMPS } from './living';
 import { tree } from './lampmap';
 import { FIRE_UNIFORMS } from '../world/fire';
@@ -42,24 +42,25 @@ export async function loadDay() { if (IMG) return; const r = await fetch(new URL
 export const dayLight: { k: number; install: ((w: World, g: GameApi, chunk: string) => void) | null; gain: number } = { k: 0, install, gain: 1 };
 const ss = THREE.MathUtils.smoothstep;
 function install(w: World, g: GameApi, chunk: string) {
-  const uni = { map: { value: null as THREE.Texture | null }, on: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector2() }, uTime: FIRE_UNIFORMS.uTime, uMotion: FIRE_UNIFORMS.uMotion }, beam = { ray: { value: new THREE.Vector3() }, how: { value: new THREE.Vector4() } }; let a = 1, b = 1;
-  const fresh = () => { const el = FIELD_SUN.elevation, day = ss(el, -6, 18); dayLight.k = day; uni.sun.value.set(day * (1 - FIELD_SUN.low), day * FIELD_SUN.low); { const r = THREE.MathUtils.degToRad(Math.max(el, 6)), z = THREE.MathUtils.degToRad(245), low = FIELD_SUN.low, up = ss(el, 1, 12); beam.ray.value.set(-Math.sin(z) / Math.tan(r), -1, Math.cos(z) / Math.tan(r)); beam.how.value.set(1.0, 0.93 - 0.17 * low, 0.8 - 0.36 * low, up * (0.05 + 0.05 * low)); }
-    uni.on.value.set(a * (1 - 0.8 * day), b * (1 - 0.72 * day)); // by day a lamp hardly shows
-    ROOM_DAY.value.set(ROOM_LOOK.night + (ROOM_LOOK.ambient - ROOM_LOOK.night) * day, ROOM_LOOK.floor, ROOM_LOOK.window * day, 1 - ROOM_LOOK.lampsAway * day); };
+  const uni = { map: { value: null as THREE.Texture | null }, on: { value: new THREE.Vector2() }, gold: { value: 0 }, sun: { value: new THREE.Vector2() }, uTime: FIRE_UNIFORMS.uTime, uMotion: FIRE_UNIFORMS.uMotion }, beam = { ray: { value: new THREE.Vector3() }, how: { value: new THREE.Vector4() } }; let a = 1, b = 1;
+  const fresh = () => { const el = FIELD_SUN.elevation, day = ss(el, -3, 18), gold = FIELD_SUN.low * ss(el, 2, 16), blue = ss(el, -10.5, -4) * (1 - day), L = ROOM_LOOK; uni.gold.value = gold; dayLight.k = day; uni.sun.value.set(day * (1 - FIELD_SUN.low), day * FIELD_SUN.low); { const r = THREE.MathUtils.degToRad(Math.max(el, 6)), z = THREE.MathUtils.degToRad(245), low = FIELD_SUN.low, up = ss(el, 1, 12); beam.ray.value.set(-Math.sin(z) / Math.tan(r), -1, Math.cos(z) / Math.tan(r)); beam.how.value.set(1.0, 0.93 - 0.17 * low, 0.8 - 0.36 * low, up * (0.05 + 0.06 * low)); }
+    uni.on.value.set(a * (1 - 0.82 * day), b * (1 - 0.84 * day)); // by day a lamp hardly shows, and a fire only just
+    ROOM_TINT.value.set(...([0, 1, 2].map((i) => L.cool[i] + (L.gold[i] - L.cool[i]) * gold + (L.blue[i] - L.cool[i]) * (blue / Math.max(blue + day, 1e-3))) as [number, number, number]), Math.min(1, day + 0.62 * blue));
+    ROOM_DAY.value.set(L.night + (L.ambient - L.night) * day - 0.3 * gold + 0.12 * blue, L.floor - 0.2 * blue - 0.12 * gold, L.window * (1 + 0.25 * gold) * day + 1.5 * blue, 1 - L.lampsAway * day); };
   w.onSync(() => { a = g.state.lit['lamp.livingFloor'] ?? true ? 1 : 0; b = g.state.lit['fire.living'] ?? true ? 1 : 0; }); w.onUpdate(fresh); fresh();
-  const undo = w.dispose.bind(w); w.dispose = () => { ROOM_DAY.value.set(1, 1, 0, 1); undo(); };
+  const undo = w.dispose.bind(w); w.dispose = () => { ROOM_DAY.value.set(1, 1, 0, 1); ROOM_TINT.value.set(1, 1, 1, 0); undo(); };
   if (!IMG) return;
   const t = w.texture(new THREE.DataTexture(IMG, N, N)); t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; uni.map.value = t;
   const pos: number[] = [], uv: number[] = [], ix: number[] = []; for (const s of sides()) { const q = pos.length / 3, [m, n] = size(s); for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push(s.o[0] + s.u[0] * i + s.v[0] * j, s.o[1] + s.u[1] * i + s.v[1] * j, -(s.o[2] + s.u[2] * i + s.v[2] * j)); uv.push((s.at[0] + 0.5 + i * (m - 1)) / N, (s.at[1] + 0.5 + j * (n - 1)) / N); } ix.push(q, q + 1, q + 2, q, q + 2, q + 3); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
   const m = w.material(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform sampler2D map; uniform vec2 on, sun; uniform float uTime, uMotion; varying vec2 vU; void main(){ vec4 t=texture2D(map,vU)*2.0;
-  float a=mix(1.0,1.0+(t.r-1.0)*(t.r>1.0?1.7:1.15),on.x), b=mix(1.0,1.0+(t.g-1.0)*(t.g>1.0?1.3:1.0),on.y), d=1.0+(t.b-1.0)*sun.x+(t.a-1.0)*sun.y;
+    fragmentShader: `uniform sampler2D map; uniform vec2 on, sun; uniform float uTime, uMotion, gold; varying vec2 vU; void main(){ vec4 t=texture2D(map,vU)*2.0;
+  float a=mix(1.0,1.0+(t.r-1.0)*(t.r>1.0?1.7:1.15),on.x), b=mix(1.0,1.0+(t.g-1.0)*(t.g>1.0?1.6:1.0),on.y), d=1.0+(t.b-1.0)*sun.x+(t.a-1.0)*sun.y*(t.a>1.0?1.25:1.1);
   float q=uTime*uMotion, f=sin(q*7.3)*0.5+sin(q*11.9+1.3)*0.3+sin(q*3.1+0.4)*0.6; b=1.0+(b-1.0)*(1.0+0.055*f*uMotion); // the wall answers the flame
   float leaf=sin(vU.x*410.0+q*0.9)*sin(vU.y*370.0-q*0.7)+0.6*sin(vU.x*190.0-vU.y*230.0+q*0.43); d*=1.0-smoothstep(1.55,1.9,d)*0.09*(1.0+leaf)*0.8; // and the sun comes past the trees
   vec3 k=a<1.0?vec3(a):pow(vec3(a),vec3(1.12,1.0,0.8)); k*=b<1.0?vec3(b):pow(vec3(b),vec3(1.2,0.95,0.7));
-  k*=(d<1.0?pow(vec3(d),vec3(1.04,1.0,0.94)):pow(vec3(d),vec3(0.98,1.0,1.06))); gl_FragColor=vec4(k*0.5,1.0); }` }));
+  k*=(d<1.0?pow(vec3(d),vec3(1.04,1.0,0.94)):pow(vec3(d),mix(vec3(0.98,1.0,1.06),vec3(1.12,1.0,0.66),gold))); gl_FragColor=vec4(k*0.5,1.0); }` }));
   const mesh = new THREE.Mesh(geo, m); mesh.userData.chunk = chunk; mesh.userData.static = true; mesh.userData.noCull = true; mesh.userData.lampmap = true; mesh.renderOrder = 1; mesh.castShadow = false; w.scene.add(mesh);
   // light in the air: per window five upright sheets, slid along the rays by the vertex shader; one draw call, gone without sun
   const bp: number[] = [], bt: number[] = [], bi: number[] = []; for (const [ax, at] of [[0, 83], [0, 90.5], [2, 75.5], [2, 79], [2, 82.5]] as const) for (let i = 0; i < 5; i++) { const o = bp.length / 3, u = at + (i - 2) * 0.205, L = [ax ? u : X0 + 0.02, ax ? Z0 + 0.02 : u]; for (const h of [0.95, 2.4]) for (const t of [0, 1]) { bp.push(L[0], GF + h, -L[1]); bt.push(t, (h - 0.95) / 1.45); } bi.push(o, o + 1, o + 3, o, o + 3, o + 2); }
@@ -71,7 +72,7 @@ function install(w: World, g: GameApi, chunk: string) {
   const air = new THREE.Mesh(bg, bm); air.frustumCulled = false; air.userData.chunk = chunk; air.userData.static = true; air.userData.noCull = true; air.userData.lampmap = true; air.renderOrder = 3; air.castShadow = false; w.scene.add(air); w.onUpdate(() => { bm.visible = beam.how.value.w > 0.001; });
 }
 /** The look by day: room light as a whole, how dark it is far from a window, how much it gains near one, how far lamps step back. */
-export const ROOM_LOOK = { night: 0.6, ambient: 1.45, floor: 0.9, window: 1.2, lampsAway: 0.66 };
+export const ROOM_LOOK = { night: 0.6, ambient: 1.45, floor: 0.9, window: 1.2, lampsAway: 0.76, /** colour of the light from outside: at noon, in the last sun, just after it */ cool: [0.93, 1.0, 1.19], gold: [1.08, 1.0, 0.9], blue: [0.72, 0.94, 1.42] };
 
 // ------------------------------------------------------------------------------------------------------ made beforehand
 export function bakeDay(scene: THREE.Scene): Uint8Array {

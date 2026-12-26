@@ -31,6 +31,8 @@ export const FOYER = { x0: 86.4, x1: 93.6, z0: 76.9, z1: 84.1, y1: 3.1 };
 /** VIS-03C, review build only (STUDY.day): daylight inside one room, relative to the rest of the house.
  *  x: level, y: share of it far from a window, z: extra near one, w: what lamps and fire still add. */
 export const ROOM_DAY = { value: new THREE.Vector4(1, 1, 0, 1) };
+/** Colour of the light from outside in that room, w: how much of it there is. */
+export const ROOM_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 export const FIELD_SUN = { elevation: 47, /** 0 = 47°, 1 = 24° and lower */ low: 0 };
 
 const blank = new THREE.Data3DTexture(new Uint8Array([176, 255, 255, 255]), 1, 1, 1);
@@ -41,6 +43,7 @@ const U = {
   flwInSky: { value: new THREE.Color(0, 0, 0) }, // indoor fill (colour × intensity) facing up / down
   flwInGround: { value: new THREE.Color(0, 0, 0) },
   flwDay: ROOM_DAY,
+  flwTint: ROOM_TINT,
 };
 
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -52,7 +55,7 @@ uniform vec4 flwFieldK;
 uniform vec3 flwInSky, flwInGround;
 vec3 flwN = vec3(0.0, 1.0, 0.0);
 #ifdef FLW_DAY
-uniform vec4 flwDay;
+uniform vec4 flwDay, flwTint;
 #endif
 vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
@@ -78,8 +81,8 @@ void flwFieldInit(vec3 p) {
   flwPt = mix(1.0, flwAo, 0.8);
 #ifdef FLW_DAY
   { vec3 a = step(vec3(72.3, 0.0, -94.05), p) * step(p, vec3(85.02, 3.3, -80.3)); float r = a.x * a.y * a.z;
-    float d = clamp((1.0 - flwDay.w) * 1.5, 0.0, 1.0); // daylight is cooler than what a house at night is lit by
-    flwRoom = mix(vec3(1.0), flwDay.x * mix(1.0, flwDay.y + flwDay.z * flwSkyW, d) * mix(vec3(1.0), vec3(0.93, 1.0, 1.19), d), r); flwSunIn = 1.0 - 0.7 * d * r; flwLime = mix(vec3(1.0), vec3(0.96, 1.06, 1.36), d * r); flwPt *= mix(1.0, flwDay.w, r); }
+    float d = flwTint.w; // daylight is cooler than what a house at night is lit by, the last hour of it warmer
+    flwRoom = mix(vec3(1.0), flwDay.x * mix(1.0, flwDay.y + flwDay.z * flwSkyW, d) * mix(vec3(1.0), flwTint.rgb, d), r); flwSunIn = 1.0 - 0.7 * d * r; flwLime = mix(vec3(1.0), mix(vec3(1.0), flwTint.rgb, 0.4) * vec3(0.98, 1.06, 1.26), d * r); flwPt *= mix(1.0, flwDay.w, r); }
 #endif
 #ifdef USE_SHADOWMAP
   flwSun = smoothstep(0.0, 0.3, flwSun); // the shadow map owns the crisp edge; the field only closes leaks

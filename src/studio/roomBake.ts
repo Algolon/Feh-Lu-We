@@ -3,11 +3,11 @@
 // strips) stays valid. Reports the largest rounding error, so that "the same picture" can be checked and not only claimed.
 import * as THREE from 'three';
 import { LATER } from '../core/study';
-import { encode, levelBytes, materialId, note, type MeshInfo, type RoomInfo } from '../world/roomFiles';
+import { encode, levelBytes, liteBytes, materialId, note, type MeshInfo, type RoomInfo } from '../world/roomFiles';
 import type { World } from '../interactions/world';
 
 const BLOCK = 0.35;
-export interface Baked { info: RoomInfo; body: Uint8Array; report: Record<string, number> }
+export interface Baked { info: RoomInfo; body: Uint8Array; /** The sketch of the room. */ lite: Uint8Array; report: Record<string, number> }
 const shades = new Map<THREE.Texture, THREE.Color>();
 /** What a material's picture does to the colour on average, for the blocks. */
 function shade(mat: THREE.Material) {
@@ -26,6 +26,22 @@ export function record(chunks: string[]) {
   };
   LATER.built = (mesh) => { if (seeds.has(mesh.userData.chunk)) meshes.set(mesh, { m: materialId(mesh.material as THREE.Material, own.get(mesh.userData.chunk)), cast: mesh.castShadow }); };
   return { finish: (w: World): Baked[] => { LATER.part = LATER.built = null; return chunks.map((c) => bake(c, seeds.get(c)!, [...meshes].filter(([m]) => m.userData.chunk === c), blocks.get(c)!, w)); } };
+}
+
+/** VIS-03D: the same room in a few thousand triangles. Corners that share a cell of `cell` metres become one, whatever folds flat or
+ *  double goes; colours are those of the corners times the average of the material's picture. Coarser until it fits `most`. */
+export function sketch(list: { P: ArrayLike<number>; C: ArrayLike<number>; tint: THREE.Color }[], box: THREE.Box3, most = 9000, cell = 0.05): { info: NonNullable<RoomInfo['lite']>; body: Uint8Array } {
+  const at = new Map<number, number>(), sum: number[] = [], tri = new Set<number>(), ix: number[] = [], N = 1024, lo = box.min, B = 2 ** 17;
+  for (const { P, C, tint } of list) for (let i = 0; i < P.length / 3; i += 3) {
+    const t = [0, 1, 2].map((k) => { const j = (i + k) * 3, key = Math.floor((P[j] - lo.x) / cell) + N * (Math.floor((P[j + 1] - lo.y) / cell) + N * Math.floor((P[j + 2] - lo.z) / cell)); let v = at.get(key); if (v === undefined) { at.set(key, (v = at.size)); sum.push(0, 0, 0, 0, 0, 0, 0); } const s = v * 7; for (let q = 0; q < 3; q++) sum[s + q] += P[j + q]; sum[s + 3] += C[j] * tint.r; sum[s + 4] += C[j + 1] * tint.g; sum[s + 5] += C[j + 2] * tint.b; sum[s + 6]++; return v; });
+    if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue; const [a, b, c] = [...t].sort((x, y) => x - y), id = (a * B + b) * B; const key = id + c; if (tri.has(key)) continue; tri.add(key); ix.push(...t);
+  }
+  if (ix.length / 3 > most && cell < 0.3) return sketch(list, box, most, cell * 1.18);
+  // only corners that are still used, numbered in the order they come by (as in the room file)
+  const num = new Map<number, number>(), pos: number[] = [], col: number[] = [], out: number[] = [], size = box.getSize(new THREE.Vector3()).toArray(), L = lo.toArray();
+  for (const v of ix) { let j = num.get(v); if (j === undefined) { out.push(0); num.set(v, num.size); const s = v * 7, n = sum[s + 6]; for (let q = 0; q < 3; q++) { pos.push(Math.round(((sum[s + q] / n - L[q]) / size[q]) * 4095)); col.push(Math.min(255, Math.round(Math.sqrt(sum[s + 3 + q] / n / 2) * 255))); } } else out.push(num.size - j); }
+  const info = { v: num.size, i: out.length, box: [...L, ...box.max.toArray()] }, body = new Uint8Array(liteBytes(info)); let o = encode(pos, 3, 2, body, 0); o = encode(col, 3, 1, body, o); out.forEach((x, i) => { body[o + i] = x & 255; body[o + out.length + i] = x >> 8; });
+  return { info, body };
 }
 
 function bake(chunk: string, seeds: number[], list: [THREE.Mesh, { m: string; cast: boolean }][], blocks: { m: THREE.Matrix4; c: THREE.Color; v: number }[], w: World): Baked {
@@ -54,6 +70,7 @@ function bake(chunk: string, seeds: number[], list: [THREE.Mesh, { m: string; ca
   const best = blocks.sort((a, b) => b.v - a.v).slice(0, 300), q = new Int16Array(best.length * 15); rep.blocks = best.length;
   best.forEach(({ m, c }, i) => { const e = m.elements; [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10], e[12] - all.min.x, e[13] - all.min.y, e[14] - all.min.z, c.r, c.g, c.b].forEach((v, k) => { q[i * 15 + k] = Math.round(v * 1000); }); });
   const body = new Uint8Array(out.reduce((n, u) => n + u.length, 0)); let o = 0; for (const u of out) { body.set(u, o); o += u.length; }
+  const solid = list.filter(([m]) => !(m.material as THREE.Material).transparent).map(([m]) => { const g = (m.userData.detail as { levels: THREE.BufferGeometry[] } | undefined)?.levels.at(-1) ?? m.geometry; return { P: g.attributes.position.array, C: g.attributes.color.array, tint: shade(m.material as THREE.Material) }; }), lite = sketch(solid, all);
   let b64 = ''; for (const x of new Uint8Array(q.buffer)) b64 += String.fromCharCode(x);
-  return { info: { chunk, bytes: body.length, seeds, meshes, blocks: btoa(b64) }, body, report: rep };
+  return { info: { chunk, bytes: body.length, seeds, meshes, blocks: btoa(b64), lite: lite.info }, body, lite: lite.body, report: { ...rep, lite: lite.info.i / 3 } };
 }

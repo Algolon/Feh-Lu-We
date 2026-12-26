@@ -53,7 +53,7 @@ const S = {
   },
   /** 1.6 Mbit/s: blocks stand in until the room is there; the game goes on. */
   async slow() {
-    const p = await start([90, 40, 0, 0], { net: 1600 }); const r = await p.evaluate(async () => { T.frames.length = 0; const t = performance.now(); await T.walk([[90, 40], [90, 72], [90, 88], [80, 88.5]], 5); const walk = T.sum(), at = T.state(); const blocks = T.R().rooms.some((r) => r.seen && r.blocks.visible && r.blocks.count > 0); await T.until(T.here, 40); const wait = T.sum(); return { walk, at, blocks, wait, seconds: +((performance.now() - t) / 1000).toFixed(1), state: T.state() }; });
+    const p = await start([90, 40, 0, 0], { net: 1600 }); const r = await p.evaluate(async () => { T.frames.length = 0; const t = performance.now(); await T.walk([[90, 40], [90, 72], [90, 88], [80, 88.5]], 5); const walk = T.sum(), at = T.state(); const blocks = T.R().rooms.some((r) => r.seen && r.blocks.visible && r.standIn !== 'none'); await T.until(T.here, 40); const wait = T.sum(); return { walk, at, blocks, sketches: T.R().log.filter((l) => l.what === 'sketch').length, wait, seconds: +((performance.now() - t) / 1000).toFixed(1), state: T.state() }; });
     ok('slow line: blocks first, then the room, no stop', r.state === 'here,here' && (r.walk.popIn === 0 || r.blocks), r); return p;
   },
   /** The first four requests fail. */

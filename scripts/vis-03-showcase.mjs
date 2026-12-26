@@ -1,0 +1,35 @@
+// VIS-03E: one set of cameras for every version of the living room. (review build; REVIEW_URL, default :4180)
+//   node scripts/vis-03-showcase.mjs shots outDir cfg dag|goud|schemer|avond [low|high] [spot,spot…]
+//   node scripts/vis-03-showcase.mjs clay  outDir cfg            grey, no colour, texture or baked light
+//   node scripts/vis-03-showcase.mjs steps outDir                what each step of E adds
+//   node scripts/vis-03-showcase.mjs sharp outDir dpr aa(0|1) [low|high]    the picture as a phone of 622 × 360 points gets it
+//   node scripts/vis-03-showcase.mjs walk  outDir cfg phase part/parts      frames of one walk at the player's own speed, 20 per second
+// Always 960 × 540 points at 1.5 pixels per point with soft edges (1440 × 810), except `sharp` and `walk`.
+import { chromium } from 'playwright-core';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [mode, out, ...a] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const H = 0.15; export const SPOTS = {
+  hal: [[87.6, 88.5, H], [76, 1.45, 87.2]], boog: [[84.2, 88.5, H], [74, 1.35, 86.6]], hoek_no: [[84.2, 93.0, H], [75.5, 1.2, 84.5]], hoek_zo: [[84.1, 81.4, H], [75.5, 1.25, 90]], hoek_zw: [[73.3, 81.4, H], [82, 1.25, 90]], hoek_nw: [[73.1, 91.9, H], [82, 1.2, 84.5]],
+  zitten: [[77.9, 87.3, -0.4], [72.6, 0.95, 86.5]], zithoek: [[78.4, 89.2, H], [73.2, 0.9, 84.2]], tafel: [[79.9, 87.6, H], [82.5, 1.0, 83.8]], leeshoek: [[80.9, 90.5, H], [84.3, 0.95, 92.4]], bibliotheekdeur: [[79.4, 89.0, H], [79.0, 1.4, 94]], noordwand: [[75.6, 89.4, H], [75.0, 1.2, 93.2]],
+  raam: [[75.4, 90.2, H], [72.4, 1.55, 90.6]], zuidwand: [[78.6, 84.4, H], [78.9, 1.6, 80.4]], vloer: [[80.0, 88.9, H], [77.6, 0.0, 86.2]], plafond: [[80.0, 88.4, H], [74.5, 3.1, 84.6]], uitzicht: [[73.9, 90.35, H], [71, 1.5, 90.6]],
+  dichtbij_haard: [[74.4, 87.5, -0.45], [72.9, 0.75, 86.2]], dichtbij_stoel: [[77.1, 86.9, -0.35], [75.3, 0.65, 88.6]], dichtbij_tafel: [[80.9, 84.4, 0], [81.6, 0.85, 82.1]],
+};
+const PHASE = { dag: 0, goud: 0.33, schemer: 0.66, avond: 1 }, WALK = [[88.4, 88.5, 78, 1.3, 87.2], [84.6, 88.5, 77, 1.3, 87], [82.9, 88.3, 78, 1.2, 85.6], [82.0, 87.9, 80.6, 1.0, 82], [80.8, 88.6, 82.4, 1.0, 84], [79.5, 90.8, 84, 1.0, 92.2], [78.4, 91.2, 82, 1.1, 92.6], [77.7, 90.35, 75.5, 1.2, 93], [76.0, 90.3, 74.4, 1.1, 92.4], [74.2, 90.1, 72.4, 1.4, 88.6], [73.9, 89.2, 73.0, 1.0, 86.8], [73.95, 88.2, 74.4, 0.9, 85.2]];
+const quality = (mode === 'shots' ? a[2] : mode === 'sharp' ? a[2] : '') || 'low', [dpr, aa] = mode === 'sharp' ? a : mode === 'walk' ? [1, 1] : [1.5, 1], view = mode === 'sharp' ? { width: 622, height: 360 } : mode === 'walk' ? { width: 960, height: 540 } : { width: 960, height: 540 };
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: view }); let bad = 0; const err = (t) => { if (bad++ < 3) console.log('ERR', t.slice(0, 300)); }; p.on('pageerror', (e) => err(e.message)); p.on('console', (m) => (m.type() === 'error' || /INVALID/.test(m.text())) && err(m.text()));
+await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=${quality}&aa=${aa}&dpr=${dpr}`); await p.getByRole('button', { name: 'Eerst rondlopen' }).click(); await p.waitForSelector('.rv-tab', { timeout: 110000 }); await p.addStyleTag({ content: '#app > *:not(canvas), #start { visibility: hidden !important }' });
+const set = (c, ph) => p.evaluate(([c, d]) => window.__bench.apply(window.__bench.CONFIGS[c]).then(() => window.__bench.dusk(d)), [c, PHASE[ph]]);
+const grab = async (s, file, type = 'image/webp') => { const u = await p.evaluate(([[at, look], t]) => { window.__bench.goTo(at, look); return document.getElementById('game').toDataURL(t, 0.86); }, [s, type]); writeFileSync(file, Buffer.from(u.split(',')[1], 'base64')); };
+const clay = () => p.evaluate(() => { const T = window.__bench.THREE, m = new T.MeshLambertMaterial({ color: '#c4bfb6', side: T.DoubleSide }); window.__game.world.scene.traverse((o) => { if (!o.isMesh) return; const x = [o.material].flat()[0]; if (x.transparent || o.userData.lampmap || x.isShaderMaterial) { o.visible = false; o.layers.set(9); } else if (Math.abs(o.position.y) < 500) o.material = m; }); });
+if (mode === 'shots') { const [c, ph, , only] = a; await set(c, ph); for (const [n, s] of Object.entries(SPOTS)) if (!only || only.split(',').includes(n)) await grab(s, `${out}/${n}-${c}-${ph}${quality === 'high' ? '-high' : ''}.webp`); }
+else if (mode === 'clay') { await set(a[0], 'dag'); await clay(); for (const n of ['hal', 'hoek_zw', 'zithoek', 'tafel', 'plafond']) await grab(SPOTS[n], `${out}/${n}-${a[0]}-klei.webp`); }
+else if (mode === 'sharp') { await set('LE', 'dag'); for (const n of ['zithoek', 'boog']) await grab(SPOTS[n], `${out}/${n}-s${dpr}-${aa === '1' ? 'zacht' : 'hard'}${quality === 'high' ? '-schaduw' : ''}.png`, 'image/png'); }
+else if (mode === 'steps') { const V = ['hal', 'zithoek', 'noordwand']; await set('LD', 'dag'); for (const n of V) await grab(SPOTS[n], `${out}/${n}-stap0.webp`); await set('LE', 'dag');
+  const look = (l, map, air) => p.evaluate(([l, map, air]) => { const B = window.__bench; if (l) Object.assign(B.ROOM_LOOK, l); window.__game.world.scene.traverse((o) => { if (o.userData.lampmap) o.layers.set((o.renderOrder === 3 ? air : map) ? 0 : 9); }); }, [l, map, air]);
+  const own = await p.evaluate(() => ({ ...window.__bench.ROOM_LOOK })); for (const [i, l, m, air] of [[1, { night: 1, ambient: 1, floor: 1, window: 0, lampsAway: 0 }, false, false], [2, own, false, false], [3, null, true, true]]) { await look(l, m, air); for (const n of V) await grab(SPOTS[n], `${out}/${n}-stap${i}.webp`); } }
+else { const [c, ph, part] = a, [k, of] = part.split('/').map(Number), FPS = 20, V = 3.2, cr = (a, b_, c, d, t) => 0.5 * (2 * b_ + (c - a) * t + (2 * a - 5 * b_ + 4 * c - d) * t * t + (3 * b_ - a - 3 * c + d) * t * t * t); await set(c, ph);
+  const at = (u) => { const j = Math.min(WALK.length - 2, Math.floor(u)), q = (m) => WALK[Math.max(0, Math.min(WALK.length - 1, m))]; return WALK[0].map((_, i) => cr(q(j - 1)[i], q(j)[i], q(j + 1)[i], q(j + 2)[i], u - j)); }; // even speed along the curve
+  const L = [0], N = 1100; let was = at(0); for (let i = 1; i <= N; i++) { const v = at((i / N) * (WALK.length - 1)); L.push(L[i - 1] + Math.hypot(v[0] - was[0], v[1] - was[1])); was = v; } const speed = +(process.env.SPEED ?? V), frames = Math.floor((L[N] / speed) * FPS); let i = 0;
+  for (let f = 0; f <= frames; f++) { const d = (f / FPS) * speed; while (i < N && L[i + 1] < d) i++; if (f % of !== k) continue; const v = at((i / N) * (WALK.length - 1)); await grab([[v[0], v[1], H], [v[2], v[3], v[4]]], `${out}/${String(f).padStart(4, '0')}.jpg`, 'image/jpeg'); } if (!k) console.log(c, (L[N]).toFixed(1), 'm', frames, 'frames'); }
+await b.close(); console.log(mode, a.join(' '), bad ? `${bad} errors` : 'ok'); process.exit(bad ? 1 : 0);
