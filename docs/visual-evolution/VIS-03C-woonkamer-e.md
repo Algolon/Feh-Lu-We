@@ -35,7 +35,7 @@ Tegels, borden, prenten, kaart en kleden zijn eigen tekeningen uit code: **één
 
 Nieuw in `heerdParts.ts`: gebint met pen en wig, schouw met kap en val, bankkist, bedstede, bolpoottafel, biezen stoelen, losse lage kast, vondstentafel, lantaarn.
 Hergebruikt uit D en B+: fauteuils, planten, lampen, aardewerk, boeken, laarzen.
-De kamer telt 161.000 driehoeken, tegen 227.000 in D: **sterkere vormen, 29% minder geometrie.**
+De kamer zelf telt van dichtbij 110.000 driehoeken, tegen 154.000 in D en 118.000 in B+: **sterkere vormen, 28% minder geometrie dan D.**
 
 ## 5. Licht: wat elke techniek oplevert
 
@@ -66,7 +66,9 @@ Vuur en vuurschijn, het stof van de val boven de haard, de sjaal aan de stijl, b
 - Eerste daglicht was vlekkerig, daarna te geel. Nu meer stralen en een koelere hemel.
 - Eerste palet was te fel paars en blauw.
 - Avond was eerst zo gelijkmatig verlicht dat hij zwakker was dan D.
-- Gouden uur en schemering leken op dag en avond. Pas in de laatste ronde hebben ze hun eigen kleur.
+- Gouden uur en schemering leken op dag en avond. Pas in de laatste ronde hebben ze hun eigen kleur; de eerste versie daarvan was te oranje.
+- Naast D bleek de avond vanuit de hal te donker en de leeshoek te kaal. Beide aangepast: warmer lamplicht, en een kleed zoals D had.
+- De speltest liep tegen de leren stoel aan: die stond op de weg naar de schouw. Hij staat nu in de hoek naast het vuur, en de kring is open naar de hal.
 - Open plankennaden gaven kruipende stippellijnen.
 - Kussens die zweefden, schoren die onder de balk uitstaken, as die eruitzag als een plas.
 

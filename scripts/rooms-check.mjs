@@ -62,7 +62,7 @@ const S = {
   },
   /** A file that never comes: playable, no hanging start. */
   async gone() {
-    const p = await start([79, 91.2, 2], { block: 1e9 }); const r = await p.evaluate(async () => { const s = T.frame(1 / 30); await T.walk([[79, 91.2], [79, 88.5], [84, 88.5]], 3); return { blocks: T.R().rooms[0].blocks.count, s, pose: +__game.player.x.toFixed(1), y: __game.player.y, ...T.sum() }; }); ok('file missing: the game starts and plays on with blocks', r.blocks > 0 && r.pose === 84 && r.popIn === r.frames, { startMs: p.ms, ...r }); return p;
+    const p = await start([79, 91.2, 2], { block: 1e9 }); const r = await p.evaluate(async () => { const s = T.frame(1 / 30); await T.walk([[79, 91.2], [79, 88.5], [84, 88.5]], 3); const R0 = T.R().rooms[0]; return { standIn: R0.standIn, blocks: R0.blocks.count, s, pose: +__game.player.x.toFixed(1), y: __game.player.y, ...T.sum() }; }); ok('file missing: the game starts and plays on with the sketch or blocks', (r.standIn === 'sketch' || (r.standIn === 'blocks' && r.blocks > 0)) && r.pose === 84 && r.popIn === r.frames, { startMs: p.ms, ...r }); return p;
   },
 };
 const errors = (p, n) => p.errs.length && ok(`${n}: page errors`, false, p.errs);

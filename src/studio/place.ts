@@ -42,7 +42,7 @@ export function hearthPlace(w: World, _g: GameApi, c: Ctx, sh: ContactShadows, o
   place(ao('logs', () => logs, 0.012, 0.12, 0.8));
   // firelight on the bricks: strongest low in the middle, falling off up and to the sides
   const back = patch((u, v, p) => p.set((u - 0.5) * 1.08, 0.08 + v * 0.86, -0.078), 12, 9, { dir: [0, 0, -1] }), n = back.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const x = back.attributes.position.getX(i), y = back.attributes.position.getY(i), k = 0.3 * Math.exp(-((x / 0.36) ** 2) - (((y - 0.24) / 0.3) ** 2)); col[i * 3] = k; col[i * 3 + 1] = k * 0.3; col[i * 3 + 2] = k * 0.05; } back.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const fire = new THREE.Group(); fire.applyMatrix4(planMatrix(o.x, o.y, o.z, o.facing)); const f = flames(w, 0.96, 0.6, [[-0.17, 0.85, 1, 1], [-0.27, 1, 0.84, 2.3], [-0.375, 0.8, 0.5, 4.1]]); f.position.y = 0.12; fire.add(glow(w, cracks, back), f); w.scene.add(fire); regionOwned(w, fire, o.chunk);
+  const fire = new THREE.Group(); fire.applyMatrix4(planMatrix(o.x, o.y, o.z, o.facing)); const f = flames(w, 0.96, 0.6, [[-0.17, 0.85, 1, 1], [-0.27, 1, 0.84, 2.3], [-0.375, 0.8, 0.5, 4.1]]); f.position.y = 0.12; fire.add(glow(w, cracks, back), f); fire.userData.fire = true; w.scene.add(fire); regionOwned(w, fire, o.chunk);
   const fx = Math.sin(o.facing), fz = Math.cos(o.facing); sh.add(o.x + fx * 0.6, o.y + 0.066, o.z + fz * 0.6, 2.9, 0.26, o.facing, 0.5); sh.add(o.x + fx * 0.6, o.y + 0.004, o.z + fz * 0.6, 3.3, 1.35, o.facing, 0.5);
   // over the beam: the heath in August
   place(frame('painting', 1.3, 0.78, K.walnut, 0.025, true).map((p) => ({ ...p, g: F.at(p.g, 0, 2.425, -0.292) })));
