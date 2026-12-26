@@ -19,7 +19,7 @@ export interface RoomInfo { chunk: string; bytes: number; seeds: number[]; meshe
 export interface RoomSource { info: RoomInfo; url: string; /** Pictures only this room uses. */ also?: () => Promise<void>; }
 
 /** Metres from where the player will be in a second: load, and let go (after `linger` seconds, so that running up and down reloads nothing). */
-export const ROOMS = { near: 26, far: 42, linger: 20, budgetMB: 96, ahead: 1.2, timeout: 15000 };
+export const ROOMS = { near: 26, far: 42, linger: 20, budgetMB: 96, ahead: 1.2, /** ms without a single byte */ timeout: 15000 };
 /** Materials of the studies by name; the kit and the art kit are found by themselves. */
 export const NAMED = new Map<string, () => THREE.Material>();
 const named = (id: string, own: THREE.Material[]) => { const k = id.slice(2), m = id[0] === 'o' ? own[+k] : id[0] === 'k' ? getKit().M[k as never] : id[0] === 'a' ? artMats()[k as never] : NAMED.get(k)?.(); if (!m) throw new Error(`room file: unknown material ${id}`); return m as THREE.Material; };
@@ -95,6 +95,8 @@ export function fill(g: THREE.BufferGeometry, e: Pick<MeshInfo, 'box'>, l: MeshI
   let next = 0; const q = l.i; for (let i = 0; i < q; i++) { const j = next - (b[p + i] | b[p + q + i] << 8 | b[p + 2 * q + i] << 16); ix[i] = j; if (j === next) next++; }
   const packed = (a: Int8Array | Uint16Array, half: boolean) => { const x = Object.assign(new THREE.InterleavedBuffer(a as never, 4), half ? { isFloat16BufferAttribute: true } : {}); x.onUpload(drop as never); return new THREE.InterleavedBufferAttribute(x, 3, 0, !half); };
   const plain = (a: Float32Array | Uint16Array | Uint32Array, k: number) => { const x = new THREE.BufferAttribute(a, k); x.onUpload(drop); return x; };
+  // the empty mesh only knew its box; the real outline is tighter, so the camera skips it as often as it does in the ordinary game
+  if (g.boundingSphere) { const c = g.boundingSphere.center; let r = 0; for (let i = 0; i < n * 3; i += 3) r = Math.max(r, (pos[i] - c.x) ** 2 + (pos[i + 1] - c.y) ** 2 + (pos[i + 2] - c.z) ** 2); g.boundingSphere = new THREE.Sphere(c.clone(), Math.sqrt(r) + 0.001); }
   g.dispose(); g.setAttribute('position', plain(pos, 3)); g.setAttribute('uv', plain(uv, 2)); g.setAttribute('normal', packed(nor, false)); g.setAttribute('color', packed(col, true)); g.setIndex(plain(ix, 1));
   return n * (12 + 8 + 4 + 8) + ix.byteLength;
 }
@@ -110,7 +112,7 @@ export class RoomFiles {
     onFrame(w, () => this.hand(), true); const prev = w.scene.onAfterRender; const self = this;
     w.scene.onAfterRender = function (...a) { self.put(); prev.apply(this, a); };
     const gone = w.dispose.bind(w), canvas = (g as unknown as { renderer?: THREE.WebGLRenderer }).renderer?.domElement, again = () => { for (const r of rooms) if (r.state !== 'away') this.free(r, 'context'); }; // the arrays are gone: read the files again
-    canvas?.addEventListener('webglcontextrestored', again); w.dispose = () => { canvas?.removeEventListener('webglcontextrestored', again); for (const r of rooms) { r.stop?.abort(); r.state = 'away'; r.todo = []; } gone(); };
+    canvas?.addEventListener('webglcontextrestored', again); w.dispose = () => { canvas?.removeEventListener('webglcontextrestored', again); for (const r of rooms) { r.stop = null; r.state = 'away'; r.todo = []; } gone(); /* what is still on its way comes in for nothing: the browser keeps it */ };
   }
   get bytes() { return this.rooms.reduce((n, r) => n + r.bytes, 0); }
   private note(r: Room, what: string, ms?: number) { this.log.push({ t: performance.now(), room: r.src.info.chunk, what, ms }); if (this.log.length > 400) this.log.shift(); }
@@ -130,15 +132,17 @@ export class RoomFiles {
     for (const r of this.rooms) {
       if (r.seen || r.d < ROOMS.far) r.used = this.now;
       r.blocks.count = r.state === 'here' ? 0 : r.blocks.instanceMatrix.count;
-      if (r.state === 'coming' && r.d > ROOMS.far) { r.stop?.abort(); } else if (r.state === 'here' && r.d > ROOMS.far && this.now - r.used > ROOMS.linger) this.free(r, 'far');
+      if (r.state === 'here' && r.d > ROOMS.far && this.now - r.used > ROOMS.linger) this.free(r, 'far');
     }
     if (this.bytes > ROOMS.budgetMB * 1e6) { const r = this.rooms.filter((q) => q.state === 'here' && !q.seen).sort((a, b) => a.used - b.used || b.d - a.d)[0]; if (r) this.free(r, 'budget'); }
   }
   private async fetch(r: Room) {
-    r.state = 'coming'; const stop = (r.stop = new AbortController()), t = performance.now(), clock = setTimeout(() => stop.abort(), ROOMS.timeout); this.note(r, 'fetch');
+    r.state = 'coming'; const stop = (r.stop = new AbortController()), t = performance.now(), alive = () => { quiet = 0; }; let quiet = 0;
+    // Counted in seconds that the page really ran: a page that stood still (phone in the pocket) has not waited in vain.
+    const clock = setInterval(() => { if ((quiet += 1000) >= ROOMS.timeout) stop.abort(); }, 1000); this.note(r, 'fetch');
     try {
       const [res] = await Promise.all([fetch(r.src.url, { signal: stop.signal }), r.src.also?.()]); if (!res.ok) throw new Error(String(res.status));
-      const b = new Uint8Array(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (b.byteLength !== r.src.info.bytes) throw new Error('length');
+      const b = new Uint8Array(await new Response(res.body!.pipeThrough(new TransformStream({ transform(c, to) { alive(); to.enqueue(c); } })).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (b.byteLength !== r.src.info.bytes) throw new Error('length');
       if (r.stop !== stop || (r.state as State) !== 'coming') return;
       this.note(r, 'fetched', performance.now() - t); r.tries = 0; r.state = 'filling'; let p = 0;
       r.src.info.meshes.forEach((e, i) => e.levels.forEach((l, k) => { const at = p; p += levelBytes(l); r.todo.push(() => { const m = r.meshes[i], g = (m.userData.levels as THREE.BufferGeometry[])[k]; r.bytes += fill(g, e, l, b, at); this.upload.push({ m, g, r }); }); }));
@@ -146,11 +150,11 @@ export class RoomFiles {
       if (r.stop !== stop || r.state !== 'coming') return;
       // the room stays as blocks; try again after 1, 2, 4 … 30 seconds while somebody is near
       r.state = 'away'; r.next = performance.now() + Math.min(30, 2 ** r.tries++) * 1000; this.note(r, `failed ${e instanceof Error ? e.message : e}`, performance.now() - t);
-    } finally { clearTimeout(clock); }
+    } finally { clearInterval(clock); }
   }
   private step(r: Room) { const t = performance.now(), f = r.todo.shift(); f?.(); if (f) this.note(r, 'mesh', performance.now() - t); if (!r.todo.length) { r.state = 'here'; this.note(r, 'here'); } }
   private free(r: Room, why: string) {
-    r.stop?.abort(); r.stop = null; r.todo = []; r.bytes = 0; r.state = 'away'; r.next = 0; this.upload = this.upload.filter((u) => u.r !== r);
+    r.stop = null; r.todo = []; r.bytes = 0; r.state = 'away'; r.next = 0; this.upload = this.upload.filter((u) => u.r !== r);
     for (const m of r.meshes) for (const g of m.userData.levels as THREE.BufferGeometry[]) hollow(g); this.note(r, `free ${why}`);
   }
   /** Just before a frame: one finished mesh goes to the GPU without being drawn, so that no doorway has to wait for all of them. */

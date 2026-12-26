@@ -3,7 +3,7 @@
 Status: **pilot klaar voor beoordeling door de eigenaar.** Niet gemerged, niet uitgerold. Vergelijkingsbasis: productie `17eafb0`.
 Alles is omkeerbaar: `?ve=0` toont het oude beeld; `?ve=field`, `?ve=relief`, `?ve=joinery` (of combinaties) tonen losse onderdelen.
 
-Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen en de woonkamer](VIS-02CDE.md) en [herstel, laadtijd en woonkamer D](VIS-02FGH.md).
+Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen en de woonkamer](VIS-02CDE.md), [herstel, laadtijd en woonkamer D](VIS-02FGH.md), en ten slotte [stabilisatie en kamers later laden](VIS-02IJ.md).
 
 ## 1. Diagnose
 

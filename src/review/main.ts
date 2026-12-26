@@ -4,7 +4,7 @@ import '../ui/style.css';
 import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
-import { apply, CONFIGS, LATE, cost, count, dusk, memory, room, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, room, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
 import { placed } from '../studio/variants';
 import { pack, REC } from '../studio/pack';
 import { record } from '../studio/roomBake';
@@ -32,7 +32,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { record, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -91,7 +91,7 @@ function mount() {
   for (const p of SPOTS) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+ en D', () => void run('room')));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+ en D', () => void run('room')), btn('Meting: kamers later laden (D)', () => void runLater()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   body.append(live, tests, parts, study, spots, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
@@ -154,6 +154,21 @@ async function run(kind: Kind) {
     busy = false; label();
     if (current.name !== before.name) sub.textContent += sub.textContent ? '' : `Je staat nu in: ${current.name.toLowerCase()}.`;
   }
+}
+
+/** VIS-02J: living room D made at the start against loaded on the way, in mirrored order. */
+async function runLater() {
+  if (busy) return;
+  busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false'); let hidden = document.hidden; const onHide = () => { hidden = true; }; document.addEventListener('visibilitychange', onHide);
+  try {
+    cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren(); const R: { later: boolean; r: Awaited<ReturnType<typeof walkIn>> }[] = [];
+    for (const [i, l] of [false, false, true, true, false].entries()) { msg.textContent = i ? `Ronde ${i} van 4: ${l ? 'later laden' : 'alles bij de start'}` : 'Opwarmen (telt niet mee)'; sub.textContent = 'Opbouwen en van de laan naar de bibliotheek lopen'; await nap(40); const r = await walkIn(game, CONFIGS.LD, l); if (i) R.push({ later: l, r }); }
+    current = { ...CONFIGS.LD }; const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : '';
+    const m = (l: boolean, k: keyof (typeof R)[0]['r']) => { const v = R.filter((x) => x.later === l).map((x) => x.r[k]); return v.reduce((a, b) => a + b, 0) / v.length; }, result = { soort: 'later', datum: new Date().toISOString(), build: BUILD, probleem: problem, toestel: device(game), rondes: R };
+    (window as unknown as { __result: object }).__result = result; msg.textContent = problem || 'Klaar: woonkamer D, alles bij de start tegen later laden'; sub.textContent = 'Lager is beter. Zwaarste beeld = de grootste hapering tijdens het lopen.';
+    const t = el('table'), h = el('tr'); h.append(el('th'), el('th', '', 'Bij de start'), el('th', '', 'Later laden')); t.append(h); for (const [n, k] of [['Wereld opbouwen (ms)', 'build'], ['Mediaan per beeld (ms)', 'median'], ['P95 (ms)', 'p95'], ['Zwaarste beeld (ms)', 'worst'], ['Beelden met blokken', 'missing']] as const) { const q = el('tr'); q.append(el('td', '', n), el('td', '', f1(m(false, k))), el('td', '', f1(m(true, k)))); t.append(q); } table.replaceChildren(t);
+    const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
+  } catch (e) { fail(e); } finally { cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
 }
 
 const f1 = (n: number) => n.toLocaleString('nl', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

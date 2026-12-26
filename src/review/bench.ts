@@ -82,7 +82,7 @@ export function draw(g: Game) {
 
 export const quality = { low: true };
 /** VIS-02J: living room and library from a file, when somebody is on the way there. Works for the versions that have files. */
-export const LATE = { on: false };
+export const LATE = { on: false, /** take the reflections here instead of from the file (scripts/assets/rooms.mjs makes the file that way) */ live: false };
 for (const [k, f] of Object.entries(studyMaterials)) NAMED.set(k, f);
 for (const k of ['prints', 'rug'] as const) NAMED.set(k, () => picture(k));
 const reflect = async (url: string, prints: boolean) => { showProbe((await Promise.all([useProbe(url), prints && printsLater()]))[0]); };
@@ -112,6 +112,9 @@ export async function apply(g: Game, c: Cfg) {
   if (c.field && g.world!.scene.userData.lightField !== 'ready') throw new Error('het lichtveld kon niet worden geladen');
   await nap(800); // texture atlases
   for (let i = 0; i < 40; i++) priv(g).tick(1 / 30); // light field fades in, doors and lamps settle
+  const file = quality.low && !late(c) && !LATE.live && probeOf(setOf(c));
+  // the file was made in Low; High keeps its own, live picture
+  if (file) try { const t = await useProbe(file); finishLiving(g.renderer, g.world!.scene, CHOICE.living, true); showProbe(t); return; } catch { /* no file: look around in the room itself */ }
   room(g);
 }
 
@@ -200,6 +203,27 @@ export function device(g: Game) {
     screenDpr: devicePixelRatio, gameDpr: r.getPixelRatio(), quality: g.settings.quality, antialias: !!gl.getContextAttributes()?.antialias, shadows: r.shadowMap.enabled,
     textures: r.info.memory.textures, tile: !!getKit().M.tile.defines?.FLW_FIELD,
   };
+}
+
+/** VIS-02J: from the lane to the library in one go, right after the world was built: what loading on the way costs in frames. */
+export interface WalkIn { build: number; median: number; p95: number; worst: number; frames: number; missing: number }
+const WAY = [[90, 20], [90, 72], [90, 88], [84, 88.5], [79, 88.5], [79, 92], [79, 99]];
+export async function walkIn(g: Game, c: Cfg, later: boolean): Promise<WalkIn> {
+  const p = priv(g), was = LATE.on; LATE.on = later; p.player.setPose({ x: 90, y: 0, z: 20, yaw: 0, pitch: 0 }); const t0 = performance.now();
+  try { await apply(g, c); } finally { LATE.on = was; }
+  g.state.open['door.livLib'] = true; g.world!.syncAll();
+  // The graphics card is still busy with what was just built: finish a picture first, that wait belongs to building and not to the walk.
+  const gl = g.renderer.getContext(), px = new Uint8Array(4); for (let i = 0; i < 3; i++) { draw(g); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+  const build = performance.now() - t0, ms: number[] = [], w = g.world!, files = w.scene.userData.roomFiles as { rooms: { seen: boolean; state: string }[] } | undefined; let missing = 0, last = 0, k = 0, d = 0; resume(g);
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); // the first time stamp after long work is an old one
+  await new Promise<void>((done) => {
+    const step = (t: number) => {
+      const dt = last ? t - last : 16; if (last) { ms.push(dt); if (files?.rooms.some((r) => r.seen && r.state !== 'here')) missing++; } last = t; d += 5 * Math.min(0.1, dt / 1000);
+      let a = WAY[k], b = WAY[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (d > L) { d -= L; if (++k > WAY.length - 2) return done(); a = WAY[k]; b = WAY[k + 1]; L = Math.hypot(b[0] - a[0], b[1] - a[1]); }
+      const x = a[0] + (b[0] - a[0]) * d / L, z = a[1] + (b[1] - a[1]) * d / L; p.player.setPose({ x, y: w.col.supportHeight(x, z, p.player.y, 0.42), z, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), pitch: 0 }); requestAnimationFrame(step);
+    }; requestAnimationFrame(step);
+  });
+  pause(g); return { build: Math.round(build), median: median(ms), p95: quantile(ms, 0.95), worst: Math.max(...ms), frames: ms.length, missing };
 }
 
 /** Submitted work at fixed views; ms is the median of five frames forced to finish. */

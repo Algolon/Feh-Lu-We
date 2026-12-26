@@ -12,7 +12,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw
 const p = await b.newPage({ viewport: { width: 320, height: 160 } }), sets = {}, rooms = {}; await p.goto(process.env.REVIEW_URL ?? 'http://localhost:4180/'); await p.waitForFunction(() => window.__bench);
 await p.evaluate(() => __game.start(false));
 for (const c of cfgs) {
-  const L = await p.evaluate(async ([c, chunks]) => { const B = __bench, r = B.record(chunks); await B.apply(B.CONFIGS[c]); const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+  const L = await p.evaluate(async ([c, chunks]) => { const B = __bench, r = B.record(chunks); B.LATE.live = true; await B.apply(B.CONFIGS[c]); const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
     const rooms = r.finish(__game.world).map((x) => ({ ...x, body: b64(x.body) })); return { rooms, probe: /^L/.test(c) ? b64(new Uint8Array(await (await B.probe()).arrayBuffer())) : '' }; }, [c, chunks]);
   sets[c] = {}; if (L.probe) { writeFileSync(new URL(`${c}.png`, dir), Buffer.from(L.probe, 'base64')); console.log(c, 'probe', (L.probe.length * 0.75 / 1024).toFixed(0), 'KB'); }
   for (const { info, body, report } of L.rooms) {
