@@ -54,7 +54,7 @@ Verder: typecontrole schoon, productiebouw geslaagd, 596 van 596 unittests, budg
 
 ## 4. De veertien vragen
 
-1. **Meeste winst per kosten?** Palet en indeling: grootste zichtbare stap, geen kosten tijdens het spelen. Daarna berekend daglicht: één tekenopdracht en één textuur. Daarna scherpte 1,5 met zachte randen: groot, maar wél duur.
+1. **Meeste winst per kosten?** Palet en indeling: grootste zichtbare stap. Kleur kost niets; de extra houtconstructie kost hier wel rekentijd, samen 6% ten opzichte van D. Daarna berekend daglicht: twee tekenopdrachten en één textuur, 2 tot 3% van de tijd. Daarna scherpte 1,5 met zachte randen: groot, maar wél duur.
 2. **Wat maakt het onderscheidend?** De combinatie van Nederlands boerengebint, eigen tegels met dieren van het terrein en het bos dat echt buiten staat. Elk los is bekend, samen niet.
 3. **Behouden, verbeteren, vervangen?** Behouden: bos, haardlicht, kroonluchters, spelvoorwerpen. Verbeteren: houtkleur, stucwerk, boeken. Vervangen: plafonds, vloeren, grote onverdeelde kamers. Volledig in de [audit](VIS-03A-audit.md).
 4. **Wat schaalt?** Berekend licht, kamerbestanden met schets, parametrische families, palet per kamer.
