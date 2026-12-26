@@ -43,9 +43,14 @@ describe('VIS-03D: the sketch of a room', () => {
     for (const id of Object.values(index.sets).flatMap((r) => Object.values(r))) { const f = readFileSync(new URL(`../src/studio/rooms/${id}.lite`, import.meta.url).pathname), l = index.rooms[id].lite!; expect(f.length, id).toBeLessThan(90e3); expect(l.i / 3).toBeLessThanOrEqual(9000); expect(gunzipSync(f).length).toBe(liteBytes(l)); }
   });
   it('keeps the shape and colour of what it stands for', () => {
-    const g = new THREE.SphereGeometry(1, 60, 40).toNonIndexed(), P = g.attributes.position.array, C = new Float32Array(P.length).fill(0.5), box = new THREE.Box3().setFromArray(P as never), s = sketch([{ P, C, tint: new THREE.Color(1, 0.5, 0.2) }], box, 600), o = new THREE.BufferGeometry(); fillSketch(o, s.info, s.body);
+    const g = new THREE.SphereGeometry(1, 60, 40).toNonIndexed(), P = g.attributes.position.array, C = new Float32Array(P.length).fill(0.5), box = new THREE.Box3().setFromArray(P as never), s = sketch([{ P, C, U: g.attributes.uv.array, pic: () => [1, 0.5, 0.2] }], box, 600), o = new THREE.BufferGeometry(); fillSketch(o, s.info, s.body);
     expect(o.index!.count / 3).toBeLessThanOrEqual(600); expect(o.index!.count / 3).toBeGreaterThan(100); const a = o.attributes;
     for (let i = 0; i < a.position.count; i++) { expect(Math.hypot(a.position.getX(i), a.position.getY(i), a.position.getZ(i))).toBeCloseTo(1, 0); expect(a.color.getX(i)).toBeCloseTo(0.5, 1); expect(a.color.getZ(i)).toBeCloseTo(0.1, 1); }
+  });
+  it('covers the floor without gaps, in the colour that lies on top', () => {
+    const P: number[] = [], C: number[] = [], U: number[] = [], strip = (x0: number, x1: number, y: number, c: number) => { for (const [x, z] of [[x0, 0], [x0, 2], [x1, 2], [x0, 0], [x1, 2], [x1, 0]]) { P.push(x, y, z); C.push(c, c, c); U.push(0, 0); } };
+    for (let i = 0; i < 20; i++) strip(i * 0.1, i * 0.1 + 0.095, 0, 0.2); strip(0, 2, 0.012, 0.8); const s = sketch([{ P, C, U, pic: () => [1, 1, 1] }], new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(2, 1, 2))), o = new THREE.BufferGeometry(); fillSketch(o, s.info, s.body);
+    expect(o.index!.count / 3).toBe(50); for (let i = 0; i < o.attributes.color.count; i++) expect(o.attributes.color.getX(i)).toBeCloseTo(0.8, 1);
   });
   it('replaces the blocks as soon as it is there, and makes way for the room', async () => {
     const { room } = await baked(); roomsLater([{ info: room.info, url: 'x', lite: 'y' }]); const start = LATER.start!, t = house(), w = world(t); let open = false;

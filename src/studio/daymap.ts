@@ -45,8 +45,8 @@ function install(w: World, g: GameApi, chunk: string) {
   const uni = { map: { value: null as THREE.Texture | null }, on: { value: new THREE.Vector2() }, gold: { value: 0 }, sun: { value: new THREE.Vector2() }, uTime: FIRE_UNIFORMS.uTime, uMotion: FIRE_UNIFORMS.uMotion }, beam = { ray: { value: new THREE.Vector3() }, how: { value: new THREE.Vector4() } }; let a = 1, b = 1;
   const fresh = () => { const el = FIELD_SUN.elevation, day = ss(el, -3, 18), gold = FIELD_SUN.low * ss(el, 2, 16), blue = ss(el, -10.5, -4) * (1 - day), L = ROOM_LOOK; uni.gold.value = gold; dayLight.k = day; uni.sun.value.set(day * (1 - FIELD_SUN.low), day * FIELD_SUN.low); { const r = THREE.MathUtils.degToRad(Math.max(el, 6)), z = THREE.MathUtils.degToRad(245), low = FIELD_SUN.low, up = ss(el, 1, 12); beam.ray.value.set(-Math.sin(z) / Math.tan(r), -1, Math.cos(z) / Math.tan(r)); beam.how.value.set(1.0, 0.93 - 0.17 * low, 0.8 - 0.36 * low, up * (0.05 + 0.06 * low)); }
     uni.on.value.set(a * (1 - 0.82 * day), b * (1 - 0.84 * day)); // by day a lamp hardly shows, and a fire only just
-    ROOM_TINT.value.set(...([0, 1, 2].map((i) => L.cool[i] + (L.gold[i] - L.cool[i]) * gold + (L.blue[i] - L.cool[i]) * (blue / Math.max(blue + day, 1e-3))) as [number, number, number]), Math.min(1, day + 0.62 * blue));
-    ROOM_DAY.value.set(L.night + (L.ambient - L.night) * day - 0.3 * gold + 0.12 * blue, L.floor - 0.2 * blue - 0.12 * gold, L.window * (1 + 0.25 * gold) * day + 1.5 * blue, 1 - L.lampsAway * day); };
+    const warm = (1 - day) * (1 - blue), sum = Math.max(day + 0.62 * blue + 0.6 * warm, 1e-3), c = [0, 1, 2].map((i) => (day * (L.cool[i] + (L.gold[i] - L.cool[i]) * gold) + 0.62 * blue * L.blue[i] + 0.6 * warm * L.lamp[i]) / sum); ROOM_TINT.value.set(c[0], c[1], c[2], Math.min(1, sum));
+    ROOM_DAY.value.set(L.night + (L.ambient - L.night) * day - 0.3 * gold - 0.28 * blue, L.floor - 0.2 * blue - 0.12 * gold + 0.1 * warm, L.window * (1 + 0.25 * gold) * day + 1.5 * blue, 1 - L.lampsAway * day); };
   w.onSync(() => { a = g.state.lit['lamp.livingFloor'] ?? true ? 1 : 0; b = g.state.lit['fire.living'] ?? true ? 1 : 0; }); w.onUpdate(fresh); fresh();
   const undo = w.dispose.bind(w); w.dispose = () => { ROOM_DAY.value.set(1, 1, 0, 1); ROOM_TINT.value.set(1, 1, 1, 0); undo(); };
   if (!IMG) return;
@@ -56,7 +56,7 @@ function install(w: World, g: GameApi, chunk: string) {
   const m = w.material(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: `uniform sampler2D map; uniform vec2 on, sun; uniform float uTime, uMotion, gold; varying vec2 vU; void main(){ vec4 t=texture2D(map,vU)*2.0;
-  float a=mix(1.0,1.0+(t.r-1.0)*(t.r>1.0?1.7:1.15),on.x), b=mix(1.0,1.0+(t.g-1.0)*(t.g>1.0?1.6:1.0),on.y), d=1.0+(t.b-1.0)*sun.x+(t.a-1.0)*sun.y*(t.a>1.0?1.25:1.1);
+  float a=mix(1.0,1.0+(t.r-1.0)*(t.r>1.0?2.0:1.15),on.x), b=mix(1.0,1.0+(t.g-1.0)*(t.g>1.0?2.0:1.0),on.y), d=1.0+(t.b-1.0)*sun.x+(t.a-1.0)*sun.y*(t.a>1.0?1.25:1.1);
   float q=uTime*uMotion, f=sin(q*7.3)*0.5+sin(q*11.9+1.3)*0.3+sin(q*3.1+0.4)*0.6; b=1.0+(b-1.0)*(1.0+0.055*f*uMotion); // the wall answers the flame
   float leaf=sin(vU.x*410.0+q*0.9)*sin(vU.y*370.0-q*0.7)+0.6*sin(vU.x*190.0-vU.y*230.0+q*0.43); d*=1.0-smoothstep(1.55,1.9,d)*0.09*(1.0+leaf)*0.8; // and the sun comes past the trees
   vec3 k=a<1.0?vec3(a):pow(vec3(a),vec3(1.12,1.0,0.8)); k*=b<1.0?vec3(b):pow(vec3(b),vec3(1.2,0.95,0.7));
@@ -72,7 +72,7 @@ function install(w: World, g: GameApi, chunk: string) {
   const air = new THREE.Mesh(bg, bm); air.frustumCulled = false; air.userData.chunk = chunk; air.userData.static = true; air.userData.noCull = true; air.userData.lampmap = true; air.renderOrder = 3; air.castShadow = false; w.scene.add(air); w.onUpdate(() => { bm.visible = beam.how.value.w > 0.001; });
 }
 /** The look by day: room light as a whole, how dark it is far from a window, how much it gains near one, how far lamps step back. */
-export const ROOM_LOOK = { night: 0.6, ambient: 1.45, floor: 0.9, window: 1.2, lampsAway: 0.76, /** colour of the light from outside: at noon, in the last sun, just after it */ cool: [0.93, 1.0, 1.19], gold: [1.08, 1.0, 0.9], blue: [0.72, 0.94, 1.42] };
+export const ROOM_LOOK = { night: 0.9, ambient: 1.45, floor: 0.9, window: 1.2, lampsAway: 0.76, /** colour of the light from outside: at noon, in the last sun, just after it, and by lamplight */ cool: [0.93, 1.0, 1.19], gold: [1.08, 1.0, 0.9], blue: [0.72, 0.94, 1.42], lamp: [1.22, 1.0, 0.72] };
 
 // ------------------------------------------------------------------------------------------------------ made beforehand
 export function bakeDay(scene: THREE.Scene): Uint8Array {
