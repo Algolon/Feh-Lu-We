@@ -197,7 +197,7 @@ export function woodPart(woodMat: () => THREE.Material) {
     const tint = Math.min(1.5, Math.max(0.55, Math.sqrt(lum / MEAN[wood]))); // the author's lighter/darker choice survives, the hue comes from the species
     const w2 = Math.min(d[(thin + 1) % 3], d[(thin + 2) % 3]);
     // a third of the author's own hue comes along too: rooms keep their character instead of all turning the same brown
-    const h = HUE[wood], k = lum || 1, mixH = (c: number, r: number) => tint * Math.pow(Math.max(0.05, c / k) / r, 0.4);
-    return { mat: woodMat(), geo: cutFromBoard(geo, sc, wood, serial++, wood === 'oak' && w2 > 0.22 && serial % 2 === 0), color: new THREE.Color(mixH(col.r, h[0]), mixH(col.g, h[1]), mixH(col.b, h[2])) };
+    const h = HUE[wood], k = lum || 1, mixH = (c: number, r: number) => tint * Math.pow(Math.max(0.05, c / k) / r, (geo.userData.hue as number | undefined) ?? 0.4);
+    return { mat: woodMat(), geo: cutFromBoard(geo, sc, wood, serial++, wood === 'oak' && (!!geo.userData.quarter || (w2 > 0.22 && serial % 2 === 0))), color: new THREE.Color(mixH(col.r, h[0]), mixH(col.g, h[1]), mixH(col.b, h[2])) };
   };
 }

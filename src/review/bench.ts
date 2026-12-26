@@ -12,6 +12,8 @@ import { loadForged } from '../studio/forged';
 import { loadPack } from '../studio/pack';
 import { loadWood } from '../studio/wood';
 import { loadLamps } from '../studio/lampmap';
+import { loadHeerd, heerdLater } from '../studio/heerdArt';
+import { loadDay } from '../studio/daymap';
 import { loadPrints, printsLater } from '../studio/prints';
 import { NAMED, roomsLater } from '../world/roomFiles';
 import { probeOf, roomsOf } from '../studio/roomPilot';
@@ -39,9 +41,13 @@ export const CONFIGS = {
   LP: { ...PILOT, name: 'Woonkamer B+ (lamplicht met schaduw)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'B', lamps: true, q: 0.4 } },
   LC: { ...PILOT, name: 'Woonkamer C (kwaliteitsgrens)', study: { material: 'C', armchair: 'C', bookcase: 'C', newel: 'C', living: 'C', q: 1 } },
   LD: { ...PILOT, name: 'Woonkamer D (een plek die herinnert)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'D', lamps: true, q: 0.4 } },
+  LE: { ...PILOT, name: 'Woonkamer E (de heerd)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E', q: 0.4 } },
   X1: { ...PILOT, name: 'Indeling 1: haardkring', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X1', q: 0.4 } },
   X2: { ...PILOT, name: 'Indeling 2: tegenover elkaar', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X2', q: 0.4 } },
   X4: { ...PILOT, name: 'Indeling 4: haardkring en lange tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X4', q: 0.4 } },
+  X5: { ...PILOT, name: 'Studie E1: gebint langs de as', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X5', q: 0.4 } },
+  X6: { ...PILOT, name: 'Studie E2: gebint dwars', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X6', q: 0.4 } },
+  X7: { ...PILOT, name: 'Studie E3: wand met opening', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X7', q: 0.4 } },
   X3: { ...PILOT, name: 'Indeling 3: grote tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X3', q: 0.4 } },
 } satisfies Record<string, Cfg>;
 export type CfgId = keyof typeof CONFIGS;
@@ -85,7 +91,7 @@ export const quality = { low: true };
 export const LATE = { on: false, /** take the reflections here instead of from the file (scripts/assets/rooms.mjs makes the file that way) */ live: false };
 for (const [k, f] of Object.entries(studyMaterials)) NAMED.set(k, f);
 for (const k of ['prints', 'rug'] as const) NAMED.set(k, () => picture(k));
-const reflect = async (url: string, prints: boolean) => { showProbe((await Promise.all([useProbe(url), prints && printsLater()]))[0]); };
+const reflect = async (url: string, prints: boolean, own: boolean) => { showProbe((await Promise.all([useProbe(url), prints && printsLater(), own && heerdLater()]))[0]); };
 const setOf = (c: Cfg) => (Object.keys(CONFIGS) as CfgId[]).find((k) => CONFIGS[k].name === c.name) ?? '';
 const late = (c: Cfg) => LATE.on && roomsOf(setOf(c)).length > 0;
 export const CURRENT: { cfg: Cfg } = { cfg: CONFIGS.A };
@@ -95,11 +101,11 @@ export function select(c: Cfg) {
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
   Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', lamps: false, q: 1, low: quality.low }, c.study);
   if (late(c)) showProbe(null);
-  roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, CHOICE.living === 'D') } : r)) : []);
+  roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, CHOICE.living === 'D' || CHOICE.living === 'E', CHOICE.living === 'E') } : r)) : []);
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), s.living === 'D' && !late(c) && loadPrints(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), (s.living === 'D' || s.living === 'E') && !late(c) && loadPrints(), s.living === 'E' && !late(c) && loadHeerd(), s.living === 'E' && loadDay(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);

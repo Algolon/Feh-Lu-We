@@ -182,6 +182,7 @@ export function addEnvironment(w: World, lightingReview = REVIEW === 'lighting')
         if (STUDY.livingOwn) { // review build, variant D: from a lit room the evening garden is darker than for who walks in it
           const out = 1 - 0.55 * k * evening; hemi.intensity *= out; for (const c of [uni.uZenith.value, uni.uHorizon.value, uni.uCloudLight.value, uni.uCloudShade.value, fog.color] as THREE.Color[]) c.multiplyScalar(out);
         }
+        if (STUDY.day) { const out = 1 + 0.65 * k * (1 - evening); for (const c of [uni.uZenith.value, uni.uHorizon.value, uni.uCloudLight.value, uni.uCloudShade.value, fog.color] as THREE.Color[]) c.multiplyScalar(1 + (out - 1) * 0.5); hemi.intensity *= out; sun.intensity *= 1 + 0.35 * k * (1 - evening); } // variant E: from a room, the day outside is bright
         setFieldLight(inSky, inGround, elevation);
         const n = HAZE.open[0] + (HAZE.wood[0] - HAZE.open[0]) * woodland;
         const far = HAZE.open[1] + (HAZE.wood[1] - HAZE.open[1]) * woodland;

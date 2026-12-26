@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { sourceHash } from './room-sources.mjs';
-const cfgs = (process.argv[2] ?? 'B,LP,LD').split(','), chunks = (process.argv[3] ?? 'mLiv,mLib').split(','), dir = process.argv[4] ? new URL(`file://${process.argv[4]}/`) : new URL('../../src/studio/rooms/', import.meta.url);
+const cfgs = (process.argv[2] ?? 'B,LP,LD,LE').split(','), chunks = (process.argv[3] ?? 'mLiv,mLib').split(','), dir = process.argv[4] ? new URL(`file://${process.argv[4]}/`) : new URL('../../src/studio/rooms/', import.meta.url);
 mkdirSync(dir, { recursive: true }); for (const f of readdirSync(dir)) if (/\.(room|png)$/.test(f)) rmSync(new URL(f, dir));
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 320, height: 160 } }), sets = {}, rooms = {}; await p.goto(process.env.REVIEW_URL ?? 'http://localhost:4180/'); await p.waitForFunction(() => window.__bench);

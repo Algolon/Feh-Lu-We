@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import type { World } from '../interactions/world';
 import { LEAN, VE } from '../core/artflags';
+import { STUDY } from '../core/study';
 
 export interface FieldBox { x0: number; y0: number; z0: number; nx: number; ny: number; nz: number; dx: number; dy: number; dz: number }
 /** Plan metres; must equal scripts/lightfield/regions.mjs (unit-tested). */
@@ -27,6 +28,11 @@ const EDGE = 3; // m: fade to identity at the sides of the box
 /** The only daylight into the foyer comes through the front door: it follows the door leaf. */
 export const FOYER = { x0: 86.4, x1: 93.6, z0: 76.9, z1: 84.1, y1: 3.1 };
 
+/** VIS-03C, review build only (STUDY.day): daylight inside one room, relative to the rest of the house.
+ *  x: level, y: share of it far from a window, z: extra near one, w: what lamps and fire still add. */
+export const ROOM_DAY = { value: new THREE.Vector4(1, 1, 0, 1) };
+export const FIELD_SUN = { elevation: 47, /** 0 = 47°, 1 = 24° and lower */ low: 0 };
+
 const blank = new THREE.Data3DTexture(new Uint8Array([176, 255, 255, 255]), 1, 1, 1);
 blank.needsUpdate = true;
 const U = {
@@ -34,6 +40,7 @@ const U = {
   flwFieldK: { value: new THREE.Vector4(0, 0, 0, 0) }, // x: on (0..1), y: front door open (0..1), z: 47° → 24° mix
   flwInSky: { value: new THREE.Color(0, 0, 0) }, // indoor fill (colour × intensity) facing up / down
   flwInGround: { value: new THREE.Color(0, 0, 0) },
+  flwDay: ROOM_DAY,
 };
 
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -44,7 +51,10 @@ uniform highp sampler3D flwFieldMap;
 uniform vec4 flwFieldK;
 uniform vec3 flwInSky, flwInGround;
 vec3 flwN = vec3(0.0, 1.0, 0.0);
-float flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
+#ifdef FLW_DAY
+uniform vec4 flwDay;
+#endif
+vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
 vec3 flwFieldAt(vec3 p) {
   vec3 q = vec3(p.x - ${f(b.x0)}, -p.z - ${f(b.z0)}, p.y - ${f(b.y0)});
@@ -66,10 +76,18 @@ void flwFieldInit(vec3 p) {
   vec3 l = flwFieldAt(p + flwN * 0.2);
   flwAo = 0.24 + 0.76 * pow(l.x, 1.3); flwSkyW = l.y; flwSun = l.z;
   flwPt = mix(1.0, flwAo, 0.8);
+#ifdef FLW_DAY
+  { vec3 a = step(vec3(72.3, 0.0, -94.05), p) * step(p, vec3(85.02, 3.3, -80.3)); float r = a.x * a.y * a.z;
+    float d = clamp((1.0 - flwDay.w) * 1.5, 0.0, 1.0); // daylight is cooler than what a house at night is lit by
+    flwRoom = mix(vec3(1.0), flwDay.x * mix(1.0, flwDay.y + flwDay.z * flwSkyW, d) * mix(vec3(1.0), vec3(0.93, 1.0, 1.19), d), r); flwSunIn = 1.0 - 0.7 * d * r; flwLime = mix(vec3(1.0), vec3(0.96, 1.06, 1.36), d * r); flwPt *= mix(1.0, flwDay.w, r); }
+#endif
 #ifdef USE_SHADOWMAP
   flwSun = smoothstep(0.0, 0.3, flwSun); // the shadow map owns the crisp edge; the field only closes leaks
 #endif
   flwSun *= 1.0 + 2.2 * (1.0 - flwSkyW); // an eye used to the room sees a sun patch far brighter; exactly 1 outdoors
+#ifdef FLW_DAY
+  flwSun *= flwSunIn; // this room draws its own, sharp ones (studio/daymap.ts)
+#endif
 }
 #endif
 `;
@@ -93,7 +111,7 @@ function installChunks(box: FieldBox) {
   patch('lights_fragment_begin', 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );',
     on(`float flwUp = 0.5 * dot(geometryNormal, hemisphereLights[ i ].direction) + 0.5;
 // a ceiling near an open door sees the lit floor below it, not the dark soil outside: it leaves the indoor light last
-irradiance = flwAo * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));`));
+irradiance = flwAo * flwRoom * mix(flwLime, vec3(1.0), smoothstep(0.0, 0.5, flwUp)) * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));`));
 }
 
 let undo: (() => void)[] = [];
@@ -103,7 +121,7 @@ function attach(m: THREE.Material, foyer: boolean) {
   const mm = m as THREE.Material & { defines?: Record<string, unknown> };
   if (mm.defines?.FLW_FIELD) return;
   const old = mm.defines, before = m.onBeforeCompile, beforeKey = m.customProgramCacheKey, key = beforeKey.call(m);
-  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}) };
+  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}), ...(STUDY.day ? { FLW_DAY: 1 } : {}) };
   // some materials outlive the world: hand them back as they were, so a rebuilt world decides for itself
   undo.push(() => { mm.defines = old; m.onBeforeCompile = before; m.customProgramCacheKey = beforeKey; m.needsUpdate = true; });
   m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); Object.assign(sh.uniforms, U); };
@@ -128,6 +146,7 @@ export function fieldAuthority(x: number, y: number, z: number): number {
 /** Hand the environment's indoor fill and the sun elevation to the shader. Called by env.ts every frame. */
 export function setFieldLight(inSky: THREE.Color, inGround: THREE.Color, elevation: number) {
   U.flwInSky.value.copy(inSky); U.flwInGround.value.copy(inGround);
+  FIELD_SUN.elevation = elevation; FIELD_SUN.low = 1 - THREE.MathUtils.clamp((elevation - 24) / (47 - 24), 0, 1);
   U.flwFieldK.value.z = 1 - THREE.MathUtils.clamp((elevation - 24) / (47 - 24), 0, 1);
 }
 

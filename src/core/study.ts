@@ -19,7 +19,9 @@ export const STUDY: {
   livingOwn: boolean;
   /** VIS-02H: return true when the study built the living room's surround, firebox and hearth (same footprint, shelf and mantel slots); gets back the flames to show and hide. */
   hearth: ((w: World, g: GameApi, c: Ctx, sh: ContactShadows, o: { x: number; z: number; y: number; facing: number; ceil: number; chunk: string }) => THREE.Object3D) | null;
-} = { part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
+  /** VIS-03C: this version knows the living room's daylight (world/lightField.ts ROOM_DAY). */
+  day: boolean;
+} = { day: false, part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
 
 /**
  * VIS-02J: rooms whose merged shapes come from a file when somebody is on the way there (world/roomFiles.ts). Empty in the

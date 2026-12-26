@@ -39,7 +39,7 @@ export function lampLight(w: World, g: GameApi, chunk: string, id: 'B' | 'D') {
 
 // ------------------------------------------------------------------------------------------------------ making it (offline)
 /** Any-hit rays through a box tree of the room's own triangles. */
-function tree(tri: Float32Array) {
+export function tree(tri: Float32Array) {
   const n = tri.length / 9, ord = Uint32Array.from({ length: n }, (_, i) => i), cen = new Float32Array(n * 3), nodes: number[][] = []; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) cen[i * 3 + k] = (tri[i * 9 + k] + tri[i * 9 + 3 + k] + tri[i * 9 + 6 + k]) / 3;
   const build = (a: number, b: number): number => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], cl = [1e9, 1e9, 1e9], ch = [-1e9, -1e9, -1e9]; for (let i = a; i < b; i++) for (let k = 0; k < 3; k++) { const o = ord[i], c = cen[o * 3 + k]; cl[k] = Math.min(cl[k], c); ch[k] = Math.max(ch[k], c); for (let v = 0; v < 3; v++) { const q = tri[o * 9 + v * 3 + k]; lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); } }
     const id = nodes.length; nodes.push([...lo, ...hi, a, b, -1, -1]); const ext = [0, 1, 2].map((k) => ch[k] - cl[k]), ax = ext.indexOf(Math.max(...ext)); if (b - a <= 4 || ext[ax] < 1e-6) return id; const mid = (a + b) >> 1; ord.subarray(a, b).sort((p, q) => cen[p * 3 + ax] - cen[q * 3 + ax]); const l = build(a, mid), r = build(mid, b); nodes[id][8] = l; nodes[id][9] = r; return id; }; build(0, n);
