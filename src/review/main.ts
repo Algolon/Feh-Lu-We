@@ -4,7 +4,7 @@ import '../ui/style.css';
 import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
-import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, room, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, room, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, ROOM_SPOTS, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
 import { placed } from '../studio/variants';
 import { pack, REC } from '../studio/pack';
 import { record } from '../studio/roomBake';
@@ -15,17 +15,21 @@ import { drawPrints, drawRug } from '../studio/prints';
 import { drawHeerd } from '../studio/heerdArt';
 import { bakeDay, ROOM_LOOK } from '../studio/daymap';
 
-type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
+type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; /** anti-aliasing and pixels per screen point, apart from the game's own two qualities; undefined = as the game does */ aa?: boolean; dpr?: number; sweep?: { stage: number; rows: Row[]; at: number }; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
 const memo: Memo = { quality: 'low', cfg: 'B' };
 try { Object.assign(memo, JSON.parse(window.name || '{}')); } catch { /* a fresh tab */ }
 if (!(memo.cfg in CONFIGS)) memo.cfg = 'B';
-{ const q = new URLSearchParams(location.search), v = q.get('v'); if (v && v in CONFIGS) memo.cfg = v as CfgId; if (q.get('rooms') === 'later') memo.later = true; if (q.get('q') === 'high') memo.quality = 'high'; }
+{ const q = new URLSearchParams(location.search), v = q.get('v'); if (v && v in CONFIGS) memo.cfg = v as CfgId; if (q.get('rooms') === 'later') memo.later = true; if (q.get('q') === 'high') memo.quality = 'high'; if (q.has('aa')) memo.aa = q.get('aa') === '1'; if (q.has('dpr')) memo.dpr = +q.get('dpr')! || undefined; }
 quality.low = memo.quality === 'low'; LATE.on = !!memo.later;
 const remember = () => { window.name = JSON.stringify(memo); };
 
 storage.set(SETTINGS_KEY, JSON.stringify({ quality: memo.quality, muted: true })); // before the renderer: anti-aliasing is fixed at creation
 storage.remove(SAVE_KEY);
-const game = new Game(document.getElementById('game') as HTMLCanvasElement);
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+// anti-aliasing belongs to the drawing surface: made here first, the game then gets the same one
+if (memo.aa !== undefined) canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: memo.aa, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false });
+const game = new Game(canvas);
+{ const own = game.resize.bind(game); game.resize = () => { if (memo.dpr) game.renderer.setPixelRatio(memo.dpr); own(); }; if (memo.dpr) game.resize(); }
 if (game.settings.quality !== memo.quality) { game.settings.quality = memo.quality; game.applyQuality(); } // no storage: High without AA
 game.settings.muted = true;
 const s = (game.state = defaultState());
@@ -44,7 +48,7 @@ let busy = false;
 // ---------------------------------------------------------------- start card
 const start = document.getElementById('start')!;
 const card = el('div', 'card');
-card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: huidige versie, pilot en nieuwe woonkamer naast elkaar'));
+card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: de woonkamer in de versies A, B+, D en E'));
 const go = el('button', 'btn primary', 'Meting starten'), play = el('button', 'btn', 'Eerst rondlopen');
 const row = el('div', 'row'); row.append(go, play);
 card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing uit en laat dit scherm open. De meting duurt een paar minuten; je hoeft niets te doen.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
@@ -59,10 +63,11 @@ const begin = async (measure: boolean) => {
     void game.audio.unlock().catch(() => {});
     await game.start(false);
     mount(); busy = false;
-    if (measure) await run('quick');
+    if (memo.sweep) await sweep(); else if (measure) await run('room');
   } catch (e) { busy = false; fail(e); }
 };
-go.onclick = () => begin(true); play.onclick = () => begin(false);
+go.onclick = () => begin(true); if (memo.sweep) queueMicrotask(() => void begin(false)); // the quality test goes on after a reload
+ play.onclick = () => begin(false);
 const fail = (e: unknown) => { console.error(e); say(`Er ging iets mis: ${e instanceof Error ? e.message : e}`); };
 
 // ---------------------------------------------------------------- panel
@@ -87,15 +92,19 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['MB', 'MC', 'GB', 'GC', 'N', 'LB', 'LP', 'LD', 'LE', 'LC'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
-  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+ en D)')); parts.append(l); }
+  for (const id of ['A', 'LP', 'LD', 'LE', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D en E)')); parts.append(l); }
   const spots = el('div', 'rv-row');
-  for (const p of SPOTS) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
+  for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
+  const light = el('div', 'rv-row'); for (const [t, v] of [['Dag', 0], ['Schemering', 0.4], ['Avond', 1]] as const) light.append(btn(t, () => { dusk(game, v); draw(game); log.reset(); }));
+  const reload = (f: () => void) => () => { f(); memo.pose = game.player.pose(); remember(); location.reload(); };
+  const sharp = el('div', 'rv-row'); sharp.append(btn(memo.aa ?? memo.quality === 'high' ? 'Randen verzachten: aan' : 'Randen verzachten: uit', reload(() => { memo.aa = !(memo.aa ?? memo.quality === 'high'); })));
+  for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+ en D', () => void run('room')), btn('Meting: kamers later laden (D)', () => void runLater()));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, B+, D en E', () => void run('room')), btn('Meting: beeldkwaliteit (E)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
-  body.append(live, tests, parts, study, spots, more);
+  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
   panel.append(top, body); app.append(panel, cover); label(); setInterval(paint, 1000);
 }
@@ -109,7 +118,7 @@ const now = () => { const i = game.renderer.info.render, f = summary(log.get(300
 function paint() {
   if (!panel.classList.contains('open') || busy) return;
   const n = now();
-  live.textContent = `${n.fps} FPS   mediaan ${n.median} ms   P95 ${n.p95} ms\n${n.calls} draw calls   ${n.triangles.toLocaleString('nl')} driehoeken\n${n.resolution}   DPR ${n.gameDpr} (scherm ${n.screenDpr})   ${n.quality === 'low' ? 'laag' : 'hoog'}`;
+  live.textContent = `${n.fps} FPS   mediaan ${n.median} ms   P95 ${n.p95} ms\n${n.calls} draw calls   ${n.triangles.toLocaleString('nl')} driehoeken\n${n.resolution}   DPR ${n.gameDpr} (scherm ${n.screenDpr})   ${n.quality === 'low' ? 'laag' : 'hoog'}   randen ${n.antialias ? 'zacht' : 'hard'}`;
 }
 const change = async (c: Cfg) => {
   if (busy) return;
@@ -127,7 +136,7 @@ const PLANS: Record<Kind, CfgId[]> = {
   quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
   study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
-  room: ['A', 'LP', 'LD', 'LP', 'A'],
+  room: ['A', 'LP', 'LD', 'LE', 'LE', 'LD', 'LP', 'A'],
 };
 async function run(kind: Kind) {
   if (busy) return;
@@ -173,12 +182,34 @@ async function runLater() {
   } catch (e) { fail(e); } finally { cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
 }
 
+/** VIS-03D: what more pixels, soft edges and real shadows cost this device in living room E. Soft edges need a new drawing surface, so the test reloads itself twice. */
+const STAGES = [{ aa: false, quality: 'low' }, { aa: true, quality: 'low' }, { aa: true, quality: 'high' }] as const, SHARP = [1, 1.25, 1.5, 2, 1];
+type Row = { aa: boolean; schaduw: boolean; dpr: number; plekken: Cost[]; route?: Frames };
+function startSweep() { memo.sweep = { stage: 0, rows: [], at: Date.now() }; Object.assign(memo, STAGES[0], { cfg: 'LE', dpr: undefined, pose: undefined }); remember(); location.reload(); }
+async function sweep() {
+  busy = true; const S = memo.sweep!, st = STAGES[S.stage], size0 = innerWidth; let hidden = document.hidden; const onHide = () => { hidden = true; }; document.addEventListener('visibilitychange', onHide);
+  try {
+    cover.hidden = false; cover.classList.add('thin'); msg.textContent = 'Wereld opbouwen'; await nap(40); await apply(game, CONFIGS.LE); current = { ...CONFIGS.LE };
+    for (const [i, d] of SHARP.entries()) { memo.dpr = d; game.resize(); const row: Row = { aa: st.aa, schaduw: st.quality === 'high', dpr: d, plekken: [] };
+      for (const p of [SPOTS[0], SPOTS[3], ROOM_SPOTS[0]]) { msg.textContent = `Deel ${S.stage + 1} van 3: ${st.aa ? 'zachte' : 'harde'} randen${st.quality === 'high' ? ' en schaduwen' : ''}, scherpte ${d.toLocaleString('nl')}`; sub.textContent = p.name; await nap(20); row.plekken.push(await cost(game, p, 160, 5)); }
+      if (i === 2 || i === 3) { sub.textContent = 'Vaste route'; row.route = await route(game, log); } S.rows.push(row); }
+    if (hidden || innerWidth !== size0) throw new Error('het scherm was even weg of is gedraaid; begin opnieuw met Meting: beeldkwaliteit');
+    if (S.stage < STAGES.length - 1) { S.stage++; Object.assign(memo, STAGES[S.stage], { dpr: undefined }); remember(); location.reload(); return; }
+    const rows = S.rows, at = S.at; memo.sweep = undefined; memo.dpr = undefined; remember();
+    const result = { soort: 'beeldkwaliteit', datum: new Date().toISOString(), build: BUILD, seconden: Math.round((Date.now() - at) / 1000), toestel: device(game), rijen: rows };
+    (window as unknown as { __result: object }).__result = result; msg.textContent = 'Klaar: wat scherpte, zachte randen en schaduwen kosten in woonkamer E'; sub.textContent = 'Rekentijd per beeld in ms. Onder 16,7 ms is 60 beelden per seconde haalbaar. De laatste regel per deel is de controle: gelijk aan de eerste betekent een rustige meting.';
+    const t = el('table'), h = el('tr'); h.append(...['Stand', 'Scherpte', SPOTS[0].name, SPOTS[3].name, ROOM_SPOTS[0].name, 'FPS route', 'P95'].map((x) => el('th', '', x))); t.append(h);
+    for (const r of rows) { const q = el('tr'); q.append(el('td', '', r.schaduw ? 'zacht + schaduw' : r.aa ? 'zacht' : 'hard'), el('td', '', r.dpr.toLocaleString('nl')), ...r.plekken.map((p) => el('td', '', f1(p.ms))), el('td', '', r.route ? f1(r.route.fps) : ''), el('td', '', r.route ? f1(r.route.p95) : '')); t.append(q); } table.replaceChildren(t);
+    const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
+  } catch (e) { memo.sweep = undefined; remember(); fail(e); } finally { cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
+}
+
 const f1 = (n: number) => n.toLocaleString('nl', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function report(kind: string, runs: Run[], problem: string, seconds: number) {
   const ids = [...new Set(runs.map((r) => r.cfg))];
   const mean = (id: CfgId, k: number) => { const m = runs.filter((r) => r.cfg === id).map((r) => r.costs[k].ms); return m.reduce((a, b) => a + b, 0) / m.length; };
   const total = (id: CfgId) => SPOTS.reduce((t, _, k) => t + mean(id, k), 0) / SPOTS.length;
-  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LP' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
+  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LE' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
   const drift = sum(as[as.length - 1]) / sum(as[0]) - 1; // the same version, first and last: heat and noise
   const result = { soort: kind, datum: new Date().toISOString(), build: BUILD, seconden: seconds, probleem: problem, verloop: +drift.toFixed(3), toestel: device(game), rondes: runs.map((r) => ({ versie: r.cfg, naam: CONFIGS[r.cfg].name, route: r.route, plekken: r.costs.map((c) => ({ ...c, ms: +c.ms.toFixed(2), min: +c.min.toFixed(2), submit: +c.submit.toFixed(2) })) })) };
   (window as unknown as { __result: object }).__result = result;

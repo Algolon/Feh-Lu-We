@@ -26,7 +26,8 @@ export function post(h: number, s: number, seed: number): Piece[] {
 }
 /** A grown piece of timber along a curve in the plane of `a`, `b`; w across that plane, t in it. */
 export function brace(A: [number, number], C: [number, number], B: [number, number], w: number, t: number): THREE.BufferGeometry {
-  const n = 7, cv = new THREE.QuadraticBezierCurve(new THREE.Vector2(...A), new THREE.Vector2(...C), new THREE.Vector2(...B)), pos: number[] = [], nor: number[] = [], ix: number[] = [], add = (p: number[][], q: number[][]) => { for (let i = 0; i <= n; i++) for (const [l, m] of [[p[i], q[i]]]) { pos.push(...l, ...m); } };
+  // both ends run on into post and beam (tenons): cut blunt they would show under the beam
+  const n = 7, cv = new THREE.QuadraticBezierCurve(new THREE.Vector2(A[0] - 0.075, A[1] - 0.05), new THREE.Vector2(...C), new THREE.Vector2(B[0] + 0.05, B[1] + 0.08)), pos: number[] = [], nor: number[] = [], ix: number[] = [], add = (p: number[][], q: number[][]) => { for (let i = 0; i <= n; i++) for (const [l, m] of [[p[i], q[i]]]) { pos.push(...l, ...m); } };
   const pts = Array.from({ length: n + 1 }, (_, i) => { const u = i / n, p = cv.getPoint(u), d = cv.getTangent(u), k = t / 2 * (1 + 0.22 * Math.sin(Math.PI * u)); return { p, nx: -d.y, ny: d.x, k }; });
   const side = (f: (q: (typeof pts)[number]) => number[], g: (q: (typeof pts)[number]) => number[], nn: (q: (typeof pts)[number]) => number[]) => { const b = pos.length / 3; add(pts.map(f), pts.map(g)); for (const q of pts) { const m = nn(q); nor.push(...m, ...m); } for (let i = 0; i < n; i++) { const a = b + i * 2, P = (j: number) => new V3(pos[j * 3], pos[j * 3 + 1], pos[j * 3 + 2]), N = new V3(nor[a * 3], nor[a * 3 + 1], nor[a * 3 + 2]), up = P(a + 1).sub(P(a)).cross(P(a + 3).sub(P(a))).dot(N) > 0; if (up) ix.push(a, a + 1, a + 3, a, a + 3, a + 2); else ix.push(a, a + 3, a + 1, a, a + 2, a + 3); } };
   const c = (s: number, z: number) => (q: (typeof pts)[number]) => [q.p.x + s * q.nx * q.k, q.p.y + s * q.ny * q.k, z * w / 2];
@@ -45,12 +46,13 @@ export function anchorBeam(span: number, y: number, h: number, w: number, postW:
   return P;
 }
 /** Boards laid for the eye: long, narrow, each cut from another tree, lighter and rounder where people walk. x0…x1 along the grain, z0…z1 across (three.js z). */
+/* No open joints: a dark edge that fades over 13 mm. A 4 mm slit is thinner than a pixel three metres away and turns into a dotted line that crawls when the player moves. */
 export function boards(x0: number, x1: number, z0: number, z1: number, seed: number, worn: (x: number, z: number) => number, color: Col = OAK.board): Piece[] {
   const r = rng(seed), P: Piece[] = []; let z = z0;
   while (z < z1 - 0.02) { let w = 0.15 + 0.09 * r(); if (z1 - z - w < 0.1) w = z1 - z; let x = x0 - r() * 2.6;
-    while (x < x1 - 0.01) { const l = 2.6 + 2.3 * r(), a = Math.max(x0, x), b = Math.min(x1, x + l); x += l; if (b - a < 0.05) continue; const n = Math.max(1, Math.round((b - a) / 0.9)), gp = 0.0022, e = 0.006, tone = 0.86 + 0.26 * r(), warm = r();
-      const g = patch((u, v, o) => o.set(lerp(a + gp, b - gp, u), 0, lerp(z + gp, z + w - gp, v)), 0, 0, { us: [0, ...(b - a > 0.2 ? [0.008 / (b - a)] : []), ...Array.from({ length: n - 1 }, (_, i) => (i + 1) / n), ...(b - a > 0.2 ? [1 - 0.008 / (b - a)] : []), 1], vs: [0, e / w, 1 - e / w, 1], dir: [0, 1, 0] });
-      const zz = z, ww = w; P.push(timber(shade(g, (px, _y, pz) => tone * (1 + 0.17 * worn(px, pz)) * (Math.min(pz - zz, zz + ww - pz, px - a, b - px) < 0.0035 ? 0.42 : 1)), new THREE.Color(color).lerp(new THREE.Color(warm > 0.75 ? '#8a6f52' : warm < 0.2 ? '#7f7a6d' : color), 0.6), 0)); P[P.length - 1].g.userData.quarter = true; }
+    while (x < x1 - 0.01) { const l = 2.6 + 2.3 * r(), a = Math.max(x0, x), b = Math.min(x1, x + l); x += l; if (b - a < 0.05) continue; const n = Math.max(1, Math.round((b - a) / 0.9)), gp = 0, e = 0.013, tone = 0.86 + 0.26 * r(), warm = r();
+      const g = patch((u, v, o) => o.set(lerp(a + gp, b - gp, u), 0, lerp(z + gp, z + w - gp, v)), 0, 0, { us: [0, ...(b - a > 0.2 ? [0.013 / (b - a)] : []), ...Array.from({ length: n - 1 }, (_, i) => (i + 1) / n), ...(b - a > 0.2 ? [1 - 0.013 / (b - a)] : []), 1], vs: [0, e / w, 1 - e / w, 1], dir: [0, 1, 0] });
+      const zz = z, ww = w; P.push(timber(shade(g, (px, _y, pz) => tone * (1 + 0.17 * worn(px, pz)) * (Math.min(pz - zz, zz + ww - pz, px - a, b - px) < 0.0035 ? 0.56 : 1)), new THREE.Color(color).lerp(new THREE.Color(warm > 0.75 ? '#8a6f52' : warm < 0.2 ? '#7f7a6d' : color), 0.6), 0)); P[P.length - 1].g.userData.quarter = true; }
     z += w; }
   return P;
 }
@@ -59,7 +61,7 @@ export function pavers(x0: number, x1: number, z0: number, z1: number, s: number
   const C = ['#8c6a55', '#83634f', '#93755f', '#7a6152', '#8b7362', '#816757'], r = rng(seed), list = C.map(() => ({ pos: [] as number[], col: [] as number[], ix: [] as number[] })); let j = 0;
   for (let z = z0; z < z1 - 0.01; z += s, j++) for (let x = x0 - (j % 2 ? s / 2 : 0); x < x1 - 0.01; x += s) { const a = Math.max(x0, x) + 0.004, b = Math.min(x1, x + s) - 0.004, c = z + 0.004, d = Math.min(z1, z + s) - 0.004; if (b - a < 0.02) continue; const L = list[Math.floor(r() ** 1.3 * C.length)], n = L.pos.length / 3, t = () => (r() - 0.5) * 0.004, k = (0.92 + 0.15 * r()) * (1 + 0.16 * worn((a + b) / 2, (c + d) / 2)); L.pos.push(a, t() * 0.4, c, b, t() * 0.4, c, b, t() * 0.4, d, a, t() * 0.4, d); L.col.push(k, k, k * 1); L.ix.push(n, n + 2, n + 1, n, n + 3, n + 2); }
   const P = list.filter((l) => l.ix.length).map((l, i) => { const n = l.pos.length / 3, g = mesh(l.pos, Array.from({ length: n * 3 }, (_, q) => (q % 3 === 1 ? 1 : 0)), l.ix); const c = new Float32Array(n * 3); for (let q = 0; q < n; q++) c[q * 3] = c[q * 3 + 1] = c[q * 3 + 2] = l.col[Math.floor(q / 4) * 3]; g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.userData.keepColor = true; return stone(g, C[i]); });
-  P.push(stone(patch((u, v, o) => o.set(lerp(x0, x1, u), -0.004, lerp(z0, z1, v)), 1, 1, { dir: [0, 1, 0] }), '#5c5247')); return P;
+  P.push(stone(patch((u, v, o) => o.set(lerp(x0, x1, u), -0.004, lerp(z0, z1, v)), 1, 1, { dir: [0, 1, 0] }), '#6f6455')); return P;
 }
 
 // ---------------------------------------------------------------------------------------------- tiles

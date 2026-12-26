@@ -60,6 +60,11 @@ export const SPOTS: { name: string; at: [number, number, number]; look: [number,
   { name: 'Woonkamer', at: [80.6, 84.4, 0.15], look: [72.6, 1.2, 86.9] },
   { name: 'Bibliotheek', at: [82.4, 97.5, 0.15], look: [76, 1.6, 103] },
 ];
+/** Places in the living room itself, for looking and for the quality test; not part of the older measurements. */
+export const ROOM_SPOTS: { name: string; at: [number, number, number]; look: [number, number, number] }[] = [
+  { name: 'Bij het vuur', at: [78.0, 88.9, 0.15], look: [72.6, 1.35, 86.3] }, { name: 'Vanuit de hal', at: [87.6, 88.5, 0.15], look: [76, 1.45, 87.2] }, { name: 'Bedstede', at: [75.6, 89.4, 0.15], look: [75, 1.2, 93.2] },
+  { name: 'Lange tafel', at: [79.9, 87.6, 0.15], look: [82.5, 1, 83.8] }, { name: 'Leeshoek', at: [81.4, 89.6, 0.15], look: [84.3, 1, 92.6] },
+];
 const ROUTE: [number, number, number, number, number, number][] = [ // x, z, feet, look x, y, z
   [80, 60, 0, 92, 4, 80], [85.5, 65, 0, 90, 3, 79], [89.6, 72.6, 0, 90, 2, 80], [90, 78.6, 0.15, 90, 1.9, 92],
   [90, 85.4, 0.15, 90, 2.2, 95], [87.6, 88.4, 0.15, 80, 1.4, 88], [82.6, 88, 0.15, 73, 1.2, 86.5], [79, 85.5, 0.15, 71, 1.1, 87],
