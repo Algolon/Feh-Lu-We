@@ -5,11 +5,12 @@ import { FIRST, firstDraws } from '../src/world/firstDraws';
 import type { GameApi, World } from '../src/interactions/world';
 
 const box = () => new THREE.BoxGeometry(1, 1, 1);
+let camera: THREE.Camera | null = null;
 function world(...meshes: THREE.Mesh[]) {
   const scene = new THREE.Scene(), ticks: ((dt: number, t: number) => void)[] = []; scene.add(...meshes); scene.updateMatrixWorld(true);
   const w = { scene, onUpdate: (f: (dt: number, t: number) => void) => { ticks.push(f); } } as unknown as World, s = firstDraws(w, { playerXZ: () => ({ x: 0, z: 0 }) } as unknown as GameApi);
   /** One picture; gives the meshes that were drawn and how many corners of each. */
-  const frame = () => { for (const f of ticks) f(0.02, 0); scene.onBeforeRender(null as never, scene, null as never, null as never, null as never, null as never); const drawn = meshes.filter((m) => m.visible).map((m) => [meshes.indexOf(m), Math.min(m.geometry.drawRange.count, m.geometry.index!.count)]); scene.onAfterRender(null as never, scene, null as never, null as never, null as never, null as never); return drawn; };
+  const frame = () => { for (const f of ticks) f(0.02, 0); scene.onBeforeRender(null as never, scene, camera as never, null as never, null as never, null as never); const drawn = meshes.filter((m) => m.visible).map((m) => [meshes.indexOf(m), Math.min(m.geometry.drawRange.count, m.geometry.index!.count)]); scene.onAfterRender(null as never, scene, null as never, null as never, null as never, null as never); return drawn; };
   return { frame, s };
 }
 const mesh = (x: number, visible: boolean, m: THREE.Material = new THREE.MeshLambertMaterial()) => { const o = new THREE.Mesh(box(), m); o.position.x = x; o.visible = visible; return o; };
@@ -26,3 +27,9 @@ it('leaves alone: what is on screen already, far away, empty, or inside somethin
   const inside = mesh(3, false), group = new THREE.Group(); group.visible = false; const { frame, s } = world(mesh(0, true, m), mesh(4, false, m), mesh(60, false), empty, inside); group.add(inside); inside.parent = group; for (let i = 0; i < 40; i++) frame(); expect(s.done).toBe(0);
 });
 it('can be switched off', () => { FIRST.on = false; const { frame, s } = world(mesh(4, false)); frame(); FIRST.on = true; expect(s.done).toBe(0); });
+it('prepares what is open to the player but behind their back, before what is hidden, and never cuts a hole in the picture', () => {
+  const eye = new THREE.PerspectiveCamera(70, 1.6, 0.1, 100); eye.rotation.y = -Math.PI / 2; eye.updateMatrixWorld(true); camera = eye; // looks along +x
+  const front = mesh(5, true), hidden = mesh(3, false), behind = mesh(-8, true), { frame, s } = world(front, hidden, behind);
+  expect(frame()).toEqual([[0, 36], [2, 3]]); expect(frame()).toEqual([[0, 36], [1, 3], [2, 36]]); expect(frame()).toEqual([[0, 36], [2, 36]]); expect(s.done).toBe(2); expect(behind.visible).toBe(true);
+  const late = mesh(-6, true), next = world(mesh(5, true), mesh(-3, true), late); next.frame(); eye.rotation.y = Math.PI / 2; eye.updateMatrixWorld(true); expect(next.frame().find((d) => d[0] === 2)).toEqual([2, 36]); camera = null; // turned round before its turn came: drawn whole
+});
