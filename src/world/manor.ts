@@ -28,7 +28,7 @@ import { sideboard, billiardTable, cueRack, shelvingUnit, toolWall, floorGlobe, 
 import { addBeerCrate, addShoppingCrate, addOpenBook, addBook, PAPER, bottleGeoOf, capGeo, bottleTop, type CrateLoad } from './propkit';
 import { forestMapTexture, drawManorLandscape } from './textures';
 import { buildHearth } from './hearth';
-import { registerArt, artFootprint } from './openings';
+import { registerArt, registerSlab, artFootprint } from './openings';
 import { ART, SLICE, VE } from '../core/artflags';
 import { buildHallJoinery } from './hallJoinery';
 import { sliceHall, sliceLibraryTable, sliceUpstairs } from '../slice/world';
@@ -354,6 +354,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   // ---------------------------------------------------------------- slabs between storeys (walk above, occlude interaction)
   const slab = (x0: number, x1: number, z0: number, z1: number) => {
     boxMM(c.b, k.M.wood, '#8a5a34', x0, x1, SLAB_UNDERSIDE, UF, z0, z1, { uv: 2.2, chunk: 'manor' }); // slightly buried over wall/beam heads, no coplanar ceiling strips
+    registerSlab({ x0, x1, z0, z1, y0: SLAB_UNDERSIDE, y1: UF });
     w.col.addFloor(x0, x1, z0, z1, UF);
     w.col.addOccluder(x0, x1, z0, z1, SLAB_UNDERSIDE, UF);
   };

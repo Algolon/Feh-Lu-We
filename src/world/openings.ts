@@ -16,13 +16,19 @@ export interface WallOpening { kind: OpeningKind; axis: 'x' | 'z'; f: number; t:
 export interface DoorSweep { id: string; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
 /** A framed piece hung on a wall: the plane it hangs on and its outer extent (frame included). */
 export interface WallArt { id: string; axis: 'x' | 'z'; f: number; a0: number; a1: number; y0: number; y1: number }
-export interface Registry { openings: WallOpening[]; sweeps: DoorSweep[]; art: WallArt[] }
+/** VIS-03G: a straight wall as built, with everything that is cut through it (`door`: a leaf can close it). For occlusion.ts. */
+export interface WallPlane { axis: 'x' | 'z'; f: number; t: number; a0: number; a1: number; y0: number; y1: number; holes: { a0: number; a1: number; y0: number; y1: number; door: boolean }[] }
+/** VIS-03G: a level floor or ceiling as built. */
+export interface Slab { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }
+export interface Registry { openings: WallOpening[]; sweeps: DoorSweep[]; art: WallArt[]; walls: WallPlane[]; slabs: Slab[] }
 
-let REG: Registry = { openings: [], sweeps: [], art: [] };
+let REG: Registry = { openings: [], sweeps: [], art: [], walls: [], slabs: [] };
 /** Start a fresh registry (one per world build) and return it. */
-export function beginOpenings(): Registry { REG = { openings: [], sweeps: [], art: [] }; return REG; }
+export function beginOpenings(): Registry { REG = { openings: [], sweeps: [], art: [], walls: [], slabs: [] }; return REG; }
 export const openingRegistry = () => REG;
 export function registerOpening(o: WallOpening) { REG.openings.push(o); }
+export function registerWall(w: WallPlane) { REG.walls.push(w); }
+export function registerSlab(s: Slab) { REG.slabs.push(s); }
 export function registerSweep(s: DoorSweep) { REG.sweeps.push(s); }
 export function registerArt(a: WallArt) { REG.art.push(a); }
 

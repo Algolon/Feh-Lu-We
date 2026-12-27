@@ -6,7 +6,7 @@ import { STUDY } from '../core/study';
 import { Batcher, box, boxMM, boxGeo, cyl, geo, getKit, gableGeo, hipRoofGeo, planMatrix, type Kit } from './kit';
 import { lathe, softBox } from './artkit';
 import type { CollisionWorld } from '../player/collision';
-import { registerOpening } from './openings';
+import { registerOpening, registerSlab, registerWall } from './openings';
 import { studyWindowSite, studyWindow } from './exteriorStudy';
 import { addUnifiedManorSash } from './manorSash';
 import { opaqueWallRects } from './windowOpenings';
@@ -120,6 +120,9 @@ export function wall(c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: number,
   const cuts = (o.windows ?? []).filter(w => w.transparent).map(w => ({
     at: w.at, w: w.w ?? 1.1, y0: y0 + (w.sill ?? 0.9), y1: y0 + (w.sill ?? 0.9) + (w.h ?? 1.5),
   }));
+  if (!o.top && !mat.transparent) registerWall({ axis, f, t, a0: lo, a1: hi, y0, y1, holes: [
+    ...ops.map((op) => ({ a0: op.at - op.w / 2, a1: op.at + op.w / 2, y0, y1: y0 + (op.h ?? 2.3), door: true })),
+    ...cuts.map((q) => ({ a0: q.at - q.w / 2, a1: q.at + q.w / 2, y0: q.y0, y1: q.y1, door: false }))] });
   const piece = (s0: number, s1: number, ya: number, yb: number) => {
     for (const [a, b, lo, hi] of opaqueWallRects(s0, s1, ya, yb, cuts)) solidPiece(a, b, lo, hi);
   };
@@ -410,6 +413,7 @@ export function windowAt(c: Ctx, axis: 'x' | 'z', faceF: number, side: 1 | -1, a
 /** Floor slab: visible box (top at yTop) + walkable region. */
 export function floor(c: Ctx, x0: number, x1: number, z0: number, z1: number, yTop: number, mat: THREE.Material, color: THREE.ColorRepresentation, thick = 0.2, walk = true, uv = 2) {
   boxMM(c.b, mat, color, x0, x1, yTop - thick, yTop, z0, z1, { uv, chunk: c.chunk });
+  if (!mat.transparent) registerSlab({ x0, x1, z0, z1, y0: yTop - thick, y1: yTop });
   if (walk) c.col.addFloor(x0, x1, z0, z1, yTop);
 }
 
@@ -425,6 +429,7 @@ export function threshold(c: Ctx, x0: number, x1: number, z0: number, z1: number
 /** Ceiling (visual only), underside at y. */
 export function ceiling(c: Ctx, x0: number, x1: number, z0: number, z1: number, y: number, color: THREE.ColorRepresentation = '#efe4cc', thick = 0.2) {
   boxMM(c.b, c.k.M.plaster, color, x0, x1, y, y + thick, z0, z1, { uv: 3, chunk: c.chunk, shadow: false });
+  registerSlab({ x0, x1, z0, z1, y0: y, y1: y + thick });
 }
 
 export interface StairLook { /** stepped mass under the treads (the closed side of the flight) */ mass?: THREE.ColorRepresentation; runner?: THREE.ColorRepresentation | false; riser?: THREE.ColorRepresentation }

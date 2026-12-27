@@ -37,6 +37,7 @@ export function installOpaqueBatches(w:World) {
       const count=m.geometry.attributes.position.count;if(state.vertices+n+count>LIMIT)continue;selected.push(m);n+=count;
     }
     if(selected.length<3)continue;
+    for(const m of selected)m.userData.batched=true; // VIS-03G: compact.ts leaves these alone, their numbers are read again here
     const g=new THREE.BufferGeometry(),pos=new THREE.Float32BufferAttribute(n*3,3),norm=new THREE.Float32BufferAttribute(n*3,3),uv=new THREE.Float32BufferAttribute(n*2,2),color=new THREE.Float32BufferAttribute(n*3,3);
     pos.setUsage(THREE.DynamicDrawUsage);norm.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position',pos);g.setAttribute('normal',norm);g.setAttribute('uv',uv);g.setAttribute('color',color);

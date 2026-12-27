@@ -14,7 +14,9 @@ import { LATER } from '../core/study';
 import { artMats } from './artkit';
 import { getKit } from './kit';
 import { firstDraws } from './firstDraws';
+import { OCCLUSION, arrange, occlusion } from './occlusion';
 import { onFrame } from './vegbatch';
+import type { Registry } from './openings';
 import type { GameApi, World } from '../interactions/world';
 
 export interface MeshInfo { m: string; cast: boolean; box: number[]; from?: number[]; bins?: { x0: number; x1: number; from: number }[]; /** World's other orders: above the sill first (aboveSill), the room's own part first (closedRoom). */ high?: number; own?: number; levels: { v: number; i: number; /** Corner and step of the texture coordinates. */ uv: [number, number, number] }[] }
@@ -63,7 +65,7 @@ export function roomsLater(list: RoomSource[]) {
     note(own, chunk, mat); return s.info.seeds[Math.min(at.get(chunk)!, s.info.seeds.length - 1)];
   };
   LATER.place = (parent, chunks) => { for (const s of list) if (chunks.has(s.info.chunk)) { const r = new Room(s); rooms.set(s.info.chunk, r); stand(r, parent, own.get(s.info.chunk) ?? []); } };
-  LATER.start = (w, g) => { new RoomFiles(w, g, [...rooms.values()]); firstDraws(w, g); rooms = new Map(); at.clear(); own.clear(); last = ''; };
+  LATER.start = (w, g) => { new RoomFiles(w, g, [...rooms.values()]); if (OCCLUSION.house) occlusion(w, w.scene.userData.openings as Registry); firstDraws(w, g); rooms = new Map(); at.clear(); own.clear(); last = ''; };
 }
 
 function stand(r: Room, parent: THREE.Object3D, own: THREE.Material[]) {
@@ -112,7 +114,7 @@ export function fill(g: THREE.BufferGeometry, e: Pick<MeshInfo, 'box'>, l: MeshI
   const plain = (a: Float32Array | Uint16Array | Uint32Array, k: number) => { const x = new THREE.BufferAttribute(a, k); x.onUpload(drop); return x; };
   // the empty mesh only knew its box; the real outline is tighter, so the camera skips it as often as it does in the ordinary game
   if (g.boundingSphere) { const c = g.boundingSphere.center; let r = 0; for (let i = 0; i < n * 3; i += 3) r = Math.max(r, (pos[i] - c.x) ** 2 + (pos[i + 1] - c.y) ** 2 + (pos[i + 2] - c.z) ** 2); g.boundingSphere = new THREE.Sphere(c.clone(), Math.sqrt(r) + 0.001); }
-  g.dispose(); g.setAttribute('position', plain(pos, 3)); g.setAttribute('uv', plain(uv, 2)); g.setAttribute('normal', packed(nor, false)); g.setAttribute('color', packed(col, true)); g.setIndex(plain(ix, 1));
+  g.dispose(); g.setAttribute('position', plain(pos, 3)); g.setAttribute('uv', plain(uv, 2)); g.setAttribute('normal', packed(nor, false)); g.setAttribute('color', packed(col, true)); g.setIndex(plain(ix, 1)); arrange(g);
   return n * (12 + 8 + 4 + 8) + ix.byteLength;
 }
 

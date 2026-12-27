@@ -11,7 +11,7 @@ import { TELESCOPE } from '../src/world/furniture';
 import { cyl, rod, supportWarnings, type Batcher } from '../src/world/kit';
 import { vegetationClear, inWickermanClearing } from '../src/world/footprints';
 
-const reg = (r: Partial<Registry>): Registry => ({ openings: [], sweeps: [], art: [], ...r });
+const reg = (r: Partial<Registry>): Registry => ({ openings: [], sweeps: [], art: [], walls: [], slabs: [], ...r });
 const door = { kind: 'door' as const, axis: 'z' as const, f: 85, t: 0.3, a0: 89.5, a1: 90.5, y0: 3.35, y1: 5.45, id: 'door.test' };
 const win = { kind: 'window' as const, axis: 'x' as const, f: 92, t: 0.3, a0: 104.2, a1: 105.4, y0: 1.0, y1: 2.6, id: 'win.test' };
 

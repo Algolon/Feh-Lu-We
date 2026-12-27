@@ -17,6 +17,8 @@ import { loadDay } from '../studio/daymap';
 import { loadPrints, printsLater } from '../studio/prints';
 import { NAMED, roomsLater } from '../world/roomFiles';
 import { firstDraws } from '../world/firstDraws';
+import { COMPACT } from '../world/compact';
+import { OCCLUSION, occlusion } from '../world/occlusion';
 import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
@@ -94,6 +96,8 @@ export function draw(g: Game) {
 }
 
 export const quality = { low: true };
+/** VIS-03G: leave out what stands behind a wall; keep the ivy and the hedges compact. Not in the game itself until the owner says so. */
+export const SAVE = { walls: true, memory: true };
 /** VIS-02J: living room and library from a file, when somebody is on the way there. Works for the versions that have files. */
 export const LATE = { on: false, /** take the reflections here instead of from the file (scripts/assets/rooms.mjs makes the file that way) */ live: false };
 for (const [k, f] of Object.entries(studyMaterials)) NAMED.set(k, f);
@@ -119,7 +123,9 @@ export async function apply(g: Game, c: Cfg) {
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();
+  OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
   await g.loadScene('estate');
+  if (OCCLUSION.house && !late(c)) occlusion(g.world!, g.world!.scene.userData.openings); // with rooms from a file roomFiles.ts does this
   if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g); // with rooms from a file roomFiles.ts does this
   const t0 = performance.now();
   while (g.world!.scene.userData.lightField === 'loading' && performance.now() - t0 < 20000) await nap(50);
@@ -215,7 +221,7 @@ export function device(g: Game) {
   return {
     gpu: x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'onbekend', browser: navigator.userAgent, resolution: `${size.x}×${size.y}`,
     screenDpr: devicePixelRatio, gameDpr: r.getPixelRatio(), quality: g.settings.quality, antialias: !!gl.getContextAttributes()?.antialias, shadows: r.shadowMap.enabled,
-    textures: r.info.memory.textures, tile: !!getKit().M.tile.defines?.FLW_FIELD,
+    textures: r.info.memory.textures, /** VIS-03G: what else decides the numbers */ muurtest: !!g.world?.scene.userData.occlusion && OCCLUSION.on, compact: !!g.world?.scene.userData.compact, kamersLater: !!g.world?.scene.userData.roomFiles, tile: !!getKit().M.tile.defines?.FLW_FIELD,
   };
 }
 

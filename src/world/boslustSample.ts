@@ -266,6 +266,7 @@ export class TreeBatches {
     }
     this.w = w;
     onFrame(w, (cam) => this.update(cam));
+    ((w.scene.userData.crowds ??= []) as unknown[]).push({ items: this.items, show: (id: number, on: boolean) => this.batch!.setVisibleAt(id, on) }); // VIS-03G: occlusion.ts
   }
   /** LOD and range by distance; only after the camera has moved (turning is handled by the per-instance culling). */
   update(camera: THREE.Camera) {
