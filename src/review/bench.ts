@@ -126,7 +126,7 @@ export async function apply(g: Game, c: Cfg) {
   OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
   await g.loadScene('estate');
   if (OCCLUSION.house && !late(c)) occlusion(g.world!, g.world!.scene.userData.openings); // with rooms from a file roomFiles.ts does this
-  if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g); // with rooms from a file roomFiles.ts does this
+  if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g, true); // with rooms from a file roomFiles.ts does this
   const t0 = performance.now();
   while (g.world!.scene.userData.lightField === 'loading' && performance.now() - t0 < 20000) await nap(50);
   if (c.field && g.world!.scene.userData.lightField !== 'ready') throw new Error('het lichtveld kon niet worden geladen');

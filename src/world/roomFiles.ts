@@ -65,7 +65,7 @@ export function roomsLater(list: RoomSource[]) {
     note(own, chunk, mat); return s.info.seeds[Math.min(at.get(chunk)!, s.info.seeds.length - 1)];
   };
   LATER.place = (parent, chunks) => { for (const s of list) if (chunks.has(s.info.chunk)) { const r = new Room(s); rooms.set(s.info.chunk, r); stand(r, parent, own.get(s.info.chunk) ?? []); } };
-  LATER.start = (w, g) => { new RoomFiles(w, g, [...rooms.values()]); if (OCCLUSION.house) occlusion(w, w.scene.userData.openings as Registry); firstDraws(w, g); rooms = new Map(); at.clear(); own.clear(); last = ''; };
+  LATER.start = (w, g) => { new RoomFiles(w, g, [...rooms.values()]); if (OCCLUSION.house) occlusion(w, w.scene.userData.openings as Registry); firstDraws(w, g, true); rooms = new Map(); at.clear(); own.clear(); last = ''; };
 }
 
 function stand(r: Room, parent: THREE.Object3D, own: THREE.Material[]) {
