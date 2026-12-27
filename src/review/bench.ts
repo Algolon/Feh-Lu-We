@@ -6,11 +6,11 @@ import * as THREE from 'three';
 import type { Game } from '../core/game';
 import { LEAN, VE } from '../core/artflags';
 import { getKit } from '../world/kit';
-import { applyChoice, CHOICE, FAMILIES, type Dir, type Family, type Room } from '../studio/variants';
+import { applyChoice, CHOICE, FAMILIES, type Curtain, type Dir, type Family, type Room } from '../studio/variants';
 import { finishLiving, showProbe, useProbe } from '../studio/ambitious';
 import { loadForged } from '../studio/forged';
 import { loadFabric, FABRIC } from '../studio/fabric';
-import { loadSoft } from '../studio/soft';
+import { loadCurtains, loadSoft } from '../studio/soft';
 import { loadPack } from '../studio/pack';
 import { loadWood } from '../studio/wood';
 import { loadLamps } from '../studio/lampmap';
@@ -27,7 +27,7 @@ import { picture } from '../studio/place';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
-export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; ceiling: boolean; sheet: number }>;
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number }>;
 const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
   A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
@@ -50,6 +50,9 @@ export const CONFIGS = {
   LEP: { ...PILOT, name: 'Woonkamer E+ (de heerd, verfijnd)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', q: 0.4 } },
   LEA: { ...PILOT, name: 'Woonkamer E+ Assets', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, q: 0.4 } },
   LEC: { ...PILOT, name: 'E+ Assets, kwaliteitsgrens (studie)', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, ceiling: true, q: 0.4 } },
+  LGA: { ...PILOT, name: 'E+ Assets, gordijn Klassiek', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'A', q: 0.4 } },
+  LGB: { ...PILOT, name: 'E+ Assets, gordijn Veluws', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'B', q: 0.4 } },
+  LGC: { ...PILOT, name: 'E+ Assets, gordijn Landhuis', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'C', q: 0.4 } },
   X1: { ...PILOT, name: 'Indeling 1: haardkring', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X1', q: 0.4 } },
   X2: { ...PILOT, name: 'Indeling 2: tegenover elkaar', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X2', q: 0.4 } },
   X4: { ...PILOT, name: 'Indeling 4: haardkring en lange tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X4', q: 0.4 } },
@@ -114,13 +117,13 @@ export function select(c: Cfg) {
   CURRENT.cfg = c;
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
-  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', assets: null, ceiling: false, sheet: 0, lamps: false, q: 1, low: quality.low }, c.study); FABRIC.size = c.study?.sheet ?? (c.study?.ceiling ? 1024 : 0);
+  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', assets: null, curtain: null, ceiling: false, sheet: 0, lamps: false, q: 1, low: quality.low }, c.study); FABRIC.size = c.study?.sheet ?? (c.study?.ceiling ? 1024 : 0);
   if (late(c)) showProbe(null);
   roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, /^[DE]/.test(CHOICE.living), CHOICE.living[0] === 'E') } : r)) : []);
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low, s.curtain === 'B' ? 'rand' : null), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.curtain && !late(c) && loadCurtains(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);

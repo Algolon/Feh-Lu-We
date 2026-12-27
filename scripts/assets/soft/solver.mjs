@@ -59,7 +59,7 @@ export function relax(bodies, field, o = {}) {
   for (let f = 0; f < steps; f++) {
     const now = f / rate, end = Math.max(0, now - (T - 0.8)) / 0.8; for (const b of bodies) if (now >= (b.from ?? 0)) on.fill(1, b.at, b.at + b.P.length / 3); if (o.solid) o.solid(now); if (bodies.length > 1 || bodies[0].self) pairs();
     for (let s = 0; s < sub; s++) {
-      const drag = 1 - dt * (1.5 + 14 * end);
+      const drag = 1 - dt * ((o.drag ?? 1.5) + (o.start ?? 0) * Math.max(0, 1 - now) + 14 * end);
       for (const b of bodies) if (on[b.at] && b.fill) { // the filling: its own weight, most at the bottom, plus air that hardly escapes
         const a = b.at, ix = b.ix; let vol = 0, top = -1e9; G.fill(0, a * 3, (a + b.P.length / 3) * 3); for (let i = a; i < a + b.P.length / 3; i++) top = Math.max(top, X[i * 3 + 1]);
         for (let t = 0; t < ix.length; t += 3) { const i = (a + ix[t]) * 3, j = (a + ix[t + 1]) * 3, k = (a + ix[t + 2]) * 3, ux = X[j] - X[i], uy = X[j + 1] - X[i + 1], uz = X[j + 2] - X[i + 2], vx = X[k] - X[i], vy = X[k + 1] - X[i + 1], vz = X[k + 2] - X[i + 2], nx = (uy * vz - uz * vy) / 6, ny = (uz * vx - ux * vz) / 6, nz = (ux * vy - uy * vx) / 6; vol += nx * X[i] + ny * X[i + 1] + nz * X[i + 2];
@@ -68,13 +68,15 @@ export function relax(bodies, field, o = {}) {
         const load = b.fill.rho * vol * 9.81 / (b.P.length / 3); for (let i = a; i < a + b.P.length / 3; i++) V[i * 3 + 1] -= 0 * load; }
       for (let i = 0; i < N; i++) { if (!on[i] || !W[i]) { for (let k = 0; k < 3; k++) Q[i * 3 + k] = X[i * 3 + k]; continue; } V[i * 3 + 1] -= 9.81 * dt; for (let k = 0; k < 3; k++) { const q = i * 3 + k; V[q] = Math.max(-3, Math.min(3, V[q] * drag)); Q[q] = X[q]; X[q] += V[q] * dt; } }
       for (let c = 0; c < nc; c++) { const i = ci[c], j = cj[c]; if (!on[i]) continue; const a = i * 3, b = j * 3, dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9, w = W[i] + W[j]; if (!w) continue; const k = (l - cl[c]) / (w + cs[c]) / l; X[a] += dx * k * W[i]; X[a + 1] += dy * k * W[i]; X[a + 2] += dz * k * W[i]; X[b] -= dx * k * W[j]; X[b + 1] -= dy * k * W[j]; X[b + 2] -= dz * k * W[j]; }
+      // hung cloth: no point gets further from its hook than the cloth is long (many small steps alone would let a long curtain stretch)
+      for (const b of bodies) if (b.tether) for (let q = 0; q < b.tether.length; q += 3) { const a = (b.at + b.tether[q]) * 3, h = (b.at + b.tether[q + 1]) * 3, dx = X[a] - X[h], dy = X[a + 1] - X[h + 1], dz = X[a + 2] - X[h + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l > b.tether[q + 2]) { const k = b.tether[q + 2] / l; X[a] = X[h] + dx * k; X[a + 1] = X[h + 1] + dy * k; X[a + 2] = X[h + 2] + dz * k; } }
       for (let c = 0; c < near.length; c += 2) { const i = near[c], j = near[c + 1], a = i * 3, b = j * 3, dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-9; if (l >= gap) continue; const w = W[i] + W[j]; if (!w) continue; const k = (l - gap) / w / l * 0.6; X[a] += dx * k * W[i]; X[a + 1] += dy * k * W[i]; X[a + 2] += dz * k * W[i]; X[b] -= dx * k * W[j]; X[b + 1] -= dy * k * W[j]; X[b + 2] -= dz * k * W[j];
         const rx = (X[a] - Q[a]) - (X[b] - Q[b]), ry = (X[a + 1] - Q[a + 1]) - (X[b + 1] - Q[b + 1]), rz = (X[a + 2] - Q[a + 2]) - (X[b + 2] - Q[b + 2]), f2 = 0.35 / w; X[a] -= rx * f2 * W[i]; X[a + 1] -= ry * f2 * W[i]; X[a + 2] -= rz * f2 * W[i]; X[b] += rx * f2 * W[j]; X[b + 1] += ry * f2 * W[j]; X[b + 2] += rz * f2 * W[j]; }
       for (let i = 0; i < N; i++) { if (!on[i] || !W[i]) continue; const a = i * 3, th = bodies[of[i]].skin ?? 0.003, d = field.at(X[a], X[a + 1], X[a + 2], g); if (d >= th) continue; const push = Math.min(th - d, 0.01); X[a] += g[0] * push; X[a + 1] += g[1] * push; X[a + 2] += g[2] * push;
         const tx = X[a] - Q[a], ty = X[a + 1] - Q[a + 1], tz = X[a + 2] - Q[a + 2], n = tx * g[0] + ty * g[1] + tz * g[2], sx = tx - n * g[0], sy = ty - n * g[1], sz = tz - n * g[2], sl = Math.sqrt(sx * sx + sy * sy + sz * sz), m = bodies[of[i]].grip ?? mu, k = sl < 1e-12 ? 0 : Math.min(1, (m * (push + 4e-6)) / sl); X[a] -= sx * k; X[a + 1] -= sy * k; X[a + 2] -= sz * k; if (n > 0) { Q[a] += n * g[0]; Q[a + 1] += n * g[1]; Q[a + 2] += n * g[2]; } } // being pushed out is no reason to fly off
       for (let i = 0; i < N * 3; i++) V[i] = (X[i] - Q[i]) / dt;
     }
-    o.each?.(f, X);
+    o.each?.(f, X, V);
   }
   let e = 0; for (let i = 0; i < N * 3; i++) e = Math.max(e, Math.abs(V[i])); for (const b of bodies) b.out = X.slice(b.at * 3, b.at * 3 + b.P.length); return { speed: e };
 }

@@ -27,7 +27,9 @@ export type Room = Dir | 'D' | 'E' | 'E+' | 'X1' | 'X2' | 'X3' | 'X4' | 'X5' | '
 /** VIS-04A, "E+ Assets": which families of parts are renewed in the room of E+. null = E+ as it was approved. */
 export type Family = 'soft' | 'fabric' | 'plants' | 'detail';
 export const FAMILIES: readonly Family[] = ['soft', 'fabric', 'plants', 'detail'];
-export const CHOICE = { assets: null as readonly Family[] | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, /** points per repeat of the fabrics, for the comparison of resolutions */ sheet: 0, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
+/** VIS-04B, three curtains beside the ones of E+ Assets: plain heavy wool, the same with a woven border of fern and heather, block damask. */
+export type Curtain = 'A' | 'B' | 'C';
+export const CHOICE = { assets: null as readonly Family[] | null, curtain: null as Curtain | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, /** points per repeat of the fabrics, for the comparison of resolutions */ sheet: 0, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();
@@ -36,7 +38,7 @@ export const woodC = () => once(`wood${CHOICE.low}${CHOICE.living === 'E+'}`, ()
   m.userData.vegetationDepth = define(new THREE.MeshDepthMaterial(), { FLW_WOOD: 1 }); // three.js hands the map to the shadow pass too: it must expect the same kind of texture
   return m; });
 const clothC = () => once('cloth', () => define(surface(lam({ map: artMats().upholstery instanceof THREE.MeshLambertMaterial ? (artMats().upholstery as THREE.MeshLambertMaterial).map : null }), 'fabric'), { FLW_CLOTH: '0.55' }));
-const fabricC = () => once(`fabric${CHOICE.low}${FABRIC.size}`, () => { const m = define(surface(lam({ map: fabricTexture(CHOICE.low) }), 'fabric'), { FLW_FABRIC: 1 }); m.userData.vegetationDepth = define(new THREE.MeshDepthMaterial(), { FLW_FABRIC: 1 }); return m; });
+const fabricC = () => once(`fabric${CHOICE.low}${FABRIC.size}${CHOICE.curtain ?? ''}`, () => { const k = CHOICE.curtain, m = define(surface(lam({ map: fabricTexture(CHOICE.low, k === 'B' ? 'rand' : k === 'C' ? 'pellen' : null) }), 'fabric'), k ? { FLW_FABRIC: 2, FLW_THROUGH: '0.45' } : { FLW_FABRIC: 1 }); m.userData.vegetationDepth = define(new THREE.MeshDepthMaterial(), { FLW_FABRIC: 1 }); return m; });
 /** The weave everywhere else in the house must stay below the first new layer. */
 const below = (g: THREE.BufferGeometry) => { if (g.userData.fabric || !g.attributes.uv) return g; const U = g.attributes.uv as THREE.BufferAttribute; let hi = 0; for (let i = 0; i < U.count; i++) hi = Math.max(hi, U.getY(i)); if (hi < FROM - 1) return g; const r = g.clone(), V = r.attributes.uv as THREE.BufferAttribute; r.userData = g.userData; for (let i = 0; i < V.count; i++) V.setY(i, V.getY(i) - Math.ceil(hi)); return r; };
 const stoneC = () => once('stone', () => define(surface(lam({ map: stoneTexture() }), 'stone'), { FLW_STONEH: '0.006' }));

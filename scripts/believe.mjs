@@ -7,9 +7,10 @@ import { believe } from './believe-core.mjs';
 export const JOINTS = [
   [/^(linde|aspidistra|varen)$/, /^pot$/, 0.06, 'steel in de aarde'], [/^(droogboeket|los)$/, /^(kruik|los)$/, 0.08, 'takken in de hals van een kruik'],
   [/^zacht/, /^(zacht.*|sofaL|chair|nook)$/, 0.022, 'vulling en bekleding geven mee'], [/^(chair|sofaL|stool|low|side)$/, /^kleed$/, 0.016, 'poot in de pool van het kleed'], [/^los$/, /^side$/, 0.026, 'oor van de beker over de rand'],
+  [/^gordijn$/, /^roede$/, 0.05, 'haak in de plooiband'], // VIS-04B: curtains are objects like any other
 ];
 /** What the house is made of: these meet by design and nothing has to carry them. */
-const HOUSE = /^(haard|breast|dado\d|beam\d|joist|pillar|leaf|nook|window|curtain\d|boards|plafond)$/, HANG = new RegExp(`${HOUSE.source}|^(kleed|droogboeket)$`);
+const HOUSE = /^(haard|breast|dado\d|beam\d|joist|pillar|leaf|nook|window|curtain\d|roede|boards|plafond)$/, HANG = new RegExp(`${HOUSE.source}|^(kleed|droogboeket)$`);
 const [cfg = 'LEA', out = ''] = process.argv.slice(2), b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 320, height: 180 } });
 await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=low&dpr=1`); await p.waitForFunction(() => window.__bench, null, { timeout: 60000 }); await p.evaluate(() => __game.start(false));
 const raw = await p.evaluate(async (cfg) => { const B = window.__bench; B.PLACED.on = true; B.PLACED.list.length = 0; await B.apply(B.CONFIGS[cfg]); const V = B.THREE.Vector3, all = [];

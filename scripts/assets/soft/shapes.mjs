@@ -17,11 +17,11 @@ export function cushion({ w, h, n = 40, fill = 8, soft = 900, rho = 28, bend = 2
   return { kind: 'cushion', P: Q, ix, uv, face, springs: S, rim, mass: mass + (fill * rho / 1000) / (2 * w * h), fill: { vol: fill / 1000, soft, rho }, from, grip, skin: 0.004, grid: [n, m] };
 }
 /** A woven rectangle, w across × l long, laid along a path: `path(s, t)` gives where the point s (0…1 across), t (0…1 along) starts. */
-export function blanket({ w, l, nx = 60, path, mass = 0.45, bend = 2.5e-6, stretch = 1e-8, from = 0, grip = 0.6 }) {
+export function blanket({ w, l, nx = 60, path, mass = 0.45, bend = 2.5e-6, stretch = 1e-8, from = 0, grip = 0.6, self = true }) {
   const ny = Math.round(nx * l / w), P = [], rest = [], ix = [], links = [], at = (i, j) => i * (ny + 1) + j, R = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { rest.push(i / nx * w, j / ny * l); R.push(i / nx * w, j / ny * l, 0); P.push(...path(i / nx, j / ny)); }
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const q = at(i, j); if (i < nx) links.push([q, at(i + 1, j), stretch]); if (j < ny) links.push([q, at(i, j + 1), stretch]); if (i < nx && j < ny) { links.push([q, at(i + 1, j + 1), stretch * 60], [at(i + 1, j), at(i, j + 1), stretch * 60]); const a = q, b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1); ix.push(...((i + j) % 2 ? [a, c, b, a, d, c] : [a, d, b, b, d, c])); } if (i + 2 <= nx) links.push([q, at(i + 2, j), bend]); if (j + 2 <= ny) links.push([q, at(i, j + 2), bend]); }
-  return { kind: 'blanket', P: Float64Array.from(P), ix, uv: rest, rest, springs: springs(R, links), mass, self: true, from, grip, skin: 0.004, grid: [nx, ny] };
+  return { kind: 'blanket', P: Float64Array.from(P), ix, uv: rest, rest, springs: springs(R, links), mass, self, from, grip, skin: 0.004, grid: [nx, ny] };
 }
 export const normals = (P, ix) => { const N = new Float64Array(P.length); for (let t = 0; t < ix.length; t += 3) { const [i, j, k] = [ix[t] * 3, ix[t + 1] * 3, ix[t + 2] * 3], u = [P[j] - P[i], P[j + 1] - P[i + 1], P[j + 2] - P[i + 2]], v = [P[k] - P[i], P[k + 1] - P[i + 1], P[k + 2] - P[i + 2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const a of [i, j, k]) for (let q = 0; q < 3; q++) N[a + q] += n[q]; } let mean = 0; const mid = [0, 0, 0]; for (let i = 0; i < N.length; i++) { mean += Math.abs(N[i]) / (N.length / 3); mid[i % 3] += P[i] / (P.length / 3); }
   // at the four corners the two panels cancel out: there it points away from the middle

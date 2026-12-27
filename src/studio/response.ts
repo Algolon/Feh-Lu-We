@@ -17,6 +17,15 @@ export function installResponse() {
   // VIS-03F, FLW_WOOD_CALM: how much of the figure stays. Planed and waxed oak shows less of its pores than the sheet does; the mean of each layer, measured
   C.map_pars_fragment = `#ifdef FLW_WOOD\nuniform sampler2DArray map;\n#ifdef FLW_WOOD_CALM\nconst vec3 FLW_MEAN[8] = vec3[8](vec3(.2166,.1020,.0372),vec3(.2526,.1218,.0455),vec3(.1164,.0589,.0232),vec3(.1139,.0504,.0246),vec3(.0587,.0263,.0131),vec3(.1031,.0583,.0300),vec3(.0616,.0345,.0176),vec3(.2210,.1088,.0428));\n#endif\n#else\n${C.map_pars_fragment}\n#endif`.replace('#else\n', `#elif defined(FLW_FABRIC)
 uniform sampler2DArray map;
+#if FLW_FABRIC > 1 // VIS-04B: a ninth layer, the cloth of a curtain study
+//                              weave wool  hide  velvet linen blank curt  leaf  curtain study
+const float FAB_DRIFT[9]  = float[9](0.0, .30, .07, .08, .20, .24, .22, .34, .40);
+const float FAB_RELIEF[9] = float[9](0.0, .0011, .0009, 0.0, .0008, .0016, .0009, .0014, .0010);
+const float FAB_SHEEN[9]  = float[9](.55, .42, 0.0, .80, .22, .55, .50, 0.0, .50);
+const float FAB_EDGE[9]   = float[9](2.5, 2.2, 1.0, 2.0, 3.0, 2.0, 2.0, 1.0, 2.0);
+const float FAB_DEEP[9]   = float[9](.18, .10, 0.0, .42, .05, .10, .16, 0.0, .16);
+const float FAB_WAX[9]    = float[9](0.0, 0.0, 1.0, 0.0, .05, 0.0, 0.0, .55, 0.0);
+#else
 //                              weave wool  hide  velvet linen blank curt  leaf
 const float FAB_DRIFT[8]  = float[8](0.0, .30, .07, .08, .20, .24, .22, .34);
 const float FAB_RELIEF[8] = float[8](0.0, .0011, .0009, 0.0, .0008, .0016, .0009, .0014);
@@ -24,6 +33,7 @@ const float FAB_SHEEN[8]  = float[8](.55, .42, 0.0, .80, .22, .55, .50, 0.0);
 const float FAB_EDGE[8]   = float[8](2.5, 2.2, 1.0, 2.0, 3.0, 2.0, 2.0, 1.0);
 const float FAB_DEEP[8]   = float[8](.18, .10, 0.0, .42, .05, .10, .16, 0.0);
 const float FAB_WAX[8]    = float[8](0.0, 0.0, 1.0, 0.0, .05, 0.0, 0.0, .55);
+#endif
 #else
 `);
   C.map_fragment = `#ifdef FLW_WOOD
@@ -116,6 +126,11 @@ vec4 flwEnvSee(vec3 p, vec3 r, float lod) { // w = 1 inside the room
   { float lie = fab == 3 ? 0.45 + 1.1 * clamp(0.5 + 0.55 * fabD, 0.0, 1.0) : 1.0, in1 = 1.0 - nv; vec3 pile = mix(alb, sqrt(alb), fab == 3 ? 0.35 : 0.45); // velvet: the pile lies light or dark
     float deep = FAB_DEEP[fab]; reflectedLight.directDiffuse *= 1.0 - deep + 1.4 * deep * in1; reflectedLight.indirectDiffuse *= 1.0 - deep + deep * in1;
     reflectedLight.indirectDiffuse += pile * (around + reflectedLight.directDiffuse / alb * 0.6) * FAB_SHEEN[fab] * lie * pow(in1, FAB_EDGE[fab]);
+#if FLW_FABRIC > 1 && defined(FLW_FIELD)
+    if (fab == 6 || fab == 8) { // lined wool with a window behind it: a little daylight comes through, most where the cloth is not folded double; it takes the colour of the dye twice
+      vec3 back = flwFieldAt(vFlwP - flwN * 0.22), day = flwInSky; float seen = max(0.0, back.y - 0.25 * flwSkyW);
+      reflectedLight.indirectDiffuse += alb * sqrt(alb) * day * flwRoom * seen * flwAo * FLW_THROUGH; }
+#endif
     float wax = FAB_WAX[fab] * fabS.a; if (wax > 0.0) { vec3 sky = around * smoothstep(-0.5, 0.8, R.y);
 #ifdef FLW_ENV
       { vec4 s = flwEnvSee(flwWp, R, fab == 2 ? 2.6 : 3.6); sky = mix(sky, s.rgb, s.w); }

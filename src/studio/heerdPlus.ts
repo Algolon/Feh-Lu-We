@@ -14,7 +14,8 @@ import { GF, CEIL } from '../world/layout';
 import { bakeOcclusion, type Piece } from './sculpt';
 import { put, glazeC, CHOICE, type Family } from './variants';
 import { asFabric, type Fabric } from './fabric';
-import { soft } from './soft';
+import { curtain, soft } from './soft';
+import { PAIRS, RAIL, SHAPES, ringsOf } from './curtainShapes';
 import * as B from './botany';
 import * as D from './detail';
 import { heavy, LAMPS } from './living';
@@ -46,6 +47,10 @@ const worn = (x: number, z: number) => Math.min(1, Math.max(line(x, z, 85, 88.6,
 const NEW = (f: Family) => !!CHOICE.assets?.includes(f);
 /** VIS-04A: for scripts/believe.mjs: every object as it was put down, by name. Off in the game. */
 export const PLACED: { on: boolean; list: { name: string; P: Piece[]; at: [number, number, number, number] }[] } = { on: false, list: [] };
+/** VIS-04B: rail, a ring over every pleat with its hook, and two brackets with a plate against the wall. */
+const rail = (rings: number[]): Piece[] => { const l = 2.56, br = '#a8843f', { y, z } = RAIL, P = F.railParts(l, y, z, e, rings).filter((_, i) => i !== 2 && i !== 4); // its own brackets were loose sticks
+  for (const s of [-1, 1]) { const x = s * (l / 2 - 0.05); P.push(F.brass(F.at(F.turned([[0, 0, 1], [0.034, 0, 1], [0.036, 0.004], [0.03, 0.009, 1], [0.012, 0.014], [0.009, 0.03], [0.009, -z - 0.008, 1]], e).rotateX(-Math.PI / 2), x, y - 0.026, 0), br), F.brass(F.at(F.turned([[0, 0, 1], [0.013, 0, 1], [0.017, 0.006], [0.013, 0.014, 1], [0, 0.014, 1]], e), x, y - 0.03, z), br)); }
+  for (const x of rings) P.push(F.brass(F.at(new THREE.BoxGeometry(0.004, 0.04, 0.0025), x, y - 0.045, z), br)); return P; };
 const named = (name: string, P: Piece[]) => Object.assign(P, { called: name });
 const lay = (c: Ctx, P: Piece[], x: number, y: number, z: number, yaw = 0, cloth: Fabric = 'wool') => { const P0 = P; if (NEW('fabric')) P = P.map((p) => (p.mat === artMats().upholstery && !p.g.userData.fabric ? { ...p, g: asFabric(p.g, cloth) } : p)); if (PLACED.on) PLACED.list.push({ name: (P0 as { called?: string }).called ?? 'los', P, at: [x, y, z, yaw] }); for (const p of P) p.g.userData.hue = 0.78; put(c.b, P, c.chunk, x, y, z, yaw); };
 /** A strip of the woven sheet as a carpet: `l` along x, `d` across, optionally tinted; knotted ends. */
@@ -90,11 +95,16 @@ export function dressPlus(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   // ---- joinery: panelling at the height of the hall's, one profile for every window; dark red wool that can close the evening out
   let q = 0; const wall = (x0: number, z0: number, x1: number, z1: number, yaw: number) => { const len = Math.hypot(x1 - x0, z1 - z0), i = q++; at(ao(`dado${i}`, () => N_.dado(len, 0.86, K.dado), 0.04, 0.2, 0.6), (x0 + x1) / 2, (z0 + z1) / 2, yaw); shadow((x0 + x1) / 2 + Math.sin(yaw) * 0.1, (z0 + z1) / 2 + Math.cos(yaw) * 0.1, len + 0.1, 0.38, yaw, 0.5); };
   wall(W, S, W, 85.24, Math.PI / 2); wall(W, 88.16, W, qz, Math.PI / 2); wall(W, S, E, S, 0); wall(E, S, E, 86.9, -Math.PI / 2); wall(E, 90.1, E, N, -Math.PI / 2); wall(W + NOOK.w + 0.01, N, 78.09, N, Math.PI); wall(79.91, N, E, N, Math.PI);
+  /** VIS-04B: real cloth of four different falls, and a rail that is fixed to something. */
+  const hang = (i: number, x: number, z: number, yaw: number) => { const [a, b] = PAIRS[i], k = CHOICE.curtain, cloth: Fabric = k === 'C' ? 'pellen' : 'curtain', band: Fabric = k === 'B' ? 'rand' : cloth, cos = Math.cos(yaw), sin = Math.sin(yaw);
+    for (const [n, s] of [[a, -1], [b, 1]] as const) { at(named('gordijn', curtain(n, s, K.wine, cloth, band)), x, z, yaw, GF + 0.007); const m = s * (SHAPES[n].x0 + SHAPES[n].wide / 2 + 0.02); shadow(x + m * cos + sin * 0.2, z - m * sin + cos * 0.2, 0.84, 0.44, yaw, 0.6); }
+    at(named('roede', made(`rail${i} E+B`, () => rail([...ringsOf(a).map((v) => -v), ...ringsOf(b)]))), x, z, yaw, GF); };
   const WIN = [[W, 83, Math.PI / 2], [W, 90.5, Math.PI / 2], [75.5, S, 0], [79, S, 0], [82.5, S, 0]] as const, green = (k: number) => F.shadeOf(K.green, k);
   for (const [i, [x, z, yaw]] of WIN.entries()) {
     at(ao('window', () => { const P = V.architrave(1.12, 1.6, e, (gg, k) => F.paint(gg, k ? '#d2cab7' : '#d9d1be'));
       for (const s of [-1, 1]) for (const [k, off] of [[0, 0.024], [1, 0.05]] as const) P.push(...V.shutterLeaf(0.27, 1.56, (gg) => F.paint(gg, green(k ? 1.1 : 0.95))).map((p) => ({ ...p, g: F.at(F.at(p.g, 0, 0, 0, 0, s * Math.PI / 2, 0), s * (0.546 - off), 0.03, 0.14 + k * 0.012) })));
       P.push(F.paint(F.at(softBox(1.34, 0.05, 0.44, 0.009, 1), 0, -0.012, 0.09), '#cfc6b2'), ...[-1, 1].map((s) => F.paint(F.at(new THREE.BoxGeometry(0.012, 1.6, 0.3), s * 0.554, 0.8, 0.15), '#d9d1be'))); return P; }, 0.02, 0.16), x, z, yaw, 1.05);
+    if (CHOICE.curtain) { hang(i, x, z, yaw); continue; }
     const h = 2.7, pw = 0.5, P: Piece[] = [], rings: number[] = []; for (const s of [-1, 1] as const) { const cx = s * (0.7 + pw / 2), wd = pw - 0.08 * V.rng(i * 7 + s + 3)(); for (const p of F.curtainParts({ w: wd, h, e, color: K.wine, side: s, seed: i * 2 + s + 4, loose: true, folds: 4 })) { F.at(p.g, cx, 0.012, -0.15); P.push(p); } for (let r = 0; r < 4; r++) rings.push(cx - wd / 2 + (r + 0.4) * wd / 4); shadow(x + cx * Math.cos(yaw) + Math.sin(yaw) * 0.18, z - cx * Math.sin(yaw) + Math.cos(yaw) * 0.18, 0.75, 0.42, yaw, 0.55); }
     P.push(...F.railParts(2 * (0.7 + pw) + 0.12, h + 0.03, -0.15, e, rings)); at(ao(`curtain${i}`, () => P, 0.025, 0.14, 0.6), x, z, yaw, GF, 'curtain');
   }
@@ -133,13 +143,13 @@ export function dressPlus(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   at(ao('centre', () => F.pedestalParts({ r: 0.52, h: 0.74, e, wood: EIK.piece }), 0.025, 0.3), 81.3, 86.55, 0, GF + 0.008 - LOW); solid(81.3, 86.55, 0.9, 0.9, 0.74); shadow(81.3, 86.55, 1.3, 1.3, 0, 0.5); at(named('kruik', H.jar(0.3, 0.12, '#a8a292')), 81.24, 86.6, 0, GF + 0.748 - LOW); at(NEW('plants') ? named('droogboeket', B.heather(11, 0.34, 8, 0.045)) : H.sprig(16, 0.42, K.heather, 8), 81.24, 86.6, 0, GF + (NEW('plants') ? 1.04 : 1.0) - LOW);
 
   // ---- south wall: the grounds and what grows there, on paper; under it what came out of a coat pocket
-  at(frame('heather', 0.48, 0.64, EIK.piece), 76.94, S + 0.002, 0, GF + 1.62); at(frame('oak', 0.48, 0.64, EIK.piece), 77.56, S + 0.002, 0, GF + 1.62); at(frame('map', 0.84, 1.12, EIK.piece, 0.02), E - 0.002, 85.6, -Math.PI / 2, GF + 1.68);
-  const nx = 77.25, nz = S + (NEW('detail') ? 0.437 : 0.32); /* clear of the curtains */ at(ao('find', () => F.tableParts({ w: 1.5, d: 0.46, h: 0.78, e, wood: EIK.piece, drawers: 2 })), nx, nz, 0, GF + 0.008); solid(nx, nz, 1.5, 0.5, 0.78); shadow(nx, nz, 1.8, 0.85, 0, 0.75);
+  const FR = CHOICE.curtain ? [0.4, 0.533, 0.275] : [0.48, 0.64, 0.31]; /* VIS-04B: real curtains need the room beside the frames */ at(frame('heather', FR[0], FR[1], EIK.piece), 77.25 - FR[2], S + 0.002, 0, GF + 1.62); at(frame('oak', FR[0], FR[1], EIK.piece), 77.25 + FR[2], S + 0.002, 0, GF + 1.62); at(frame('map', 0.84, 1.12, EIK.piece, 0.02), E - 0.002, 85.6, -Math.PI / 2, GF + 1.68);
+  const nx = 77.25, nz = S + (CHOICE.curtain ? 0.53 : NEW('detail') ? 0.437 : 0.32); /* clear of the curtains */ at(ao('find', () => F.tableParts({ w: 1.5, d: 0.46, h: 0.78, e, wood: EIK.piece, drawers: 2 })), nx, nz, 0, GF + 0.008); solid(nx, nz, 1.5, 0.5, 0.78); shadow(nx, nz, 1.8, 0.85, 0, 0.75);
   { const y = GF + 0.788; at(LOW ? V.antler(e, 0.7).map((p) => ({ ...p, g: F.at(p.g, 0, 0, 0, -0.049, 0, -0.0594) })) : V.antler(e, 0.7), nx - 0.45, nz + 0.02, 0.15, y + (LOW ? 0.0013 : 0)); /* at rest on its thick end and two points */ at(V.fieldGlasses(e), nx + 0.25, nz + 0.04, 0.4, y); at(flat('cover', 0.13, 0.175, 0.018), nx + 0.48, nz + 0.02, 0.3, y); }
 
   // ---- west window: a chest to sit on while the boots come off
-  const cx = W + 0.36, cz = 82.85; at(ao('chest', () => { const P: Piece[] = [F.timber(F.at(softBox(1.18, 0.045, 0.48, 0.01, 1), 0, 0.405, 0), EIK.piece, 0), F.timber(F.at(softBox(1.1, 0.34, 0.42, 0.006, 1), 0, 0.21, 0), F.shadeOf(EIK.piece, 0.9), 0)]; for (const p of F.panel(1.1, 0.33, e, (gg, k) => F.timber(gg, EIK.piece, k), { stile: 0.075, depth: 0.012 })) { F.at(p.g, 0, 0.21, -0.222); P.push(p); } return P; }, 0.022, 0.2), cx, cz, Math.PI / 2, GF + 0.008); if (LOW) at(named('plint', [F.timber(F.at(softBox(1.04, 0.044, 0.36, 0.003, 1), 0, 0.022, 0), F.shadeOf(EIK.piece, 0.5), 0)]), cx, cz, Math.PI / 2, GF + 0.008); solid(cx, cz, 0.5, 1.2, 0.47); shadow(cx, cz, 1.45, 0.8, Math.PI / 2, 0.8);
-  at([F.cloth(F.at(softBox(1.12, 0.06, 0.42, 0.026, 2), 0, 0.455, 0), K.linen)], cx, cz, Math.PI / 2, GF, 'linen'); for (const [s, x, z, yaw] of [[1, 73.46, 82.45, 1.45], [-1, 73.4, 82.24, 1.8]] as const) { at(V.boot(s, e, '#5d4634'), x, z, yaw, GF + 0.008); shadow(x, z, 0.3, 0.5, yaw, 0.6); }
+  const cx = W + 0.36, cz = CHOICE.curtain ? 83 : 82.85, slim = (P: Piece[]) => (CHOICE.curtain ? Object.assign(P.map((p) => ({ ...p, g: p.g.clone().scale(0.87, 1, 1) })), { called: (P as { called?: string }).called }) : P); /* VIS-04B: the curtains fall on either side of it, not through it */ at(slim(ao('chest', () => { const P: Piece[] = [F.timber(F.at(softBox(1.18, 0.045, 0.48, 0.01, 1), 0, 0.405, 0), EIK.piece, 0), F.timber(F.at(softBox(1.1, 0.34, 0.42, 0.006, 1), 0, 0.21, 0), F.shadeOf(EIK.piece, 0.9), 0)]; for (const p of F.panel(1.1, 0.33, e, (gg, k) => F.timber(gg, EIK.piece, k), { stile: 0.075, depth: 0.012 })) { F.at(p.g, 0, 0.21, -0.222); P.push(p); } return P; }, 0.022, 0.2)), cx, cz, Math.PI / 2, GF + 0.008); if (LOW) at(slim(named('plint', [F.timber(F.at(softBox(1.04, 0.044, 0.36, 0.003, 1), 0, 0.022, 0), F.shadeOf(EIK.piece, 0.5), 0)])), cx, cz, Math.PI / 2, GF + 0.008); solid(cx, cz, 0.5, 1.2, 0.47); shadow(cx, cz, 1.45, 0.8, Math.PI / 2, 0.8);
+  at(slim([F.cloth(F.at(softBox(1.12, 0.06, 0.42, 0.026, 2), 0, 0.455, 0), K.linen)]), cx, cz, Math.PI / 2, GF, 'linen'); for (const [s, x, z, yaw] of [[1, 73.46, 82.45, 1.45], [-1, 73.4, 82.24, 1.8]] as const) { at(V.boot(s, e, '#5d4634'), x, z, yaw, GF + 0.008); shadow(x, z, 0.3, 0.5, yaw, 0.6); }
 
   // ---- north: a seat between the books, with its own light
   const qx = W + NOOK.w / 2 + 0.01; at(named('nook', made('nook E+', () => bakeOcclusion(N_.nook(top - 0.002, K.green), { cell: 0.03, reach: 0.22, strength: 0.6 }))), qx, qz, Math.PI); solid(qx, (qz + N) / 2, NOOK.w, NOOK.d, top); shadow(qx, qz - 0.14, NOOK.w + 0.1, 0.5, 0, 0.7);
