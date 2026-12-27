@@ -1,7 +1,7 @@
 # VIS-04A: E+ Assets, materiaal en geloofwaardige spullen
 
 Nieuwe variant **E+ Assets** (`LEA`): dezelfde kamer als E+, met andere kussens, deken, bekleding, stoffen, planten en kleine details.
-D, E en E+ zijn niet gewijzigd: alle 1.089 (E+) en 1.090 (E) vormen zijn tot op de laatste byte gelijk. Niets is samengevoegd of uitgerold.
+D, E en E+ zijn niet gewijzigd: alle 846 (E+) en 847 (E) vormen zijn gelijk gebleven, net als hun kamerbestanden. Niets is samengevoegd of uitgerold.
 
 Techniek en voorstellen voor productie staan apart in [VIS-04A-techniek](VIS-04A-techniek.md).
 
