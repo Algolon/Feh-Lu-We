@@ -1,5 +1,6 @@
 // VIS-01B — entry of the review build (vite.review.config.ts). Not part of the production bundle.
 // The panel only reads frame times that the browser hands out anyway; it repaints once per second and only when open.
+import { PLACED } from '../studio/heerdPlus';
 import * as THREE from 'three';
 import '../ui/style.css';
 import './review.css';
@@ -42,7 +43,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -96,7 +97,7 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E en E+)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));

@@ -67,6 +67,7 @@ vec3 flwLobe = vec3(0.0);
   if (!C.lights_fragment_begin.includes(find)) throw new Error('response: three.js chunk changed');
   C.lights_fragment_begin = C.lights_fragment_begin.replace(find, `${find}
 #ifdef FLW_FABRIC
+    if (fab == 7) reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(0.24, 0.26, 0.08) * max(-dot(geometryNormal, directLight.direction), 0.0); // a leaf with a lamp behind it
     if (FAB_WAX[fab] > 0.0) flwLobe += directLight.color * pow(max(dot(geometryNormal, normalize(directLight.direction + geometryViewDir)), 0.0), 26.0);
 #elif defined(FLW_WOOD) || defined(FLW_METAL) || defined(FLW_GLAZE)
     flwLobe += directLight.color * pow(max(dot(geometryNormal, normalize(directLight.direction + geometryViewDir)), 0.0), FLW_POW);

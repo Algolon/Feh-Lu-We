@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { MeshoptSimplifier as S } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { source, seen, weld } from './forge.mjs';
 import { Field, relax, rng } from './soft/solver.mjs';
+import { packSets } from './soft/pack.mjs';
 import { cushion, blanket, pose, normals } from './soft/shapes.mjs';
 import { bakeOcclusion } from '../../src/studio/sculpt.ts';
 
@@ -23,9 +24,9 @@ export const SETS = {
       { id: 'heather', fabric: 'wool', edge: 'knife', w: 0.42, h: 0.42, fill: 9.6, soft: 3500, rho: 28, body: 2.5e-4, at: [-0.63, 0.64, 0.015], lean: 0.42, turn: -0.12, roll: -0.07, from: 0.35 },
       { id: 'linen', fabric: 'linen', edge: 'flange', w: 0.52, h: 0.4, fill: 9.5, soft: 3500, rho: 28, body: 2.5e-4, at: [0.99, 0.635, 0.1], lean: 0.34, turn: -0.22, roll: 0.04 },
       { id: 'throw', fabric: 'blanket', blanket: true, w: 0.92, l: 1.5, over: [0.36, 0.4], skew: 0.12, front: 0.86 }] },
-  chair1: { from: 'chairU1', cloth: 'velvet', tri: [4700, 1500], soft: [] },
+  chair1: { from: 'chairU1', cloth: 'velvet', tri: [6800, 1700], soft: [] },
   chair2: { from: 'chairU2', cloth: 'velvet', tri: [5250, 1650], lo: [-0.55, 0, -0.6], hi: [0.55, 1.1, 0.6], time: 2.2, soft: [{ id: 'wine', fabric: 'wool', edge: 'knife', w: 0.45, h: 0.41, fill: 11.6, soft: 6500, rho: 18, body: 1e-4, at: [0.02, 0.645, 0.135], lean: 0.24, turn: 0.1, roll: -0.03, grip: 3 }] },
-  leather: { from: 'chairL', cloth: 'leather', tri: [4700, 1500], soft: [] },
+  leather: { from: 'chairL', cloth: 'leather', tri: [6800, 1700], soft: [] },
   reading: { from: 'chairR', cloth: 'wool', tri: [5250, 1650], lo: [-0.55, 0, -0.6], hi: [0.55, 1.1, 0.6], time: 2.2, soft: [{ id: 'ochre', fabric: 'linen', edge: 'flange', w: 0.46, h: 0.36, fill: 9, soft: 5000, rho: 22, body: 1.5e-4, at: [-0.04, 0.612, 0.12], lean: 0.3, turn: -0.16, roll: 0.05 }] },
   // the seat in the wall: x as in N_.nook (a0…a1 = ∓1.08), z = 0 at its front, 0.96 the panelling; only the cushions
   nook: { tri: [2200, 640], lo: [-1.2, 0.3, 0.1], hi: [1.2, 1.4, 1.1], time: 2.4, solid: [[[-1.2, 0.3, 0.0], [1.2, 0.54, 1.1]], [[-1.4, 0.3, 0], [-1.08, 1.4, 1.1]], [[-1.2, 0.3, 0.952], [1.2, 1.4, 1.2]]],
@@ -82,19 +83,19 @@ async function light(ms, target, weight) { // as in forge.mjs, plus a weight per
     return S.simplifyWithAttributes(Uint32Array.from(m.ix), pos, 3, a, 6, [wn / sc, wn / sc, wn / sc, wc / sc, wc / sc, wc / sc], null, 0, e / w / sc, ['Prune'])[0]; });
   let lo = 1e-6, hi = 0.2; for (let i = 0; i < 20; i++) { const mid = Math.sqrt(lo * hi), n = run(mid).reduce((s, x) => s + x.length / 3, 0); if (n > target) lo = mid; else hi = mid; } return { error: hi, ms: run(hi).map((ix, i) => pick(ms[i], ix)).filter((m) => m.ix.length) };
 }
+if (process.argv[2] === 'full') { // the sets before they were made light (written by an earlier run with [outDir]): quality ceiling for comparisons, never shipped
+  const from = process.argv[3], all = Object.keys(SETS).flatMap((asset) => JSON.parse(readFileSync(`${from}/${asset}.json`)).map((m) => ({ asset, level: 0, m }))), bin = packSets(all, (k) => SETS[k].cloth); writeFileSync(process.argv[4], bin); console.log('full', all.reduce((n, x) => n + x.m.ix.length / 3, 0), 'triangles', (bin.length / 1048576).toFixed(1), 'MB'); process.exit(0); }
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : Object.keys(SETS), dir = process.argv[3]; if (dir) mkdirSync(dir, { recursive: true });
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const one = async (name) => {
   const T = SETS[name], p = await b.newPage(); await p.goto((process.env.REVIEW_URL ?? 'http://localhost:4180/') + 'studio.html'); await p.waitForFunction(() => window.studio, null, { timeout: 30000 });
   let src = []; if (T.from) { const s = await source(p, T.from), k = await seen(p, s); src = s.map((x, i) => weld(x, k[i])); }
   const full = build(name, src), vis = await seen(p, full.map((x) => soup(x.g))); await p.close(); const ms = full.map((x, i) => mesh(x, vis[i])).filter((m) => m.ix.length); if (dir) writeFileSync(`${dir}/${name}.json`, JSON.stringify(ms));
-  const out = []; for (const [level, n] of T.tri.entries()) { const r = await light(ms, n, (m) => (m.fabric === 'blanket' ? 0.75 : m.fabric ? 1.5 : 1)); console.log(name, `level ${level}`, ms.reduce((a, m) => a + m.ix.length / 3, 0), '→', r.ms.reduce((a, m) => a + m.ix.length / 3, 0), r.ms.map((m) => `${m.key} ${m.ix.length / 3}`).join(' '), `error ${(r.error * 1000).toFixed(2)} mm`); for (const m of r.ms) out.push({ asset: name, level, m }); if (dir) writeFileSync(`${dir}/${name}-${level}.json`, JSON.stringify(r.ms)); } return out; };
+  const out = []; for (const [level, n] of T.tri.entries()) { const r = await light(ms, n, (m) => (m.fabric === 'blanket' ? 0.75 : m.fabric ? 1.5 : name === 'leather' && m.key === 'cloth' ? 1.6 : 1)); console.log(name, `level ${level}`, ms.reduce((a, m) => a + m.ix.length / 3, 0), '→', r.ms.reduce((a, m) => a + m.ix.length / 3, 0), r.ms.map((m) => `${m.key} ${m.ix.length / 3}`).join(' '), `error ${(r.error * 1000).toFixed(2)} mm`); for (const m of r.ms) out.push({ asset: name, level, m }); if (dir) writeFileSync(`${dir}/${name}-${level}.json`, JSON.stringify(r.ms)); } return out; };
 const all = (await Promise.all(only.map(one))).flat(); await b.close();
-const pad = (u) => Buffer.concat([u, Buffer.alloc((4 - (u.length % 4)) % 4)]), bytes = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength), to = new URL('../../src/studio/soft.bin', import.meta.url);
+const to = new URL('../../src/studio/soft.bin', import.meta.url);
 // each set keeps its own light mesh, so one set can be redone without the others
 const store = new URL('./soft/made/', import.meta.url); mkdirSync(store, { recursive: true }); const rnd = (a, k) => a.map((v) => Math.round(v * k) / k);
 for (const k of only) writeFileSync(new URL(`${k}.json.gz`, store), gzipSync(JSON.stringify(all.filter((x) => x.asset === k).map(({ level, m }) => ({ level, m: { ...m, pos: rnd(m.pos, 2e4), nor: rnd(m.nor, 127), col: rnd(m.col, 255), uv: m.uv && rnd(m.uv, 1e4) } }))), { level: 9 }));
 if (Object.keys(SETS).every((k) => existsSync(new URL(`${k}.json.gz`, store)))) { const all = Object.keys(SETS).flatMap((k) => JSON.parse(gunzipSync(readFileSync(new URL(`${k}.json.gz`, store)))).map((x) => ({ asset: k, ...x })));
-  const head = [], body = []; for (const { asset, level, m } of all) { const n = m.pos.length / 3; head.push({ asset, level, key: m.key, n, t: m.ix.length / 3, ...(m.fabric ? { fabric: m.fabric } : { fabric: m.key === 'cloth' ? SETS[asset].cloth : undefined }), ...(m.uv ? { uv: 1 } : {}) });
-  body.push(pad(bytes(Int16Array.from(m.pos, (v) => Math.round(v * 2e4)))), pad(bytes(Int8Array.from(m.nor, (v) => Math.round(v * 127)))), pad(bytes(Uint8Array.from({ length: n }, (_, i) => Math.min(255, Math.round(m.col[i * 3 + 1] * 255))))), ...(m.uv ? [pad(bytes(Int16Array.from(m.uv, (v) => Math.round(v * 1e4))))] : []), pad(bytes(Uint16Array.from(m.ix)))); }
-  const h = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4); len.writeUInt32LE(h.length); const bin = gzipSync(Buffer.concat([pad(Buffer.concat([len, h])), ...body]), { level: 9 }); writeFileSync(to, bin); console.log('soft.bin', (bin.length / 1024).toFixed(0), 'KB'); }
+  const bin = packSets(all, (k) => SETS[k].cloth); writeFileSync(to, bin); console.log('soft.bin', (bin.length / 1024).toFixed(0), 'KB'); }

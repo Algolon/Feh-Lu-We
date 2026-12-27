@@ -14,8 +14,10 @@ import { asFabric } from './fabric';
 import type { Piece } from './sculpt';
 import * as F from './families';
 import { rng } from './veluwe';
+import { CHOICE } from './variants';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), sst = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp, GOLD = 2.39996;
+const fine = (lv: Lv) => lv === 0 && CHOICE.ceiling; // quality ceiling: the same plant with three times the points along and twice across
 type Lv = 0 | 1; // near, far
 /** Triangles in loose arrays, one skin (colour) each, for both distances. */
 class Skin { pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = [];
@@ -30,6 +32,7 @@ class Grow { skins = new Map<string, [Skin, Skin]>();
  * from = where it leaves its stalk, dir = where it points, up = which way its face looks.
  */
 function leaf(G: Grow, lv: Lv, o: { from: THREE.Vector3; dir: THREE.Vector3; up: THREE.Vector3; len: number; wide: (t: number, side: number) => number; back?: (t: number) => number; rows: number[]; across: number; bend: number; fold: number; wave?: number; seed: number; top: string; under: string; shade: number; uv?: (u: number, v: number) => [number, number] }) {
+  if (fine(lv)) o = { ...o, across: o.across * 2, rows: o.rows.flatMap((t, i) => (i ? [1, 2, 3].map((k) => lerp(o.rows[i - 1], t, k / 3)) : [t])) };
   const side = new V().crossVectors(o.dir, o.up).normalize(), pts: P[][] = [], c = o.from.clone(), d = o.dir.clone().normalize(), n = new V().crossVectors(side, d).normalize(); let t0 = 0;
   for (const t of o.rows) { const step = (t - t0) * o.len; const q = new THREE.Quaternion().setFromAxisAngle(side, -o.bend * (t - t0)); d.applyQuaternion(q); n.applyQuaternion(q); c.addScaledVector(d, step); t0 = t; const row: P[] = [];
     for (let j = 0; j <= o.across; j++) { const u = j / o.across * 2 - 1, a = Math.abs(u), w = o.wide(t, Math.sign(u) || 1), h = w * (o.fold * a - 0.55 * o.fold * a * a * 1.6) + (o.wave ?? 0) * a * Math.sin(t * 13 + o.seed + u * 2), p = c.clone().addScaledVector(side, u * w).addScaledVector(n, h).addScaledVector(d, -(o.back?.(t) ?? 0) * a * a); const m = n.clone().addScaledVector(side, -Math.sign(u) * o.fold * (1 - 1.76 * a) * 0.9 * (a > 0.01 ? 1 : 0)).normalize(), [U, W] = o.uv ? o.uv(0.5 + u / 2, t) : [0.5 + u / 2, t]; row.push({ p, n: m, u: U, v: W, k: o.shade * (0.9 + 0.1 * t) }); } pts.push(row); }
@@ -38,7 +41,7 @@ function leaf(G: Grow, lv: Lv, o: { from: THREE.Vector3; dir: THREE.Vector3; up:
 }
 /** A stalk or stem through points, tapering; `n` sides. */
 function stem(G: Grow, lv: Lv, pts: THREE.Vector3[], r0: number, r1: number, n: number, color: string, shade = 0.85, lump?: (i: number) => number) {
-  const S = G.skin(color, lv), rings: P[][] = [], ax = new V(), a = new V(), b = new V(); for (let i = 0; i < pts.length; i++) { ax.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(0, i - 1)]).normalize(); a.set(ax.y, -ax.z, ax.x).cross(ax).normalize(); b.crossVectors(ax, a); const r = lerp(r0, r1, i / (pts.length - 1)) * (lump?.(i) ?? 1); rings.push(Array.from({ length: n + 1 }, (_, j) => { const w = j / n * Math.PI * 2, m = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(b, Math.sin(w)); return { p: pts[i].clone().addScaledVector(m, r), n: m, u: 0.5, v: 0.02, k: shade }; })); }
+  if (fine(lv)) n *= 2; const S = G.skin(color, lv), rings: P[][] = [], ax = new V(), a = new V(), b = new V(); for (let i = 0; i < pts.length; i++) { ax.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(0, i - 1)]).normalize(); a.set(ax.y, -ax.z, ax.x).cross(ax).normalize(); b.crossVectors(ax, a); const r = lerp(r0, r1, i / (pts.length - 1)) * (lump?.(i) ?? 1); rings.push(Array.from({ length: n + 1 }, (_, j) => { const w = j / n * Math.PI * 2, m = a.clone().multiplyScalar(Math.cos(w)).addScaledVector(b, Math.sin(w)); return { p: pts[i].clone().addScaledVector(m, r), n: m, u: 0.5, v: 0.02, k: shade }; })); }
   for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < n; j++) { const [p, q, s, t] = [rings[i][j], rings[i][j + 1], rings[i + 1][j], rings[i + 1][j + 1]], out = new V().crossVectors(q.p.clone().sub(p.p), s.p.clone().sub(p.p)).dot(p.n) > 0; if (out) { S.tri(p, q, s); S.tri(q, t, s); } else { S.tri(p, s, q); S.tri(q, s, t); } }
 }
 const arc = (from: THREE.Vector3, dir: THREE.Vector3, len: number, n: number, bend: (d: THREE.Vector3, t: number) => void) => { const out = [from.clone()], d = dir.clone().normalize(), p = from.clone(); for (let i = 1; i <= n; i++) { bend(d, i / n); d.normalize(); p.addScaledVector(d, len / n); out.push(p.clone()); } return out; };
@@ -69,8 +72,8 @@ export function aspidistra(s: number, seed: number): Piece[] {
 }
 export function fern(s: number, seed: number): Piece[] {
   const G = new Grow(), T = [['#5a7a37', '#87a050'], ['#6d8c42', '#98ad5c']];
-  both((lv) => { const r = rng(seed); for (let i = 0; i < 26; i++) { const a = i * GOLD + 0.5 * (r() - 0.5), ring = Math.sqrt((i + 0.5) / 26) * (0.8 + 0.4 * r()), out = new V(Math.cos(a), 0, Math.sin(a)), L = s * (0.24 + 0.32 * ring) * (0.75 + 0.5 * r()), n = lv ? 5 : 13, pts = arc(out.clone().multiplyScalar(0.03), new V(out.x * (0.05 + 0.85 * ring), 1, out.z * (0.05 + 0.85 * ring)), L, n, (d, t) => { d.addScaledVector(out, (0.03 + 0.1 * ring) / n * 13); d.y -= (0.1 + 0.32 * ring * t) / n * 13; }), q = T[i < 7 ? 1 : 0], side = new V(-out.z, 0, out.x), A = G.skin(q[0], lv), B = G.skin(q[1], lv);
-      stem(G, lv, lv ? [pts[0], pts[2], pts[5]] : pts.filter((_, k) => k % 3 === 0 || k === n), 0.0022 * s, 0.001 * s, 3, '#6a5a35', 0.7);
+  both((lv) => { const r = rng(seed); for (let i = 0; i < 26; i++) { const a = i * GOLD + 0.5 * (r() - 0.5), ring = Math.sqrt((i + 0.5) / 26) * (0.8 + 0.4 * r()), out = new V(Math.cos(a), 0, Math.sin(a)), L = s * (0.24 + 0.32 * ring) * (0.75 + 0.5 * r()), n = lv ? 5 : fine(lv) ? 26 : 13, pts = arc(out.clone().multiplyScalar(0.03), new V(out.x * (0.05 + 0.85 * ring), 1, out.z * (0.05 + 0.85 * ring)), L, n, (d, t) => { d.addScaledVector(out, (0.03 + 0.1 * ring) / n * 13); d.y -= (0.1 + 0.32 * ring * t) / n * 13; }), q = T[i < 7 ? 1 : 0], side = new V(-out.z, 0, out.x), A = G.skin(q[0], lv), B = G.skin(q[1], lv);
+      stem(G, lv, lv ? [pts[0], pts[2], pts[5]] : pts.filter((_, k) => k % (fine(lv) ? 6 : 3) === 0 || k === n), 0.0022 * s, 0.001 * s, 3, '#6a5a35', 0.7);
       for (let k = 1; k <= n; k++) { const t = k / n, ax = pts[k].clone().sub(pts[k - 1]).normalize(), m = new V().crossVectors(side, ax).normalize(); if (m.y < 0) m.negate(); const w = s * 0.075 * Math.pow(Math.sin(Math.PI * Math.pow(t * 0.93 + 0.03, 0.6)), 0.8) * (0.9 + 0.2 * r()), b = L / n * (lv ? 0.52 : 0.46); for (const sg of [-1, 1]) { const p = pts[k], tip = p.clone().addScaledVector(side, sg * w).addScaledVector(ax, w * 0.28).addScaledVector(m, -w * 0.22), n1 = m.clone().addScaledVector(side, sg * 0.25).normalize(), sh = lerp(0.66, 1.04, ring * 0.5 + t * 0.5), mk = (v: THREE.Vector3, u: number, vv: number, kk: number): P => ({ p: v, n: n1, u, v: vv, k: kk }); const P0 = mk(p.clone().addScaledVector(ax, -b), 0.4, 0.3, sh * 0.85), P1 = mk(p.clone().addScaledVector(ax, b), 0.6, 0.3, sh * 0.85), P2 = mk(tip, 0.55, 0.7, sh), P3 = mk(p.clone().lerp(tip, 0.55).addScaledVector(ax, -b * 0.7), 0.4, 0.5, sh), P4 = mk(p.clone().lerp(tip, 0.55).addScaledVector(ax, b * 0.75), 0.6, 0.5, sh), F3 = lv ? [[P0, P1, P2]] : [[P0, P1, P4], [P0, P4, P3], [P3, P4, P2]];
           for (const [x, y, z] of F3) { const up = new V().crossVectors(y.p.clone().sub(x.p), z.p.clone().sub(x.p)).dot(m) > 0, neg = (c: P) => ({ ...c, n: c.n.clone().negate() }); if (up) { A.tri(x, y, z); B.tri(neg(x), neg(z), neg(y)); } else { A.tri(x, z, y); B.tri(neg(x), neg(y), neg(z)); } } } } } });
   return G.pieces((c) => c !== '#6a5a35');
