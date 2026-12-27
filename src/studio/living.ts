@@ -9,7 +9,7 @@ import { artMats } from '../world/artkit';
 import { planMatrix, v3 } from '../world/kit';
 import { rug } from '../world/furniture';
 import { GF, CEIL } from '../world/layout';
-import { armchairParts } from './assets';
+import { armchairParts, type Wear } from './assets';
 import { bakeOcclusion, type Piece } from './sculpt';
 import { put, glazeC, CHOICE } from './variants';
 import { lampLight } from './lampmap';
@@ -32,6 +32,15 @@ export const HEAVY: Record<string, (q: number, wood: string) => Piece[]> = {
   pillow: (q) => F.pillowParts({ s: 0.44, t: 0.13, q, color: '#ffffff' }),
   stool: (q, wood) => bakeOcclusion(F.footstoolParts({ w: 0.56, d: 0.42, h: 0.38, e: q > 0.7 ? 2e-4 : 1.2e-3, q, color: '#ffffff', wood })),
   sideChair: (q, wood) => bakeOcclusion(F.sideChairParts({ e: q > 0.7 ? 2e-4 : 1.2e-3, wood, color: '#ffffff', q }), { cell: 0.012, reach: 0.2 }),
+};
+/** VIS-04A: the same frames, used. Input of scripts/assets/soft.mjs; the game reads the result from soft.bin. */
+const seatW = (x: number, z: number, deep: number, pucker: number, seed: number, folds: Wear['folds'] = []): Wear => ({ x, z, deep, pucker, seed, folds }), arm1 = (worn: Wear[]) => (q: number, wood: string) => armchairParts({ w: 0.88, d: 0.86, color: '#ffffff', wood, level: 'C', q, worn });
+export const USED: Record<string, (q: number, wood: string) => Piece[]> = {
+  sofaU: (q, wood) => armchairParts({ w: 2.8, d: 0.98, color: '#ffffff', wood, level: 'C', q, seats: 3, worn: [seatW(0.15, 0.1, 0.012, 0.0016, 3), seatW(-0.1, 0.12, 0.02, 0.0018, 11, [[-0.2, -0.2, -0.85, -0.8, 0.0035, 0.02]]), seatW(-0.12, 0.05, 0.03, 0.0021, 23, [[0.25, -0.25, 0.88, -0.82, 0.005, 0.02], [-0.45, 0.35, -0.9, 0.75, 0.0035, 0.018]])] }),
+  chairU1: arm1([seatW(0.02, 0.05, 0.022, 0.0017, 5, [[-0.35, -0.3, -0.88, -0.8, 0.0035, 0.018]])]),
+  chairU2: arm1([seatW(-0.06, 0.12, 0.014, 0.0014, 17)]),
+  chairL: arm1([seatW(0.05, 0.08, 0.03, 0.0024, 31, [[0.3, -0.3, 0.9, -0.75, 0.0042, 0.009], [-0.35, -0.25, -0.9, -0.85, 0.0045, 0.01], [-0.5, 0.05, -0.95, 0.12, 0.003, 0.008], [0.45, 0.2, 0.93, 0.45, 0.0035, 0.009], [-0.15, -0.5, -0.35, -0.95, 0.0035, 0.008], [0.2, -0.45, 0.28, -0.93, 0.003, 0.009]])]),
+  chairR: arm1([seatW(0.1, 0.02, 0.026, 0.0018, 43, [[0.4, -0.2, 0.9, -0.7, 0.004, 0.018]])]),
 };
 const memo = new Map<string, Piece[]>();
 export const heavy = (k: string, lv: 'B' | 'C', color: THREE.ColorRepresentation) => {

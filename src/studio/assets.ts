@@ -2,7 +2,7 @@
 // Local space: x right, y up, front = −z, origin on the floor in the middle. `q` is the sampling density (1 = quality ceiling).
 import * as THREE from 'three';
 import { artMats, softBox, lathe, projectUV } from '../world/artkit';
-import { patch, curve2, cord, mitred, stuffedCushion, bakeOcclusion, faceOut, type Piece } from './sculpt';
+import { patch, curve2, cord, mitred, stuffedCushion, smoother, bakeOcclusion, faceOut, type Piece } from './sculpt';
 
 const V = THREE.Vector3, sst = THREE.MathUtils.smoothstep;
 const sgn = Math.sign, abs = Math.abs;
@@ -10,7 +10,20 @@ const N = (q: number, full: number, min: number) => Math.max(min, Math.round(ful
 const moved = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().compose(new V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V(1, 1, 1)));
 const mirrorX = (g0: THREE.BufferGeometry) => { const g = g0.index ? g0.toNonIndexed() : g0.clone(); g.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) { const t = a.getComponent(i + 1, k); a.setComponent(i + 1, k, a.getComponent(i + 2, k)); a.setComponent(i + 2, k, t); } return g; };
 
-export interface ChairOpts { w: number; d: number; color: THREE.ColorRepresentation; q: number; level: 'B' | 'C'; wood?: string; seats?: number }
+export interface ChairOpts { w: number; d: number; color: THREE.ColorRepresentation; q: number; level: 'B' | 'C'; wood?: string; seats?: number; /** VIS-04A: how each seat cushion was sat on, left to right */ worn?: Wear[] }
+/** Where somebody sits (−1…1 across and front to back), how deep the filling stays pressed (m), and the folds that run from there to the seams. */
+export interface Wear { x: number; z: number; deep: number; folds: [x0: number, z0: number, x1: number, z1: number, depth: number, width: number][]; pucker: number; seed: number }
+/** VIS-04A: foam is no cloth: a used seat is the stuffed cushion plus a hollow, gathers along the piping and a few folds, each with a cause. */
+function wear(o: Wear, w: number, h: number, d: number) {
+  const r = (k: number) => { const s = Math.sin(o.seed * 12.99 + k * 78.23) * 43758.5; return s - Math.floor(s); }, soft = (t: number, sd: number) => { const i = Math.floor(t), f = t - i, a = r(i + sd), b = r(i + 1 + sd); return a + (b - a) * f * f * (3 - 2 * f); };
+  return (p: THREE.Vector3) => {
+    const u = p.x / (w / 2), v = p.z / (d / 2), top = sst(p.y, h * 0.55, h * 0.92), eu = Math.max(0, (1 - abs(u)) * w / 2), ev = Math.max(0, (1 - abs(v)) * d / 2), ed = Math.min(eu, ev), s = (eu < ev ? p.z * sgn(u) + 3 : p.x * sgn(v) + 7) / 0.036;
+    const hollow = -o.deep * Math.exp(-(((u - o.x) / 0.5) ** 2) - (((v - o.z) / 0.52) ** 2)) + o.deep * 0.16 * Math.exp(-(((Math.hypot((u - o.x) / 0.95, (v - o.z) / 0.95) - 1) / 0.25) ** 2));
+    const gather = o.pucker * (0.25 + 0.75 * soft(s * 0.31, 40)) * Math.sin((s + 0.55 * soft(s * 0.7, 9)) * 2 * Math.PI) * Math.exp(-ed / 0.034) * (1 - Math.exp(-ed / 0.005));
+    let fold = 0; for (const [x0, z0, x1, z1, dp, wd] of o.folds) { const ax = x0 * w / 2, az = z0 * d / 2, bx = x1 * w / 2, bz = z1 * d / 2, L2 = (bx - ax) ** 2 + (bz - az) ** 2, t = Math.min(1, Math.max(0, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / L2)), wig = 0.006 * Math.sin(t * 5 + o.seed + x0 * 9), q = Math.hypot(p.x - ax - t * (bx - ax), p.z - az - t * (bz - az) + wig) / wd, fade = Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.88)) ** 0.7; fold += dp * fade * (-Math.exp(-q * q) + 0.45 * Math.exp(-((q - 1.9) ** 2) / 0.7)); }
+    p.y += top * (hollow + gather + fold); const side = 1 - top; if (side > 0.01) { const k = 1 + side * o.pucker * 1.2 * Math.sin(s * 2.4 + 6 * soft(s * 0.2, 3)) * (0.3 + 0.7 * soft(s * 0.23, 71)) / 0.3 * (0.4 + 0.6 * abs(p.y / h - 0.5) * 2); if (eu < ev) p.x *= k; else p.z *= k; }
+    return p; };
+}
 /**
  * A reading chair after the English country-house pattern: low deep seat, scroll arms that sweep outward and drop toward
  * the front, a buttoned back that leans and wraps. C has the buttoning, pleated scrolls, nailing, castors.
@@ -84,9 +97,10 @@ export function armchairParts(o: ChairOpts): Piece[] {
   }, N(q, 14, 4), N(q, 30, 6), { dir: [0, 0, -1] }); cloth(border);
   { const z0 = front + 0.012, z1 = bz + 0.09; cloth(moved(softBox(2 * seatIn + 0.01, 0.13, z1 - z0, 0.012, 1), 0, 0.225, (z0 + z1) / 2), dark); } 
   const seats = o.seats ?? 1, cw = (2 * seatIn - 0.006) / seats, cd = bz + 0.02 - front, st = stuffedCushion({ w: cw - (seats > 1 ? 0.004 : 0), h: 0.135, d: cd, n: N(q, 26, 10), fill: 1.2, seat: true }), cy = 0.288, cz = front + cd / 2 - 0.012;
-  for (let i = 0; i < seats; i++) { const sx = (i - (seats - 1) / 2) * cw;
-    cloth(moved(st.g.clone(), sx, cy, cz));
-    for (const loop of [st.top, st.bottom]) cloth(moved(cord(loop.map((p) => p.clone().multiply(new V(1.006, 1, 1.006))), 0.0062, true, full ? 7 : 5, N(q, loop.length * 1.3, 24)), sx, cy, cz), dark); }
+  const fine = o.worn ? smoother(smoother(st.g)) : null;
+  for (let i = 0; i < seats; i++) { const sx = (i - (seats - 1) / 2) * cw, use = o.worn ? wear(o.worn[i], cw, 0.135, cd) : null;
+    if (use && fine) { const g = fine.clone(), A = g.attributes.position as THREE.BufferAttribute, p = new V(); for (let k = 0; k < A.count; k++) { use(p.fromBufferAttribute(A, k)); A.setXYZ(k, p.x, p.y, p.z); } g.computeVertexNormals(); cloth(moved(g, sx, cy, cz)); } else cloth(moved(st.g.clone(), sx, cy, cz));
+    for (const loop of [st.top, st.bottom]) cloth(moved(cord(loop.map((p) => { const a = p.clone(); if (use) use(a); return a.multiply(new V(1.006, 1, 1.006)); }), 0.0062, true, full ? 7 : 5, N(q, loop.length * 1.3, 24)), sx, cy, cz), dark); }
   // ---- frame: moulded show rail, turned front legs on castors, sabre back legs
   const T = (g: THREE.BufferGeometry) => P.push({ mat: M.timber, color: wood, g: projectUV(g) }), Br = (g: THREE.BufferGeometry) => P.push({ mat: M.brass, color: '#c9a14e', g });
   T(moved(softBox(W - 0.085, 0.034, D - 0.1, 0.01, full ? 3 : 1), 0, footH + 0.005, 0.0));

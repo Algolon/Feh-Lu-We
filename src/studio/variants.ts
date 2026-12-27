@@ -7,6 +7,7 @@ import { surface } from '../world/surfaces';
 import { bookshelf } from '../world/furniture';
 import { LAYERS, LAYER_STEP, woodPart, woodTexture } from './wood';
 import { define } from './response';
+import { FABRIC, FROM, fabricTexture } from './fabric';
 import { stoneTexture } from './stone';
 import { armchairParts, bookcaseParts, newelParts } from './assets';
 import type { Piece } from './sculpt';
@@ -17,13 +18,16 @@ import { dressPlace, hearthPlace } from './place';
 import { made as packed } from './pack';
 import { dressHeerd, hearthHeerd } from './heerd';
 import { heerdMat, swayMat } from './heerdArt';
-import { dressPlus, hearthPlus } from './heerdPlus';
+import { dressPlus, hearthPlus, plantPlus } from './heerdPlus';
 import { EIK } from './heerdPlusParts';
 
 export type Dir = 'A' | 'B' | 'C';
 /** The living room knows more versions: X1…X3 = layout blockouts, D = "a place that remembers". */
 export type Room = Dir | 'D' | 'E' | 'E+' | 'X1' | 'X2' | 'X3' | 'X4' | 'X5' | 'X6' | 'X7';
-export const CHOICE = { material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
+/** VIS-04A, "E+ Assets": which families of parts are renewed in the room of E+. null = E+ as it was approved. */
+export type Family = 'soft' | 'fabric' | 'plants' | 'detail';
+export const FAMILIES: readonly Family[] = ['soft', 'fabric', 'plants', 'detail'];
+export const CHOICE = { assets: null as readonly Family[] | null, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();
@@ -32,6 +36,9 @@ export const woodC = () => once(`wood${CHOICE.low}${CHOICE.living === 'E+'}`, ()
   m.userData.vegetationDepth = define(new THREE.MeshDepthMaterial(), { FLW_WOOD: 1 }); // three.js hands the map to the shadow pass too: it must expect the same kind of texture
   return m; });
 const clothC = () => once('cloth', () => define(surface(lam({ map: artMats().upholstery instanceof THREE.MeshLambertMaterial ? (artMats().upholstery as THREE.MeshLambertMaterial).map : null }), 'fabric'), { FLW_CLOTH: '0.55' }));
+const fabricC = () => once(`fabric${CHOICE.low}${FABRIC.size}`, () => { const m = define(surface(lam({ map: fabricTexture(CHOICE.low) }), 'fabric'), { FLW_FABRIC: 1 }); m.userData.vegetationDepth = define(new THREE.MeshDepthMaterial(), { FLW_FABRIC: 1 }); return m; });
+/** The weave everywhere else in the house must stay below the first new layer. */
+const below = (g: THREE.BufferGeometry) => { if (g.userData.fabric || !g.attributes.uv) return g; const U = g.attributes.uv as THREE.BufferAttribute; let hi = 0; for (let i = 0; i < U.count; i++) hi = Math.max(hi, U.getY(i)); if (hi < FROM - 1) return g; const r = g.clone(), V = r.attributes.uv as THREE.BufferAttribute; r.userData = g.userData; for (let i = 0; i < V.count; i++) V.setY(i, V.getY(i) - Math.ceil(hi)); return r; };
 const stoneC = () => once('stone', () => define(surface(lam({ map: stoneTexture() }), 'stone'), { FLW_STONEH: '0.006' }));
 const metalC = () => once('metal', () => define(surface(lam(), 'metal'), { FLW_METAL: 1, FLW_POW: '60.0' }));
 export const glazeC = () => once('glaze', () => define(surface(lam(), 'paint'), { FLW_GLAZE: 1, FLW_POW: '90.0' }));
@@ -53,7 +60,7 @@ function partB(mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4,
 }
 
 /** By name, for the room files. */
-export const studyMaterials: Record<string, () => THREE.Material> = { wood: woodC, cloth: clothC, stone: stoneC, metal: metalC, glaze: glazeC, tile: () => heerdMat('tile'), weave: () => heerdMat('weave'), sway: swayMat };
+export const studyMaterials: Record<string, () => THREE.Material> = { wood: woodC, cloth: clothC, fabric: fabricC, stone: stoneC, metal: metalC, glaze: glazeC, tile: () => heerdMat('tile'), weave: () => heerdMat('weave'), sway: swayMat };
 /** What the study put in the estate, for the triangle account. */
 export const placed: { x: number; z: number; tris: number }[] = [];
 export function put(b: Batcher, parts: Piece[], chunk: string, x: number, y0: number, z: number, yaw: number) { if (LATER.dry(chunk)) { b.add(getKit().M.paint, getKit().unitBox, new THREE.Matrix4(), '#ffffff', chunk); return; } // comes from a file: the batcher only notes that
@@ -69,12 +76,12 @@ const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) me
 const quiet = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => { LATER.idle = LATER.dry('mLiv'); try { return f(...a); } finally { LATER.idle = false; } };
 export function applyChoice() {
   placed.length = 0;
-  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'E' || lr[0] === 'X'; STUDY.day = lr[0] === 'E'; STUDY.artOwn = lr === 'E+'; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : lr === 'E' ? quiet(hearthHeerd) : lr === 'E+' ? quiet(hearthPlus) : null;
+  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'E' || lr[0] === 'X'; STUDY.day = lr[0] === 'E'; STUDY.artOwn = lr === 'E+'; STUDY.plant = lr === 'E+' && CHOICE.assets?.includes('plants') ? quiet(plantPlus) : null; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : lr === 'E' ? quiet(hearthHeerd) : lr === 'E+' ? quiet(hearthPlus) : null;
   STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? quiet(dressLiving({ level: lr })) : lr === 'D' ? quiet(dressPlace) : lr === 'E' ? quiet(dressHeerd) : lr === 'E+' ? quiet(dressPlus) : blockout(lr);
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;
   else if (m === 'B') STUDY.part = partB;
-  else { const wp = woodPart(woodC); STUDY.part = (mat, geo, mx, color) => { const M = artMats(); return mat === M.stone ? { mat: stoneC(), geo, color } : mat === M.upholstery ? { mat: clothC(), geo, color } : mat === M.brass ? { mat: metalC(), geo, color } : wp(mat, geo, mx, color); }; }
+  else { const wp = woodPart(woodC); STUDY.part = (mat, geo, mx, color) => { const M = artMats(); return mat === M.stone ? { mat: stoneC(), geo, color } : mat === M.upholstery ? (CHOICE.assets?.includes('fabric') ? { mat: fabricC(), geo: below(geo), color } : { mat: clothC(), geo, color }) : mat === M.brass ? { mat: metalC(), geo, color } : wp(mat, geo, mx, color); }; }
   STUDY.armchair = ac === 'A' ? null : (c, x, z, y0, yaw, w, d, color) => {
     if (ac === 'C' && qOf() < 1 && w === 0.88 && d === 0.86 && FORGED.has('chair')) { put(c.b, heavy('chair', 'B', color), c.chunk, x, y0, z, yaw); return true; } // the same chair, already made
     put(c.b, parts(`a${ac}${w}${d}${qOf()}${color}`, () => armchairParts({ w, d, color, level: ac as 'B' | 'C', q: ac === 'B' ? 0.42 : qOf() })), c.chunk, x, y0, z, yaw); return true; };

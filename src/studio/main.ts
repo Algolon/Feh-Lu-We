@@ -9,7 +9,7 @@ import { installSurfaces } from '../world/surfaces';
 import { applyChoice, CHOICE, type Dir } from './variants';
 import { STUDY } from '../core/study';
 import { newelParts } from './assets';
-import { HEAVY } from './living';
+import { HEAVY, USED } from './living';
 import type { Piece } from './sculpt';
 
 installSurfaces();
@@ -45,7 +45,7 @@ function surfaceSet(b: Batcher) {
 export interface Forged { kind: string; pos: number[]; nor: number[]; col: number[]; ix: number[]; uv?: number[]; normalMap?: string; aoMap?: string }
 const KIND = { cloth: () => artMats().upholstery, wood: () => artMats().timber, brass: () => artMats().brass } as Record<string, () => THREE.Material>;
 const kindOf = (m: THREE.Material) => Object.keys(KIND).find((k) => KIND[k]() === m) ?? 'other';
-const SOURCES: Record<string, (q: number) => Piece[]> = { ...Object.fromEntries(Object.entries(HEAVY).map(([k, f]) => [k, (q: number) => f(q, '#ffffff')])), newel: (q) => newelParts({ h: 1.3, wood: '#ffffff', level: 'C', q }) };
+const SOURCES: Record<string, (q: number) => Piece[]> = { ...Object.fromEntries(Object.entries({ ...HEAVY, ...USED }).map(([k, f]) => [k, (q: number) => f(q, '#ffffff')])), newel: (q) => newelParts({ h: 1.3, wood: '#ffffff', level: 'C', q }) };
 const texture = (url: string) => new Promise<THREE.Texture>((ok) => new THREE.TextureLoader().load(url, ok));
 async function forgedMeshes(list: Forged[], tint: Record<string, string>) {
   return Promise.all(list.map(async (f) => {

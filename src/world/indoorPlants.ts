@@ -6,6 +6,7 @@ import { gardenLeaf, gardenPot, gardenSoil, gardenSoilMaterial, SOIL_TINT } from
 import { Asm, artMats } from './artkit';
 import { surface } from './surfaces';
 import type { Ctx } from './arch';
+import { STUDY } from '../core/study';
 
 export const INDOOR_FAMILIES=['ficus','snake','alocasia','pothos','cactus','succulent','zz'] as const;
 export type IndoorFamily=typeof INDOOR_FAMILIES[number];
@@ -121,6 +122,7 @@ function indoorPot(style:ContainerStyle){
   const g=new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r*.245,h*.40)),28);return g;
 }
 export function addIndoorPlant(c:Ctx,x:number,z:number,y:number,family:IndoorFamily,variant=0,scale=1,style:ContainerStyle='clay',hangAnchor?:number) {
+  if(STUDY.plant?.(c,x,z,y,family,scale))return;
   const M=artMats(),a=new Asm(c.b,c.chunk,x,y,z,((x*1.3+z*.7)%6.28)),pot=indoorPot(style);
   if(style==='wicker'){const uv=pot.attributes.uv,pos=pot.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,pos.getY(i)/.40*2);}
   const tint=style==='ceramic'?['#e9e2ce','#486b62','#c7d4d0'][variant%3]:style==='wicker'?'#ffffff':['#b76b43','#a9593d','#cc885b'][variant%3];

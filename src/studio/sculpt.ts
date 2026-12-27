@@ -109,6 +109,17 @@ export function stuffedCushion(s: CushionSpec) {
   return { g, top: top.map((i) => P[i].clone()), bottom: bot.map((i) => P[i].clone()) };
 }
 
+/** VIS-04A: Loop subdivision of a closed mesh: the same shape, four times the triangles, room for finer folds. */
+export function smoother(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const P = g.attributes.position as THREE.BufferAttribute, ix = g.index!, n = P.count, nb: number[][] = Array.from({ length: n }, () => []), mid = new Map<number, [number, number, number[]]>(), out: number[] = [], id: number[] = [], key = (a: number, b: number) => (a < b ? a * n + b : b * n + a);
+  for (let t = 0; t < ix.count; t += 3) for (let k = 0; k < 3; k++) { const a = ix.getX(t + k), b = ix.getX(t + (k + 1) % 3), c = ix.getX(t + (k + 2) % 3), q = key(a, b), m = mid.get(q); if (m) m[2].push(c); else { mid.set(q, [a, b, [c]]); nb[a].push(b); nb[b].push(a); } }
+  const at = (i: number, k: number) => P.getComponent(i, k);
+  for (let i = 0; i < n; i++) { const m = nb[i].length, w = m === 3 ? 3 / 16 : 3 / (8 * m); for (let k = 0; k < 3; k++) { let q = at(i, k) * (1 - m * w); for (const j of nb[i]) q += at(j, k) * w; out.push(q); } }
+  const no = new Map<number, number>(); for (const [q, [a, b, o]] of mid) { no.set(q, out.length / 3); for (let k = 0; k < 3; k++) out.push(o.length === 2 ? (at(a, k) + at(b, k)) * 0.375 + (at(o[0], k) + at(o[1], k)) * 0.125 : (at(a, k) + at(b, k)) / 2); }
+  for (let t = 0; t < ix.count; t += 3) { const [a, b, c] = [0, 1, 2].map((k) => ix.getX(t + k)), x = no.get(key(a, b))!, y = no.get(key(b, c))!, z = no.get(key(c, a))!; id.push(a, x, z, x, b, y, z, y, c, x, y, z); }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); r.setIndex(id); r.computeVertexNormals(); return r;
+}
+
 // ------------------------------------------------------------------------------------------------ occlusion
 export interface Piece { mat: THREE.Material; color: THREE.ColorRepresentation; g: THREE.BufferGeometry }
 /**
