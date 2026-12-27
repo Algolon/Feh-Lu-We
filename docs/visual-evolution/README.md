@@ -5,7 +5,7 @@ Alles is omkeerbaar: `?ve=0` toont het oude beeld; `?ve=field`, `?ve=relief`, `?
 
 Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen en de woonkamer](VIS-02CDE.md), [herstel, laadtijd en woonkamer D](VIS-02FGH.md), [stabilisatie en kamers later laden](VIS-02IJ.md).
 
-**VIS-03, eigen gezicht:** [audit](VIS-03A-audit.md) · [Art Direction Guide](VIS-03B-art-direction-guide.md) · [woonkamer E](VIS-03C-woonkamer-e.md) · [productie en prestaties](VIS-03D-productie.md) · [bewijs en oordeel](VIS-03E-oordeel.md) · [identiteit en E+](VIS-03F-identiteit-en-verfijning.md)
+**VIS-03, eigen gezicht:** [audit](VIS-03A-audit.md) · [Art Direction Guide](VIS-03B-art-direction-guide.md) · [woonkamer E](VIS-03C-woonkamer-e.md) · [productie en prestaties](VIS-03D-productie.md) · [bewijs en oordeel](VIS-03E-oordeel.md) · [identiteit en E+](VIS-03F-identiteit-en-verfijning.md) · [technische consolidatie](VIS-03G-technische-consolidatie.md) · [inventaris van E+](VIS-03G-assets.md)
 
 ## 1. Diagnose
 
