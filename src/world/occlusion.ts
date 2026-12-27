@@ -17,7 +17,7 @@ import type { Registry, WallPlane } from './openings';
 import { onFrame } from './vegbatch';
 
 /** `house`: use it in the worlds built from now on (the review build says so; the game itself does not yet). `on`: off for comparison. */
-export const OCCLUSION = { house: false, on: true, /** points along the long side */ size: 224, /** large shapes taken apart per picture (once each) */ split: 1, /** for the check: draw these whatever the test says */ keep: new Set<object>() };
+export const OCCLUSION = { house: false, on: true, /** from the garden and the conservatory too */ outside: true, /** points along the long side */ size: 224, /** large shapes taken apart per picture (once each) */ split: 1, /** for the check: draw these whatever the test says */ keep: new Set<object>() };
 const NEAR = 0.05;
 
 const TILE = 8, /** a shut leaf leaves a finger's width along its sides and its top */ SEAM = 0.03;
@@ -182,8 +182,10 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
   let list: THREE.Mesh[] = [], split = 0, turn = 0, shut = '', dim = false; const doors = [...new Set(leaf.values())]; const crowds = () => (w.scene.userData.crowds ?? []) as Crowd[], hiddenTrees = new Set<object>();
   const back = () => { for (const m of out) m.visible = true; for (const g of cut) g.setDrawRange(0, Infinity); out.length = cut.length = 0; };
   const trees = (on: boolean) => { for (const c of crowds()) for (const t of c.items) { const hide = on && t.vis && !OCCLUSION.keep.has(t) && pic.hides(t.box, 0.35); if (hide !== hiddenTrees.has(t)) { c.show(t.id, t.vis && !hide); if (hide) hiddenTrees.add(t); else hiddenTrees.delete(t); } else if (hide) c.show(t.id, false); } state.trees = hiddenTrees.size; };
+  // the room graph has just looked: a room that came into view is tested from its first picture on
+  const look = w.updateCulling; w.updateCulling = function (...a) { look.apply(this, a); age = 0; };
   onFrame(w, (cam, renderer) => {
-    back(); const camera = cam as THREE.PerspectiveCamera, shadows = renderer.shadowMap.enabled, inside = OCCLUSION.on && camera.isPerspectiveCamera && w.hereRoom !== 'out' && w.hereRoom !== 'cons';
+    back(); const camera = cam as THREE.PerspectiveCamera, shadows = renderer.shadowMap.enabled, inside = OCCLUSION.on && camera.isPerspectiveCamera && (OCCLUSION.outside || (w.hereRoom !== 'out' && w.hereRoom !== 'cons'));
     if (!inside) { if (hiddenTrees.size) trees(false); shut = '-'; state.hidden = state.tested = 0; return; }
     const t0 = performance.now(); let d = ''; for (const id of doors) d += w.doorShows(id) ? 1 : 0; const still = !pic.begin(camera) && d === shut && !OCCLUSION.keep.size; shut = d;
     if (!still) { turn++; pic.clear(); for (const o of reg.walls) pic.wall(o, open); for (const s of reg.slabs) pic.slab(s); pic.finish(); }

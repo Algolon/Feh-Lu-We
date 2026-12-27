@@ -1,14 +1,14 @@
 // VIS-03G: does src/world/occlusion.ts leave out only what cannot be seen? The same picture is drawn with and without it, at many
 // places, in many directions and with every set of open doors, and compared point by point; and the two are counted.
 // node scripts/occlusion-check.mjs [config=LEP] [low|high] [part/parts] ; REVIEW_URL.  GRID=4: four chance places in each of 19 rooms too.
-// WALK=1: instead a walk of a minute through hall, living room, library and back, doors swinging, turning fast, every fourth picture; LATE=1: rooms from a file. Exit 1 when a picture differs.
+// WALK=1: instead a walk of a minute through hall, living room, library and back, doors swinging, turning fast, every fourth picture; LATE=1: rooms from a file. OUTSIDE=1: 13 places round the house, eight directions. Exit 1 when a picture differs.
 import { createRequire } from 'node:module'; import { writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const [cfg = 'LEP', quality = 'low', share = '1/1'] = process.argv.slice(2), [part, parts] = share.split('/').map(Number), OUT = process.env.OUT ?? '';
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 622, height: 360 } }); p.on('pageerror', (e) => console.log('ERR', e.message));
 await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4300/'}?q=${quality}`); await p.getByRole('button', { name: 'Eerst rondlopen' }).click(); await p.waitForSelector('.rv-tab', { timeout: 110000 });
-const { out: r, note } = await p.evaluate(async ([c, part, parts, grid, quality, names, walk, late]) => {
+const { out: r, note } = await p.evaluate(async ([c, part, parts, grid, quality, names, walk, late, outside]) => {
   __bench.LATE.on = late; await __bench.apply({ ...__bench.CONFIGS[c] }); const g = __game, w = g.world, R = g.renderer, O = __bench.OCCLUSION, gl = R.getContext(), H = 0.15; g.running = false; __bench.FIRST.on = false; O.split = 1e3;
   const ids = [...w.byId.keys()].filter((k) => k.startsWith('door.')); for (const k of ids) { g.state.open[k] = false; if (!g.state.unlocked.includes('lock.' + k)) g.state.unlocked.push('lock.' + k); }
   const settle = (n = 12) => { for (let i = 0; i < n; i++) g.tick(0.12); }; g.changed(); settle();
@@ -32,6 +32,8 @@ const { out: r, note } = await p.evaluate(async ([c, part, parts, grid, quality,
     let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const n = grid;
     for (const [k, x0, x1, z0, z1, y] of rooms) for (let i = 0; i < n; i++) { const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0), a = rnd() * Math.PI * 2, e = (rnd() - 0.6) * 1.6; V.push([k + i, [+x.toFixed(2), +z.toFixed(2), y], [x + Math.sin(a) * 6, y + 1.65 + e * 2, z + Math.cos(a) * 6]]); }
   }
+  if (outside) { V.length = 0; // round the house, eight directions each
+    for (const [n, x, z] of [['voorplein', 90, 62], ['oprit', 90, 30], ['west', 60, 88], ['zuidwest', 64, 72], ['noordwest', 62, 112], ['noord', 90, 125], ['noordoost', 118, 120], ['oost', 130, 95], ['zuidoost', 118, 70], ['tuin', 50, 60], ['serre', 122, 88], ['achterdeur', 84, 113], ['gevel', 80, 78]]) { const y = w.col.supportHeight(x, z, 3, 3); for (let k = 0; k < 8; k++) V.push([n + k * 45, [x, z, y], [x + Math.sin(k * Math.PI / 4) * 6, y + 1.65, z + Math.cos(k * Math.PI / 4) * 6]]); } }
   if (walk) { V.length = 0; }
   const judge = (n, dn, at, look, fresh = true) => {
       O.on = true; if (fresh) w.scene.userData.occlusion.look(); if (quality === 'high') picture(); const q = picture(), st = w.scene.userData.occlusion, ms = st.ms, trees = st.trees; O.on = false; const f = picture(); O.on = true; let bad = 0, worst = 0, cracks = 0, proven = 0; const pts = [], odd = [], thin = [], gone = [...st.gone], runs = new Map(st.runs); const box = [1e9, 1e9, -1, -1], W = gl.drawingBufferWidth;
@@ -59,15 +61,17 @@ const label = (o) => (o.isMesh ? `${o.userData.chunk ?? o.parent?.name ?? ''}/${
   }
   if (walk) { // the game's own clock: doors swing, the room graph looks round every 0.12 s, the lists of this test grow old
     O.split = 1; const P = g.player, path = [[90, 82.6], [90, 85.4], [87.6, 88.4], [82.6, 88], [79, 91], ['door.livLib', 1], [79, 96.5], [82, 101], ['door.library', 1], [87, 101], ['door.livLib', 0], [88.5, 96], [90, 90], ['spin'], [87, 88.4], [82, 88.2], ['spin'], [79.2, 91], ['door.livLib', 1], ['spin'], [79, 98]], dt = 1 / 30;
-    P.setPose({ x: 90, y: H, z: 82.6, yaw: 0, pitch: 0 }); g.state.open['door.entranceHall'] = true; g.changed(); let f = 0; const step = async () => { if (late) await new Promise((q) => setTimeout(q, 12)); const t = Math.floor(f / 4); g.tick(dt); g.running = false; if (f++ % 4 === 0 && t % parts === part - 1) judge(`stap${f}`, '', [P.x, P.z, P.y], [P.yaw, 0, 0], false); };
+    // OUTSIDE=1 with it: from the forecourt to the door, in and out again, along the west front and round the back
+    if (outside) path.splice(0, path.length, [90, 62], [90, 74], ['spin'], [90, 82.6], [90, 85.4], [87.6, 88.4], ['spin'], [90, 85.4], ['door.entranceHall', 0], ['door.entranceHall', 1], [90, 74], [80, 74], [66, 74], [63, 92], ['spin'], [63, 114], [84, 114], ['spin'], [100, 118]);
+    const foot = (x, z) => (outside ? w.col.supportHeight(x, z, P.y, 0.6) : H); P.setPose({ x: 90, y: outside ? w.col.supportHeight(90, 62, 3, 3) : H, z: outside ? 62 : 82.6, yaw: 0, pitch: 0 }); if (outside) g.state.open['door.front'] = true; g.state.open['door.entranceHall'] = true; g.changed(); let f = 0; const step = async () => { if (late) await new Promise((q) => setTimeout(q, 12)); const t = Math.floor(f / 4); g.tick(dt); g.running = false; if (f++ % 4 === 0 && t % parts === part - 1) judge(`stap${f}`, '', [P.x, P.z, P.y], [P.yaw, 0, 0], false); };
     for (const s of path) {
-      if (typeof s[0] === 'number') for (let n = 0; n < 400; n++) { const dx = s[0] - P.x, dz = s[1] - P.z, d = Math.hypot(dx, dz); if (d < 0.08) break; const v = Math.min(d, 3.4 * dt), yaw = Math.atan2(dx, dz); let e = yaw - P.yaw; e -= Math.round(e / 2 / Math.PI) * 2 * Math.PI; P.setPose({ x: P.x + dx / d * v, y: H, z: P.z + dz / d * v, yaw: P.yaw + Math.max(-0.12, Math.min(0.12, e)), pitch: Math.sin(f / 40) * 0.25 }); await step(); }
-      else if (s[0] === 'spin') for (let n = 0; n < 32; n++) { P.setPose({ x: P.x, y: H, z: P.z, yaw: P.yaw + 0.21, pitch: 0 }); await step(); }
+      if (typeof s[0] === 'number') for (let n = 0; n < 400; n++) { const dx = s[0] - P.x, dz = s[1] - P.z, d = Math.hypot(dx, dz); if (d < 0.08) break; const v = Math.min(d, 3.4 * dt), yaw = Math.atan2(dx, dz); let e = yaw - P.yaw; e -= Math.round(e / 2 / Math.PI) * 2 * Math.PI; P.setPose({ x: P.x + dx / d * v, y: foot(P.x + dx / d * v, P.z + dz / d * v), z: P.z + dz / d * v, yaw: P.yaw + Math.max(-0.12, Math.min(0.12, e)), pitch: Math.sin(f / 40) * 0.25 }); await step(); }
+      else if (s[0] === 'spin') for (let n = 0; n < 32; n++) { P.setPose({ x: P.x, y: P.y, z: P.z, yaw: P.yaw + 0.21, pitch: 0 }); await step(); }
       else { g.state.open[s[0]] = !!s[1]; g.changed(); for (let n = 0; n < 24; n++) await step(); }
     }
   }
   const { shapes, indexMB, prepared, last } = w.scene.userData.occlusion; return { out, note: `${shapes} grote vormen op volgorde, index ${indexMB.toFixed(1)} MB, ${prepared.toFixed(0)} ms bij de start; langste uit een bestand ${last.toFixed(1)} ms` };
-}, [cfg, part, parts, Number(process.env.GRID ?? 0), quality, process.env.ONLY ?? '', !!process.env.WALK, !!process.env.LATE]);
+}, [cfg, part, parts, Number(process.env.GRID ?? 0), quality, process.env.ONLY ?? '', !!process.env.WALK, !!process.env.LATE, !!process.env.OUTSIDE]);
 const k = (v) => `${Math.round(v / 1e3)}k`; let wrong = 0;
 for (const o of r) { if (o.bad) wrong++; if (o.bad || !process.env.GRID) console.log(`${(o.n + ' ' + o.dn).padEnd(24)} zonder ${k(o.without[0])}/${o.without[1]}  met ${k(o.with[0])}/${o.with[1]}  bomen weg ${o.trees}  ${o.ms.toFixed(2)} ms${o.bad ? `  VERSCHIL ${o.bad} punten, grootste ${o.worst}, vak ${o.box} door ${JSON.stringify(o.who)} ${JSON.stringify(o.round)} op ${o.at} naar ${o.look.map((v) => +v.toFixed(1))}` : ''}`); }
 const top = (f) => Math.max(...r.map(f)); console.log(`${cfg} ${quality} deel ${share}: ${r.length} beelden, ${wrong} met verschil, ${r.filter((o) => o.cracks).length} met samen ${r.reduce((a, o) => a + o.cracks, 0)} dichte kierpunten; hoogste zonder ${k(top((o) => o.without[0]))}/${top((o) => o.without[1])}, met ${k(top((o) => o.with[0]))}/${top((o) => o.with[1])}; boven budget met: ${r.filter((o) => o.with[0] > 750e3 || o.with[1] > 150).length}`);
