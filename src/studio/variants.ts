@@ -27,7 +27,7 @@ export type Room = Dir | 'D' | 'E' | 'E+' | 'X1' | 'X2' | 'X3' | 'X4' | 'X5' | '
 /** VIS-04A, "E+ Assets": which families of parts are renewed in the room of E+. null = E+ as it was approved. */
 export type Family = 'soft' | 'fabric' | 'plants' | 'detail';
 export const FAMILIES: readonly Family[] = ['soft', 'fabric', 'plants', 'detail'];
-export const CHOICE = { assets: null as readonly Family[] | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
+export const CHOICE = { assets: null as readonly Family[] | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, /** points per repeat of the fabrics, for the comparison of resolutions */ sheet: 0, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();

@@ -1,5 +1,6 @@
 // VIS-04A: soft furnishing, made once on the desk → src/studio/soft.bin (each set about ten seconds; four at a time).
 //   node scripts/assets/soft.mjs [set,set…] [outDir for full-density json]      (review build on :4180; REVIEW_URL overrides)
+//   node scripts/assets/soft.mjs light FROM [set,set…]      only the last step again, from sets saved earlier (20 s, no browser)
 // 1 the used seat comes from its generator (studio, USED in living.ts); 2 covers and blanket fall on it (soft/solver.mjs);
 // 3 seams, hems and thickness are added; 4 one occlusion bake for the whole set, so a cushion darkens the seat it lies on;
 // 5 triangles nobody can see go, the rest is simplified per material to its budget. Deterministic: same input, same file.
@@ -78,21 +79,24 @@ const soup = (g) => { const f = g.index ? g.toNonIndexed() : g; return { pos: f.
 /** Per piece: vertices with every attribute; uv only where the cloth has its own. */
 const mesh = (p, keep) => { const g = p.g, ix = g.index.array, out = []; for (let t = 0; t < ix.length; t += 3) if (!keep || keep[t / 3]) out.push(ix[t], ix[t + 1], ix[t + 2]); return pick({ key: p.key, fabric: p.fabric, pos: g.attributes.position.array, nor: g.attributes.normal.array, col: g.attributes.color.array, uv: p.fabric ? g.attributes.uv.array : null }, out); };
 const pick = (m, ix) => { const re = new Map(), o = { key: m.key, fabric: m.fabric, pos: [], nor: [], col: [], uv: m.uv ? [] : null, ix: [] }; for (const v of ix) { let k = re.get(v); if (k === undefined) { k = re.size; re.set(v, k); for (const a of ['pos', 'nor', 'col']) o[a].push(m[a][v * 3], m[a][v * 3 + 1], m[a][v * 3 + 2]); if (m.uv) o.uv.push(m.uv[v * 2], m.uv[v * 2 + 1]); } o.ix.push(k); } return o; };
-async function light(ms, target, weight) { // as in forge.mjs, plus a weight per piece and uv carried along
-  await S.ready; const wn = 0.012, wc = 0.02, run = (e) => ms.map((m) => { const n = m.pos.length / 3, pos = Float32Array.from(m.pos), a = new Float32Array(n * 6), sc = S.getScale(pos, 3), w = weight(m); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { a[i * 6 + k] = m.nor[i * 3 + k]; a[i * 6 + 3 + k] = m.col[i * 3 + k]; }
-    return S.simplifyWithAttributes(Uint32Array.from(m.ix), pos, 3, a, 6, [wn / sc, wn / sc, wn / sc, wc / sc, wc / sc, wc / sc], null, 0, e / w / sc, ['Prune'])[0]; });
-  let lo = 1e-6, hi = 0.2; for (let i = 0; i < 20; i++) { const mid = Math.sqrt(lo * hi), n = run(mid).reduce((s, x) => s + x.length / 3, 0); if (n > target) lo = mid; else hi = mid; } return { error: hi, ms: run(hi).map((ix, i) => pick(ms[i], ix)).filter((m) => m.ix.length) };
+async function light(ms, target, weight) { // as in forge.mjs, plus a weight per piece and uv carried along. Shading counts five to fifteen times as much as there, and upholstery may move its points: a flat front otherwise shows dark splinters where a long triangle runs from the piping into the panel
+  await S.ready; const wn = 0.06, wc = 0.3, run = (e, keep) => ms.map((m) => { const n = m.pos.length / 3, pos = Float32Array.from(m.pos), a = new Float32Array(n * 6), sc = S.getScale(pos, 3), w = weight(m), W = [wn / sc, wn / sc, wn / sc, wc / sc, wc / sc, wc / sc], ix = Uint32Array.from(m.ix); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { a[i * 6 + k] = m.nor[i * 3 + k]; a[i * 6 + 3 + k] = m.col[i * 3 + k]; }
+    if (m.uv) { const r = S.simplifyWithAttributes(ix, pos, 3, a, 6, W, null, 0, e / w / sc, ['Prune'])[0]; return keep ? pick(m, r) : r; }
+    const r = ix.subarray(0, S.simplifyWithUpdate(ix, pos, 3, a, 6, W, null, 0, e / w / sc, ['Prune'])[0]); if (!keep) return r;
+    const o = { ...m, pos, nor: [], col: [] }; for (let i = 0; i < n; i++) { const l = Math.hypot(a[i * 6], a[i * 6 + 1], a[i * 6 + 2]) || 1; for (let k = 0; k < 3; k++) { o.nor.push(a[i * 6 + k] / l); o.col.push(Math.min(1, Math.max(0, a[i * 6 + 3 + k]))); } } return pick(o, r); });
+  let lo = 1e-6, hi = 0.2; for (let i = 0; i < 20; i++) { const mid = Math.sqrt(lo * hi), n = run(mid).reduce((s, x) => s + x.length / 3, 0); if (n > target) lo = mid; else hi = mid; } return { error: hi, ms: run(hi, true).filter((m) => m.ix.length) };
 }
 if (process.argv[2] === 'full') { // the sets before they were made light (written by an earlier run with [outDir]): quality ceiling for comparisons, never shipped
   const from = process.argv[3], all = Object.keys(SETS).flatMap((asset) => JSON.parse(readFileSync(`${from}/${asset}.json`)).map((m) => ({ asset, level: 0, m }))), bin = packSets(all, (k) => SETS[k].cloth); writeFileSync(process.argv[4], bin); console.log('full', all.reduce((n, x) => n + x.m.ix.length / 3, 0), 'triangles', (bin.length / 1048576).toFixed(1), 'MB'); process.exit(0); }
+const again = process.argv[2] === 'light' ? process.argv.splice(2, 2)[1] : null; // light FROM [sets] [outDir]: only the last step again, from sets saved earlier
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : Object.keys(SETS), dir = process.argv[3]; if (dir) mkdirSync(dir, { recursive: true });
-const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const b = again ? null : await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const one = async (name) => {
-  const T = SETS[name], p = await b.newPage(); await p.goto((process.env.REVIEW_URL ?? 'http://localhost:4180/') + 'studio.html'); await p.waitForFunction(() => window.studio, null, { timeout: 30000 });
+  const T = SETS[name]; let ms; if (again) ms = JSON.parse(readFileSync(`${again}/${name}.json`)); else { const p = await b.newPage(); await p.goto((process.env.REVIEW_URL ?? 'http://localhost:4180/') + 'studio.html'); await p.waitForFunction(() => window.studio, null, { timeout: 30000 });
   let src = []; if (T.from) { const s = await source(p, T.from), k = await seen(p, s); src = s.map((x, i) => weld(x, k[i])); }
-  const full = build(name, src), vis = await seen(p, full.map((x) => soup(x.g))); await p.close(); const ms = full.map((x, i) => mesh(x, vis[i])).filter((m) => m.ix.length); if (dir) writeFileSync(`${dir}/${name}.json`, JSON.stringify(ms));
+  const full = build(name, src), vis = await seen(p, full.map((x) => soup(x.g))); await p.close(); ms = full.map((x, i) => mesh(x, vis[i])).filter((m) => m.ix.length); if (dir) writeFileSync(`${dir}/${name}.json`, JSON.stringify(ms)); }
   const out = []; for (const [level, n] of T.tri.entries()) { const r = await light(ms, n, (m) => (m.fabric === 'blanket' ? 0.75 : m.fabric ? 1.5 : name === 'leather' && m.key === 'cloth' ? 1.6 : 1)); console.log(name, `level ${level}`, ms.reduce((a, m) => a + m.ix.length / 3, 0), '→', r.ms.reduce((a, m) => a + m.ix.length / 3, 0), r.ms.map((m) => `${m.key} ${m.ix.length / 3}`).join(' '), `error ${(r.error * 1000).toFixed(2)} mm`); for (const m of r.ms) out.push({ asset: name, level, m }); if (dir) writeFileSync(`${dir}/${name}-${level}.json`, JSON.stringify(r.ms)); } return out; };
-const all = (await Promise.all(only.map(one))).flat(); await b.close();
+const all = (await Promise.all(only.map(one))).flat(); await b?.close();
 const to = new URL('../../src/studio/soft.bin', import.meta.url);
 // each set keeps its own light mesh, so one set can be redone without the others
 const store = new URL('./soft/made/', import.meta.url); mkdirSync(store, { recursive: true }); const rnd = (a, k) => a.map((v) => Math.round(v * k) / k);
