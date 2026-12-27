@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { World } from '../interactions/world';
 import { getKit } from './kit';
+import { STUDY } from '../core/study';
 
 const query = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
 // LIGHT-R08 release uses the source-bound room light by default; separate
@@ -351,7 +352,8 @@ export function bindStableLiving(w: World) {
       Math.min(radii[i],lamp!.distance)));
     // Hall chandelier must read from the actual arch, while library carpet
     // and plaster retain texture rather than flattening into an orange patch.
-    const strength=[0.16,0.085,0.095,0.095];
+    // VIS-05D: a hall of a study brings the light of its own candles, with their shadows (studio/hallLight.ts).
+    const strength=[STUDY.hall?0:0.16,0.085,0.095,0.095];
     const update=()=>sources.forEach((lamp,i)=>{
       roomColors[i].w=lamp!.on()?strength[i]:0;
     });

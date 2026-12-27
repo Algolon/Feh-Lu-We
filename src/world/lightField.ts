@@ -33,6 +33,12 @@ export const FOYER = { x0: 86.4, x1: 93.6, z0: 76.9, z1: 84.1, y1: 3.1 };
 export const ROOM_DAY = { value: new THREE.Vector4(1, 1, 0, 1) };
 /** Colour of the light from outside in that room, w: how much of it there is. */
 export const ROOM_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
+/** VIS-05D, review build only (STUDY.hall): the same two for hall, stair, gallery and entrance, which have one air. */
+export const HALL_DAY = { value: new THREE.Vector4(1, 1, 0, 1) };
+export const HALL_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
+/** The chandelier's light on everything in the hall: colour × strength. A pooled light would have to compete with every lamp in the house. */
+export const HALL_CROWN = { value: new THREE.Vector3(0, 0, 0) };
+export const HALL_AIR = { x0: 85.02, x1: 94.98, z0: 76.9, z1: 103.95, y1: 6.25 };
 export const FIELD_SUN = { elevation: 47, /** 0 = 47°, 1 = 24° and lower */ low: 0 };
 
 const blank = new THREE.Data3DTexture(new Uint8Array([176, 255, 255, 255]), 1, 1, 1);
@@ -44,6 +50,9 @@ const U = {
   flwInGround: { value: new THREE.Color(0, 0, 0) },
   flwDay: ROOM_DAY,
   flwTint: ROOM_TINT,
+  flwHall: HALL_DAY,
+  flwHallTint: HALL_TINT,
+  flwCrown: HALL_CROWN,
 };
 
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -57,7 +66,11 @@ vec3 flwN = vec3(0.0, 1.0, 0.0);
 #ifdef FLW_DAY
 uniform vec4 flwDay, flwTint;
 #endif
-vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
+#ifdef FLW_HALL
+uniform vec4 flwHall, flwHallTint; uniform vec3 flwCrown;
+float flwCandle = 0.0;
+#endif
+vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwLimeK = 0.5, flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
 vec3 flwFieldAt(vec3 p) {
   vec3 q = vec3(p.x - ${f(b.x0)}, -p.z - ${f(b.z0)}, p.y - ${f(b.y0)});
@@ -72,6 +85,10 @@ vec3 flwFieldAt(vec3 p) {
   float door = mix(1.0, flwFieldK.y, foyer);
   sun *= door; sky *= door;
 #endif
+#ifdef FLW_HALL
+  // the hall's own voxels: no sun of its own, but daylight twice, with the front door open and shut, and what twelve candles see
+  float hl = step(85.0, p.x) * step(p.x, 95.0) * smoothstep(83.95, 84.05, -p.z) * step(-p.z, 104.0) * step(p.y, 6.3); sky = mix(sky, mix(t.b, t.g, flwFieldK.y), hl); sun *= 1.0 - hl; flwCandle = t.a * hl * w;
+#endif
   return mix(vec3(1.0), vec3(clamp(t.r * 1.45, 0.0, 1.0), sky, sun), w);
 }
 void flwFieldInit(vec3 p) {
@@ -83,6 +100,11 @@ void flwFieldInit(vec3 p) {
   { vec3 a = step(vec3(72.3, 0.0, -94.05), p) * step(p, vec3(85.02, 3.3, -80.3)); float r = a.x * a.y * a.z;
     float d = flwTint.w; // daylight is cooler than what a house at night is lit by, the last hour of it warmer
     flwRoom = mix(vec3(1.0), flwDay.x * mix(1.0, flwDay.y + flwDay.z * flwSkyW, d) * mix(vec3(1.0), flwTint.rgb, d), r); flwSunIn = 1.0 - 0.7 * d * r; flwLime = mix(vec3(1.0), mix(vec3(1.0), flwTint.rgb, 0.4) * vec3(0.98, 1.06, 1.26), d * r); flwPt *= mix(1.0, flwDay.w, r); }
+#endif
+#ifdef FLW_HALL
+  { vec3 a = step(vec3(${f(HALL_AIR.x0)}, 0.0, ${f(-HALL_AIR.z1)}), p) * step(p, vec3(${f(HALL_AIR.x1)}, ${f(HALL_AIR.y1)}, ${f(-HALL_AIR.z0)})); float r = a.x * a.y * a.z, d = flwHallTint.w;
+    flwRoom = mix(flwRoom, flwHall.x * mix(1.0, (flwHall.y + flwHall.z * flwSkyW) * (1.0 + 0.3 * flwN.z), d) * mix(vec3(1.0), flwHallTint.rgb, d), r); flwLime = mix(flwLime, mix(vec3(1.0), mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(0.92, 1.03, 1.44), d), r); flwPt *= mix(1.0, flwHall.w, r); flwLimeK = mix(0.5, 1.0, r);
+    vec3 q = vec3(90.0, 4.72, -90.0) - p; flwCandle *= min(1.0 / (4.0 + dot(q, q)), 0.09); }
 #endif
 #ifdef USE_SHADOWMAP
   flwSun = smoothstep(0.0, 0.3, flwSun); // the shadow map owns the crisp edge; the field only closes leaks
@@ -114,7 +136,10 @@ function installChunks(box: FieldBox) {
   patch('lights_fragment_begin', 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );',
     on(`float flwUp = 0.5 * dot(geometryNormal, hemisphereLights[ i ].direction) + 0.5;
 // a ceiling near an open door sees the lit floor below it, not the dark soil outside: it leaves the indoor light last
-irradiance = flwAo * flwRoom * mix(flwLime, vec3(1.0), smoothstep(0.0, 0.5, flwUp)) * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));`));
+irradiance = flwAo * flwRoom * mix(flwLime, vec3(1.0), smoothstep(0.0, flwLimeK, flwUp)) * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));
+#ifdef FLW_HALL
+irradiance += flwCrown * flwCandle * mix(1.0, flwAo, 0.6) * clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, 4.72, -90.0, 1.0)).xyz + vViewPosition)) * 0.8 + 0.2, 0.0, 1.0);
+#endif`));
 }
 
 let undo: (() => void)[] = [];
@@ -124,7 +149,7 @@ function attach(m: THREE.Material, foyer: boolean) {
   const mm = m as THREE.Material & { defines?: Record<string, unknown> };
   if (mm.defines?.FLW_FIELD) return;
   const old = mm.defines, before = m.onBeforeCompile, beforeKey = m.customProgramCacheKey, key = beforeKey.call(m);
-  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}), ...(STUDY.day ? { FLW_DAY: 1 } : {}) };
+  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}), ...(STUDY.day ? { FLW_DAY: 1 } : {}), ...(STUDY.hall ? { FLW_HALL: 1 } : {}) };
   // some materials outlive the world: hand them back as they were, so a rebuilt world decides for itself
   undo.push(() => { mm.defines = old; m.onBeforeCompile = before; m.customProgramCacheKey = beforeKey; m.needsUpdate = true; });
   m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); Object.assign(sh.uniforms, U); };
@@ -198,7 +223,7 @@ export function installLightField(w: World, doorOpen: () => number) {
   tex.wrapS = tex.wrapT = tex.wrapR = THREE.ClampToEdgeWrapping; tex.unpackAlignment = 1; tex.generateMipmaps = false;
   let gone = false;
   w.scene.userData.lightField = 'loading'; // readable by tests and capture scripts
-  fetch(FILES[id]()).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((a) => unpackField(a, b)).then((data) => {
+  fetch(FILES[id]()).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }).then((a) => unpackField(a, b)).then(async (data) => { await STUDY.hall?.field(data, b); return data; }).then((data) => {
     if (gone) return;
     tex.image.data = data as unknown as typeof tex.image.data; tex.needsUpdate = true;
     U.flwFieldMap.value = tex; loaded = true; w.scene.userData.lightField = 'ready';

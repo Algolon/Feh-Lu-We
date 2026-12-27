@@ -11,7 +11,10 @@ import { availableParallelism } from 'node:os';
 import { REGIONS, SUN_AZ, SUN_EL } from './regions.mjs';
 import { buildBVH, trace } from './bvh.mjs';
 
-const RADIUS = 1.5, SUB = 5;
+const RADIUS = 1.5, SUB = 5, DOOR = [89.1, 90.9, 2.8, 76.785];
+const CANDLES = Array.from({ length: 6 }, (_, j) => { const i = j * 2, t = i / 11, a = (200 + i * 50) * Math.PI / 180, r = 1.02 - 0.5 * t; return [90 + Math.cos(a) * r, 4.35 + 0.98 * t, -90 - Math.sin(a) * r]; });
+/** VIS-05D: FIELD_STUDY=cfg:HD bakes one configuration of the review build as it stands, hall and entrance (src/studio/hallLight.ts PART). */
+const CFG = process.env.FIELD_STUDY?.startsWith('cfg:') ? process.env.FIELD_STUDY.slice(4) : null;
 
 if (isMainThread) await main(); else work();
 
@@ -20,23 +23,30 @@ async function main() {
   const R = REGIONS[name];
   let t = Date.now();
   const lap = (s) => { console.log(`${s}: ${((Date.now() - t) / 1000).toFixed(1)} s`); t = Date.now(); };
+  if (CFG) R.nearHall = [4, -10, -12, -6]; // rays start in hall and entrance only: the trees they can see stand in front of the house
   const { solid, soft } = await collect(base, R);
   lap(`collected ${solid.length / 9} solid + ${soft.length / 9} foliage triangles`);
   const A = share(buildBVH(solid)), B = share(buildBVH(soft));
   lap('BVH');
   const n = R.nx * R.ny * R.nz, out = new Uint8Array(new SharedArrayBuffer(n * 4)), valid = new Uint8Array(new SharedArrayBuffer(n));
-  const next = new Int32Array(new SharedArrayBuffer(4)), sky = new Float32Array(new SharedArrayBuffer(n * 4)), open = new Uint8Array(new SharedArrayBuffer(n));
+  const next = new Int32Array(new SharedArrayBuffer(4)), sky = new Float32Array(new SharedArrayBuffer(n * 4)), open = new Uint8Array(new SharedArrayBuffer(n)), shut = new Float32Array(new SharedArrayBuffer(n * 8));
   // VIS-05A2: a study changes the hall only. One full run ('nu') is kept in FIELD_CACHE; the studies after it cast rays in and round the hall alone, the bounces still run through the whole house
   const keep = process.env.FIELD_CACHE, near = keep && existsSync(keep), parts = [out, valid, new Uint8Array(sky.buffer), open];
-  if (near) { const f = readFileSync(keep); let at = 0; for (const p of parts) { p.set(f.subarray(at, at + p.length)); at += p.length; } R.only = { x: [60, 132], z: [90, 170], y: 24 }; for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) open[(y * R.nz + z) * R.nx + x] = 0; }
+  if (near) { const f = readFileSync(keep); let at = 0; for (const p of parts) { p.set(f.subarray(at, at + p.length)); at += p.length; } R.only = { x: [60, 132], z: [CFG ? 72 : 90, CFG ? 188 : 170], y: 24 }; for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) open[(y * R.nz + z) * R.nx + x] = 0; }
   const threads = Math.min(4, availableParallelism());
   await Promise.all(Array.from({ length: threads }, () => new Promise((ok, no) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { R, A, B, out, valid, next, sky, open } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { R, A, B, out, valid, next, sky, open, shut, CFG } });
     w.on('error', no); w.on('exit', ok);
   })));
   lap(`${n} voxels on ${threads} threads`);
   if (keep && !near) writeFileSync(keep, Buffer.concat(parts.map((p) => Buffer.from(p))));
-  bounce(R, sky, open, valid, out);
+  const far = bounce(R, sky, open, valid, out);
+  if (CFG) { // the hall: daylight as eyes that have come in see it, with the front door open (G) and shut (B); no ray of the sun itself gets past the glass passage
+    const o2 = Uint8Array.from(open), kz = Math.floor((DOOR[3] - R.z0) / R.dz); for (let y = 0; y < 11; y++) for (let x = 90; x < 104; x++) o2[((y * R.nz + kz) * R.nx + x)] &= ~2;
+    const a0 = Float32Array.from(sky); for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) { const i = (y * R.nz + z) * R.nx + x; if (R.z0 + (z + 0.5) * R.dz > DOOR[3]) a0[i] = shut[i]; }
+    const near2 = bounce(R, a0, o2, valid, new Uint8Array(n * 4)), w = (v) => q(1 - Math.exp(-Math.pow(v * 26, 0.62)));
+    for (let y = 0; y < R.only.y; y++) for (let z = Math.round((84 - R.z0) / R.dz); z < Math.round((104 - R.z0) / R.dz); z++) for (let x = Math.round((85 - R.x0) / R.dx); x < Math.round((95 - R.x0) / R.dx); x++) { const i = (y * R.nz + z) * R.nx + x; out[i * 4 + 1] = w(far[i]); out[i * 4 + 2] = w(near2[i]); out[i * 4 + 3] = q(shut[n + i]); }
+  }
   lap('daylight bounces');
   dilate(R, out, valid);
   if (process.env.FIELD_STUDY) return part(R, out, process.env.FIELD_OUT);
@@ -49,7 +59,7 @@ async function main() {
 
 /** VIS-05A2: only the hall's voxels (src/review/studyLight.ts PART), channel after channel, differences along x, the same 64 steps. */
 function part(R, out, file) {
-  const x0 = Math.round((85 - R.x0) / 0.25), x1 = Math.round((95 - R.x0) / 0.25), z0 = Math.round((84 - R.z0) / 0.25), z1 = Math.round((98 - R.z0) / 0.25), p = [];
+  const x0 = Math.round((85 - R.x0) / 0.25), x1 = Math.round((95 - R.x0) / 0.25), z0 = Math.round(((CFG ? 76 : 84) - R.z0) / 0.25), z1 = Math.round(((CFG ? 104 : 98) - R.z0) / 0.25), p = [];
   for (let c = 0; c < 4; c++) for (let y = 0; y < 22; y++) for (let z = z0; z < z1; z++) for (let x = x0, l = 0; x < x1; x++) { const v = (Math.round(out[((y * R.nz + z) * R.nx + x) * 4 + c] / 255 * 63) * 255 / 63) | 0; p.push((v - l) & 255); l = v; }
   const gz = gzipSync(Uint8Array.from(p), { level: 9 }); writeFileSync(file, gz); console.log(`${process.env.FIELD_STUDY}: ${(gz.length / 1024).toFixed(0)} KiB`);
 }
@@ -66,7 +76,8 @@ async function collect(base, R) {
   const page = await browser.newPage({ viewport: { width: 320, height: 160 } });
   if (process.env.FIELD_STUDY) { // a study of the review build instead of the game: 'nu', or a stair and a passage, as in B:G34
     const [stair, pass] = process.env.FIELD_STUDY.split(':'); await page.goto(`${base}?q=low`); await page.waitForFunction(() => window.__bench, null, { timeout: 60000 });
-    await page.evaluate(async ([stair, pass]) => { __game.start(false); __bench.SAVE.walls = __bench.SAVE.memory = false; await __bench.apply(__bench.CONFIGS.LGB); if (stair !== 'nu') { __bench.stair(stair, 'stof'); __bench.arrival(pass); } __bench.goTo([90, 66, 0], [90, 2, 80]); }, [stair, pass]);
+    if (CFG) await page.evaluate(async (id) => { __game.start(false); __bench.SAVE.walls = __bench.SAVE.memory = false; await __bench.apply(__bench.CONFIGS[id]); __bench.goTo([90, 66, 0], [90, 2, 80]); }, CFG);
+    else await page.evaluate(async ([stair, pass]) => { __game.start(false); __bench.SAVE.walls = __bench.SAVE.memory = false; await __bench.apply(__bench.CONFIGS.LGB); if (stair !== 'nu') { __bench.stair(stair, 'stof'); __bench.arrival(pass); } __bench.goTo([90, 66, 0], [90, 2, 80]); }, [stair, pass]);
   } else {
     await page.goto(base + '?autotest=1&field=0');
     await page.evaluate((p) => {
@@ -81,7 +92,7 @@ async function collect(base, R) {
   const res = await page.evaluate((R) => {
     const g = window.__game; g.running = false;
     const sc = g.world.scene; sc.updateMatrixWorld(true);
-    const [w, e, s, n] = R.near, X0 = R.x0 - w, X1 = R.x0 + R.nx * R.dx + e, Z0 = R.z0 - s, Z1 = R.z0 + R.nz * R.dz + n;
+    const [w, e, s, n] = R.nearHall ?? R.near, X0 = R.x0 - w, X1 = R.x0 + R.nx * R.dx + e, Z0 = R.z0 - s, Z1 = R.z0 + R.nz * R.dz + n;
     const solid = [], soft = [];
     const tri = (dst, a) => {
       if (Math.max(a[0], a[3], a[6]) < X0 || Math.min(a[0], a[3], a[6]) > X1) return;
@@ -129,7 +140,9 @@ async function collect(base, R) {
 }
 
 function work() {
-  const { R, A, B, out, valid, next, sky: skyF, open } = workerData;
+  const { R, A, B, out, valid, next, sky: skyF, open, shut, CFG } = workerData;
+  // the front door as a plane: what of the sky somebody sees through it is gone when it is shut
+  const [DX0, DX1, DY1, DZ] = DOOR, thru = (x, y, z, d) => { if (!CFG || !d[2]) return false; const t = (-DZ - z) / d[2]; if (t <= 0) return false; const px = x + d[0] * t, py = y + d[1] * t; return px > DX0 && px < DX1 && py > 0 && py < DY1; };
   // 64 fixed directions over the sphere (spherical Fibonacci): the same set everywhere keeps the field smooth
   const N = 64, dirs = [];
   for (let i = 0; i < N; i++) { const y = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - y * y), p = i * 2.399963; dirs.push([r * Math.cos(p), y, r * Math.sin(p)]); }
@@ -147,7 +160,7 @@ function work() {
     for (let ix = 0; ix < R.nx; ix++) {
       if (R.only && (ix < R.only.x[0] || ix >= R.only.x[1])) continue;
       const x = R.x0 + (ix + 0.5) * R.dx, o = (j * R.nx + ix) * 4;
-      let occ = 0, sky = 0, back = 0, up = 0, roof = 0;
+      let occ = 0, sky = 0, dark = 0, back = 0, up = 0, roof = 0;
       for (const d of dirs) {
         const isUp = d[1] > 0, far = isUp ? 200 : RADIUS;
         trace(A, x, y, z, d[0], d[1], d[2], far, 0, hit);
@@ -158,7 +171,7 @@ function work() {
         trace(B, x, y, z, d[0], d[1], d[2], Math.min(t, isUp ? 60 : RADIUS), 1, hit); // foliage: partial, counted hits
         if (hit.n) { w = Math.max(w, hit.t < RADIUS ? 0.6 * (1 - hit.t / RADIUS) : 0); s *= Math.pow(0.6, Math.min(4, hit.n)); }
         occ += w;
-        if (isUp) { sky += s * d[1]; up += d[1]; }
+        if (isUp) { sky += s * d[1]; if (!thru(x, y, z, d)) dark += s * d[1]; up += d[1]; }
       }
       const inside = back > N * 0.3;
       valid[o / 4] = inside ? 0 : 1;
@@ -167,9 +180,9 @@ function work() {
         trace(A, x, y, z, d[0], d[1], d[2], 200, 0, hit);
         up += d[1]; if (hit.t < 200) continue;
         trace(B, x, y, z, d[0], d[1], d[2], 60, 1, hit);
-        sky += d[1] * Math.pow(0.6, Math.min(4, hit.n));
+        const s = d[1] * Math.pow(0.6, Math.min(4, hit.n)); sky += s; if (!thru(x, y, z, d)) dark += s;
       }
-      skyF[o / 4] = sky / up;
+      skyF[o / 4] = sky / up; shut[o / 4] = dark / up;
       // which neighbours (+x, +plan z, +y) light can pass to: walls (16 cm) are thinner than a voxel
       const FAR = [[1, 0, 0, R.dx], [0, 0, -1, R.dz], [0, 1, 0, R.dy]];
       for (let k = 0; k < 3; k++) { trace(A, x, y, z, FAR[k][0], FAR[k][1], FAR[k][2], FAR[k][3], 0, hit); if (hit.t >= FAR[k][3]) open[o / 4] |= 1 << k; }
@@ -186,6 +199,11 @@ function work() {
         }
         if (!cnt) valid[o / 4] = 0;
         out[o + 2 + k] = q(cnt ? lit / cnt : 0);
+      }
+      if (CFG && x > 85 && x < 95 && z < -84 && z > -104 && y < 6.4) { // the candles of the chandelier (hallRoom.ts CROWN), seen from five points in the voxel; the crown does not shade itself
+        let see = 0, cnt = 0; for (const p of subs) { const px = x + p[0] * R.dx, py = y + p[1] * R.dy, pz = z + p[2] * R.dz;
+          for (const [cx, cy, cz] of CANDLES) { const d = [cx - px, cy - py, cz - pz], l = Math.hypot(...d); trace(A, px, py, pz, d[0] / l, d[1] / l, d[2] / l, l, 0, hit); if (hit.t < 0.3 && hit.back) break; cnt++; const h = [px + d[0] / l * hit.t, py + d[1] / l * hit.t, pz + d[2] / l * hit.t]; if (hit.t >= l || (Math.hypot(h[0] - 90, h[2] + 90) < 1.15 && h[1] > 3.5)) see++; } }
+        shut[R.nx * R.ny * R.nz + o / 4] = cnt ? see / cnt : 0;
       }
     }
   }
@@ -217,6 +235,7 @@ function bounce(R, sky, open, valid, out) {
     [a, b] = [b, a];
   }
   for (let i = 0; i < n; i++) out[i * 4 + 1] = q((1 - Math.exp(-5 * a[i])) * 1.0068);
+  return a;
 }
 
 /** Voxels inside walls / soil take the average of their valid neighbours (4 rounds), so filtering never pulls in solid black. */

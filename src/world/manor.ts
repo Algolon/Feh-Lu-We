@@ -617,11 +617,11 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
       a2.add(M2.brass, '#6e5426', joinery.bx(0.012, PH, 0.012), s2 * (PW / 2 + 0.004), 0, 0.034);
     }
     a2.end({ ground: false }); }
-  const ch = chandelier(w, 89.9, UCEIL, 90, 0.9, 1.8, c.chunk); // DEV-04C: owned by the hall batch (mHall)
+  const ch = H ? H.crown(w, c) : chandelier(w, 89.9, UCEIL, 90, 0.9, 1.8, c.chunk); // DEV-04C: owned by the hall batch (mHall)
   const sw = compound((b) => box(b, k.M.paint, '#c9a44c', 0, 0, 0, 0.12, 0.18, 0.03));
   place(sw, H ? HALL.switchX : 91.5, 1.35, 84.1, 0);
   w.scene.add(sw);
-  makeLamp(w, g, { id: 'lamp.hallChandelier', obj: sw, glow: ch.glow, light: ch.light, flames: ch.flames, name: 'kroonluchter', defaultOn: true, intensity: 9, distance: 13, hit: [0.4, 0.4, 0.3], hitOffset: [0, 0.05, 0], patch: { y: GF + 0.03, r: 2.8 } });
+  makeLamp(w, g, { id: 'lamp.hallChandelier', obj: sw, glow: ch.glow, light: ch.light, flames: ch.flames, name: 'kroonluchter', defaultOn: true, intensity: 9, distance: 13, hit: [0.4, 0.4, 0.3], hitOffset: [0, 0.05, 0], ...(H ? {} : { patch: { y: GF + 0.03, r: 2.8 } }) });
   if (!H) {
   staticSconce(c, w, 94.88, 2.25, 88.2, -Math.PI / 2, 3, 6);
   staticSconce(c, w, 85.12, 2.2, 95.6, Math.PI / 2, 3, 6);

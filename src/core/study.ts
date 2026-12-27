@@ -5,12 +5,15 @@ import type { Ctx } from '../world/arch';
 import type { World, GameApi } from '../interactions/world';
 import type { ContactShadows } from '../world/artkit';
 import type { Batcher } from '../world/kit';
+import type { LampModel } from '../world/furniture';
 
 export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation }
 export interface HallStudy {
   /** Floor, passage, stair, gallery, joinery. */ structure: (w: World, g: GameApi, c: Ctx) => void;
   /** What stands and hangs there, in place of what the production hall has at the same places. */ room: (w: World, g: GameApi, c: Ctx) => void;
   /** One leaf of the foyer door, hinge at x = 0. */ leaf: (b: Batcher) => void;
+  /** Its part of the light field, computed with this hall standing there. */ field: (data: Uint8Array, box: { x0: number; z0: number; nx: number; nz: number }) => Promise<void>;
+  /** The hall's chandelier; same switch, same name. */ crown: (w: World, c: Ctx) => LampModel;
   /** Commode and other pieces that stay: their wood. */ wood: string;
 }
 export const STUDY: {

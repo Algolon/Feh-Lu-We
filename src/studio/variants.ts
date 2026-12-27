@@ -21,6 +21,7 @@ import { heerdMat, swayMat } from './heerdArt';
 import { dressPlus, hearthPlus, plantPlus } from './heerdPlus';
 import { EIK } from './heerdPlusParts';
 import { hallStudy } from './hall';
+import { hallPlant } from './hallRoom';
 
 export type Dir = 'A' | 'B' | 'C';
 /** The living room knows more versions: X1…X3 = layout blockouts, D = "a place that remembers". */
@@ -79,7 +80,7 @@ const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) me
 const quiet = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => { LATER.idle = LATER.dry('mLiv'); try { return f(...a); } finally { LATER.idle = false; } };
 export function applyChoice() {
   placed.length = 0; STUDY.hall = CHOICE.hall ? hallStudy : null;
-  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'E' || lr[0] === 'X'; STUDY.day = lr[0] === 'E'; STUDY.artOwn = lr === 'E+'; STUDY.plant = lr === 'E+' && CHOICE.assets?.includes('plants') ? quiet(plantPlus) : null; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : lr === 'E' ? quiet(hearthHeerd) : lr === 'E+' ? quiet(hearthPlus) : null;
+  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'E' || lr[0] === 'X'; STUDY.day = lr[0] === 'E'; STUDY.artOwn = lr === 'E+'; STUDY.plant = lr === 'E+' && CHOICE.assets?.includes('plants') ? quiet((...a: Parameters<typeof plantPlus>) => plantPlus(...a) || (!!CHOICE.hall && hallPlant(a[0], a[1], a[2], a[3]))) : null; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : lr === 'E' ? quiet(hearthHeerd) : lr === 'E+' ? quiet(hearthPlus) : null;
   STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? quiet(dressLiving({ level: lr })) : lr === 'D' ? quiet(dressPlace) : lr === 'E' ? quiet(dressHeerd) : lr === 'E+' ? quiet(dressPlus) : blockout(lr);
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;

@@ -2,11 +2,12 @@
 //   node scripts/vis-05-hal.mjs OUT CONFIG[,CONFIG…] dag|goud|schemer|avond[,…] [place,place…|alle] [klei]      SIZE=1280x720 DPR=1.5 Q=low|high STAIR=D:G34b
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const F = 0.15, UP = 3.35, [out, cfgs, phases = 'dag', only = 'alle', clay = ''] = process.argv.slice(2), PH = { dag: 0, goud: 0.55, schemer: 0.9, avond: 1.35 }; mkdirSync(out, { recursive: true });
+const F = 0.15, UP = 3.35, [out, cfgs, phases = 'dag', only = 'alle', clay = ''] = process.argv.slice(2), PH = { dag: 0, goud: 0.33, schemer: 0.66, avond: 1 }; mkdirSync(out, { recursive: true });
 /** [stand x, z, height of the feet], [look at x, height, z], doors open? (default yes) */
 export const VIEWS = {
   voorplein: [[90, 71.9, 0], [90, 2.0, 84]], voordeur: [[90, 77.3, F], [90.5, 1.9, 94]], vestibule: [[90, 80.2, F], [90.7, 1.95, 94]], vestibulewest: [[92.6, 78.4, F], [86.2, 1.3, 83.4]], vestibuleoost: [[87.4, 78.4, F], [94, 1.3, 83.2]],
   glas: [[90, 82.0, F], [90, 1.75, 90]], glasdicht: [[90, 81.2, F], [90, 1.75, 90], false], eerstestap: [[90, 84.9, F], [91.6, 1.95, 94]], hal: [[87.4, 85.2, F], [92.6, 2.3, 94]], halmidden: [[89.4, 89.4, F], [94, 1.75, 91.6]],
+  panelen: [[91.2, 91.6, UP], [94.9, 1.0, 92.7]], kroon: [[87.4, 87.2, F], [90, 4.7, 90]], kroonboven: [[86.2, 88.6, UP], [90, 1.35, 90]], kleed: [[90, 85.4, F], [90, 0.0, 87.6]], jassen: [[87.6, 82.6, F], [85, 1.1, 82.0]], entreeoost: [[91.4, 82.6, F], [94.4, 0.7, 82.2]], wandtafel: [[92.2, 87.0, F], [94.9, 0.9, 88.3]],
   voet: [[91.0, 87.0, F], [93.8, 1.7, 93.2]], voetwest: [[89.2, 91.6, F], [94, 1.35, 90.2]], voetnoord: [[91.0, 94.4, F], [93.4, 0.9, 90.2]], steen: [[91.2, 88.6, F], [92.9, 0.25, 90.0]], paal: [[91.6, 90.0, F], [93.3, 1.35, 91.4]], zijkant: [[90.2, 94.0, F], [93.2, 1.5, 93.4]],
   bordes: [[94.0, 90.4, 0.65], [94.1, 3.4, 97]], halverwege: [[94, 93.0, 1.9], [88.2, 1.6, 86.4]], bovenaan: [[94.0, 96.0, UP], [91.8, 1.2, 87.6]], galerij: [[86.0, 90.6, UP], [94.2, 1.3, 91.6]], galerijzuid: [[88.6, 83.2, UP], [92.4, 2.0, 95]], overloop: [[90, 97.2, UP], [89.6, 2.4, 84]],
   onder: [[87.6, 94.6, F], [92.6, 2.8, 95.4]], wandel: [[88.4, 86.0, F], [85.6, 2.6, 92.6]], vloer: [[89.2, 85.4, F], [90.8, 0.1, 89.4]], naarvoordeur: [[90, 93.6, F], [90, 1.7, 80]], naarwoonkamer: [[91.4, 88.8, F], [84.5, 1.5, 88.4]], woonkamer: [[83.6, 88.6, F], [94, 1.9, 91.2]], naarbibliotheek: [[88.8, 97.0, F], [85.6, 1.5, 101.2]], bibliotheek: [[86.45, 101.0, F], [92.6, 1.9, 94.4]], plafond: [[88, 86, F], [91.5, 6.2, 93]],

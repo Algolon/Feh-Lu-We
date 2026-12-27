@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { HallStudy } from '../core/study';
 import type { World } from '../interactions/world';
 import { artMats, softBox } from '../world/artkit';
-import { type Ctx, floor, wall } from '../world/arch';
+import { type Ctx, floor, seamlessWallPanel, wall } from '../world/arch';
 import { artFootprint, registerArt } from '../world/openings';
 import { HALL, offOldStair, step, slope } from '../world/hallPlan';
 import { type Batcher, getKit, planMatrix, v3 } from '../world/kit';
@@ -22,15 +22,16 @@ import { define } from './response';
 import type { Piece } from './sculpt';
 import * as V from './veluwe';
 import { CHOICE } from './variants';
-import { furnish } from './hallRoom';
+import { crown, furnish } from './hallRoom';
+import { hallAir, hallField } from './hallLight';
 
 const e = 1.4e-3, { wallAt } = P_, S = HALL, X = S.x0, E = S.e, L = S.landing, K = S.rise / S.going;
 export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3 };
 /** Three combinations on the same architecture (VIS-05C). 1: oak all round. 2: panelling in muted pine green, the stair stays oak. 3: panelling in lime grey, light and quiet. */
 export const LOOKS = {
-  1: { dado: '', stone: '#bdb09c', frame: EIK.frame, tread: '#8b6a49', door: '#6f5138', rug: '#5e6d74', rand: '#7a4a3c' },
-  2: { dado: '#7f8d7a', stone: '#c0b19a', frame: EIK.frame, tread: '#8b6a49', door: '#6f5138', rug: '#5f6e76', rand: '#7d4a3a' },
-  3: { dado: '#c3bca6', stone: '#b5ab9b', frame: EIK.frame, tread: '#8b6a49', door: '#6f5138', rug: '#4f5f69', rand: '#8a6a45' },
+  1: { dado: '', stone: '#bdb09c', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#5e6d74', rand: '#7a4a3c', runner: true },
+  2: { dado: '#7f8d7a', stone: '#c0b19a', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#6e7371', rand: '#7a5846', runner: true },
+  3: { dado: '#c3bca6', stone: '#b5ab9b', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#4f5f69', rand: '#8a6a45', runner: true },
 } as const;
 export const pick = (): HallPick => CHOICE.hall ?? { floor: 'C', mat: 2 };
 export const look = () => LOOKS[pick().mat];
@@ -98,7 +99,7 @@ function oakStair(c: Ctx) {
   if (f) lay(c, f.map((p) => ({ ...p, color: p.mat === artMats().timber ? w : p.color, g: Object.assign(p.g.clone(), { userData: { ...p.g.userData } }) })), planMatrix(nx, L.y + 0.12, nz, 0, 1.3, 0.94, 1.3)); else lay(c, P_.post(1.24, 0.15, w), planMatrix(nx, L.y + 0.1, nz));
   c.col.addBox(X - 0.09, X + 0.11, S.z0 - 0.14, S.z0 + 0.04, L.y, L.y + 1.4, { tag: 'railing.S01' });
   // ---- under the flight: the hall's dado runs on, lime above it, a door for coats and boots where there is height for it
-  const D = dadoOf(), zd = Math.max(L.z1 + 0.58, zOf(DADO_AT)), [c0, c1] = S.cupboard, spans: [number, number][] = [[zd, c0 - 0.075], [c1 + 0.075, S.top]];
+  const D = dadoOf(), zd = Math.max(L.z1 + 0.58, zOf(DADO_AT)), [c0, c1] = S.cupboard, spans: [number, number][] = [[zd, c0 - 0.05], [c1 + 0.05, S.top]];
   for (const [a, b] of spans) if (b - a > 0.05) lay(c, P_.dado(b - a, HI, D, { wide: 0.86 }), wallAt(X + 0.02, GF, (a + b) / 2, 'w'));
   lay(c, [tri([[zd - 0.45, GF], [zd + 0.02, GF], [zd + 0.02, DADO_AT], [zd - 0.45, soffit(zd - 0.45) + 0.02]], look().dado || w, !look().dado)], wallAt(X + 0.012, 0, 0, 'w'));
   { const top = CEIL - 0.3, zt = zOf(top); lay(c, [tri([[zd, DADO_AT - 0.05], [S.top, DADO_AT - 0.05], [S.top, top], [zt, top], [zd, soffit(zd) + 0.03]], '#ece4d2', false)], wallAt(X + 0.016, 0, 0, 'w')); }
@@ -110,9 +111,10 @@ function oakStair(c: Ctx) {
 }
 const quarterOf = (p: Piece) => quarter([p])[0];
 /** An upright face in the plane of a wall, corners in [plan z, y], for wallAt(x, 0, 0, 'w'). */
-function tri(pts: [number, number][], tone: string, wood: boolean): Piece { const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), g = new THREE.ShapeGeometry(s), N = g.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 0, -1); const ix = g.index!.array as Uint16Array, p = g.attributes.position, v = [0, 1, 2].map((i) => new THREE.Vector3().fromBufferAttribute(p, ix[i])); if (v[1].sub(v[0]).cross(v[2].sub(v[0])).z > 0) g.setIndex([...ix].reverse()); return wood ? F.timber(g, tone, 0) : V.plaster(g, tone); }
+function tri(pts: [number, number][], tone: string, wood: boolean): Piece { const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), g = new THREE.ShapeGeometry(s), N = g.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 0, -1); const ix = g.index!.array as Uint16Array, p = g.attributes.position, v = [0, 1, 2].map((i) => new THREE.Vector3().fromBufferAttribute(p, ix[i])); if (v[1].sub(v[0]).cross(v[2].sub(v[0])).z > 0) g.setIndex([...ix].reverse()); return wood ? F.timber(g, tone, 0) : tone === look().dado ? F.paint(g, tone) : V.plaster(g, tone); }
 /** The panelling climbs with the stair on the wall side, on one line from the hall floor to the gallery; over the flight a second rail on brass. */
 function wallSide(c: Ctx) {
+  for (const [z0, z1, y0] of [[84, 86.26, GF + 2.66], [86.26, S.top + 0.8, GF + 0.8]] as const) seamlessWallPanel(c, 'z', E + 0.001, z0, z1, y0, UCEIL, 0.01, getKit().M.plaster, '#f3e9d4', 2.4, false); // two storeys, one wall: the same lime from floor to beam
   const D = dadoOf(), w = look().frame, a = L.z0 - 3 * S.going, b = L.z0, d = S.z0 - S.going, t = S.top, runs: [number, number, number][] = [[S.free[0], a, GF], [a, b, GF], [b, d, L.y], [d, t, L.y]];
   runs.forEach(([z0, z1, y0], i) => { const k = i % 2 ? K : 0, m = (z0 + z1) / 2, y = y0 + k * (m - z0); lay(c, P_.dado(z1 - z0, HI, D, { low: i === 0 ? 0.13 : 0.02, base: i === 0 }), wallAt(E, y, m, 'w', k));
     if (i) lay(c, [D(0.88)(F.run([[0.022, -0.2, 1], [0.034, -0.2, 1], [0.034, 0.045, 1], [0.028, 0.055], [0.022, 0.06, 1]], z1 - z0, e), 0)], wallAt(E, y, m, 'w', k)); }); // the board the steps die into
@@ -207,10 +209,10 @@ function panelling(c: Ctx) { const D = dadoOf(); for (const r of RUNS) { const m
 export const hallStudy: HallStudy = {
   get wood() { return EIK.piece; },
   structure(w, _g, c) { w.relocate = offOldStair; stone(c); walkable(c); oakStair(c); gallery(c); passage(w, c); ceilings(c); panelling(c); },
-  room(w, g, c) { furnish(w, g, c); }, leaf,
+  room(w, g, c) { furnish(w, g, c); hallAir(w, g); }, leaf, crown, field: hallField,
 };
 /** Lamps on the walls keep the places and names of the production hall. */
 export function sconce(c: Ctx, w: World, x: number, y: number, z: number, yaw: number, intensity: number, distance: number) {
   registerArt(artFootprint(`sconce@${x.toFixed(2)},${z.toFixed(2)}`, x, y - 0.05, z, yaw, 0.2, 0.4)); const { body, cap } = P_.wallLamp(), m = wallAt(x, y, z, yaw > 0 ? 'e' : 'w'); lay(c, body, m);
-  c.b.add(getKit().M.glow, cap, m, '#eec389', c.chunk, false, 0); cap.dispose(); const f = Math.sin(yaw); w.lamps.push({ id: `fixed.${x.toFixed(2)}.${z.toFixed(2)}`, pos: v3(x + f * 0.4, y + 0.1, z), color: 0xffc77a, intensity, distance, on: () => true });
+  c.b.add(getKit().M.glow, cap, m, '#dcae70', c.chunk, false, 0); cap.dispose(); const f = Math.sin(yaw); w.lamps.push({ id: `fixed.${x.toFixed(2)}.${z.toFixed(2)}`, pos: v3(x + f * 0.4, y + 0.1, z), color: 0xffc77a, intensity, distance, on: () => true });
 }

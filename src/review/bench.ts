@@ -25,6 +25,7 @@ import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
 import type { HallPick } from '../studio/hall';
+import { loadSeasons } from '../studio/hallRoom';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
@@ -132,7 +133,7 @@ export function select(c: Cfg) {
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low, s.curtain === 'B' ? 'rand' : null), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.curtain && !late(c) && loadCurtains(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low, s.curtain === 'B' ? 'rand' : null), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.curtain && !late(c) && loadCurtains(), s.hall && loadSeasons(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);
