@@ -1,5 +1,5 @@
 // VIS-04B: THE measurement. One script, one set of places, one way of counting, for every version and every coming room.
-//   node scripts/bench.mjs CONFIG[,CONFIG…] [low|high] [parts=binnen,buiten,loop,looptuin,huis] [out.json]      REVIEW_URL, PAGES=4, LATE=1 (rooms from a file), STAIR=nu|A|B|C|C2 (VIS-05A: a stair study; measured without the walls list, so compare with STAIR=nu)
+//   node scripts/bench.mjs CONFIG[,CONFIG…] [low|high] [parts=binnen,buiten,loop,looptuin,huis] [out.json]      REVIEW_URL, PAGES=4, LATE=1 (rooms from a file), STAIR=nu|A|B|C|C2|D:G34b (VIS-05A: a stair study, with a passage for VIS-05A2; measured without the walls list, so compare with STAIR=nu)
 //   npx vite build -c vite.review.config.ts --outDir dist-review && npx vite preview --outDir dist-review --port 4500 --strictPort
 // How it counts (the reason two reports once gave 124 and 149 draw calls for the same room, see docs/visual-evolution/VIS-04B-benchmark.md):
 //   · places, doors and walks come from scripts/bench/places.mjs and nowhere else
@@ -32,7 +32,7 @@ function ledger() {
 
 /** In the page: one job, one share of it. */
 async function job({ cfg, kind, part, parts, places, round, doors, way, late, stair }) {
-  const B = window.__bench, g = window.__game; B.LATE.on = late; if (stair) B.SAVE.walls = B.SAVE.memory = false; await B.apply({ ...B.CONFIGS[cfg] }); if (stair && stair !== 'nu') B.stair(stair); const w = g.world, R = g.renderer, P = g.player; g.running = false;
+  const B = window.__bench, g = window.__game; B.LATE.on = late; if (stair) B.SAVE.walls = B.SAVE.memory = false; await B.apply({ ...B.CONFIGS[cfg] }); if (stair && stair !== 'nu') { const [a, pass] = stair.split(':'); B.stair(a, pass ? 'stof' : 'neutraal'); if (pass) B.arrival(pass); } const w = g.world, R = g.renderer, P = g.player; g.running = false;
   const ids = [...w.byId.keys()].filter((k) => k.startsWith('door.')); for (const k of ids) { g.state.open[k] = false; if (!g.state.unlocked.includes('lock.' + k)) g.state.unlocked.push('lock.' + k); }
   const settle = (n) => { for (let i = 0; i < n; i++) g.tick(0.12); }, draw = () => { R.setRenderTarget(null); R.info.reset(); R.render(w.scene, g.camera); return [R.info.render.triangles, R.info.render.calls]; }; g.changed(); settle(12);
   const out = [];

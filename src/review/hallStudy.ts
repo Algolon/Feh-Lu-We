@@ -16,7 +16,7 @@ type Box = [x0: number, x1: number, y0: number, y1: number, z0: number, z1: numb
 const M = () => artMats(), K = () => getKit().M;
 const PINE = '#5f7265'; // the guide's dennengroen (#4c5c51), a shade lighter: the hall's light is dimmer than the living room's
 const inside = (b: Box, x: number, y: number, z: number) => x > b[0] && x < b[1] && y > b[2] && y < b[3] && z > b[4] && z < b[5];
-const each = (scene: THREE.Object3D, box: Box, f: (m: THREE.Mesh, tri: number, at: [number, number, number]) => boolean) => {
+export const each = (scene: THREE.Object3D, box: Box, f: (m: THREE.Mesh, tri: number, at: [number, number, number]) => boolean) => {
   scene.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh || (o as THREE.BatchedMesh).isBatchedMesh || !m.visible && !m.userData.chunk) return;
     const P = m.geometry.attributes.position as THREE.BufferAttribute | undefined; if (!P?.array) return; m.updateWorldMatrix(true, false);
@@ -29,7 +29,7 @@ const each = (scene: THREE.Object3D, box: Box, f: (m: THREE.Mesh, tri: number, a
 };
 /** Oak and stained wood by its colour: the study materials put other instances in place of the house's own. */
 const brown = (m: THREE.Mesh, t: number) => { const c = m.geometry.attributes.color as THREE.BufferAttribute | undefined, ix = m.geometry.index; if (!c) return false; const i = ix ? ix.getX(t * 3) : t * 3; return c.getX(i) > c.getZ(i) * 1.7 && c.getX(i) < 0.4; };
-const same = (a: THREE.Material | THREE.Material[], ...b: THREE.Material[]) => b.includes([a].flat()[0]);
+export const same = (a: THREE.Material | THREE.Material[], ...b: THREE.Material[]) => b.includes([a].flat()[0]);
 /** Other colour for the brown wood in this box. */
 const tint = (scene: THREE.Object3D, box: Box, color: string, only: (x: number, y: number, z: number) => boolean = () => true) => {
   const c = new THREE.Color(color), todo: [THREE.Mesh, number[]][] = [];
@@ -37,9 +37,9 @@ const tint = (scene: THREE.Object3D, box: Box, color: string, only: (x: number, 
   for (const [m, list] of todo) { const g = m.geometry = m.geometry.clone(), ix = g.index, C = new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 3 }, (_, i) => (g.attributes.color as THREE.BufferAttribute).getComponent(Math.floor(i / 3), i % 3)), 3); for (const t of list) for (let k = 0; k < 3; k++) C.setXYZ(ix ? ix.getX(t * 3 + k) : t * 3 + k, c.r, c.g, c.b); g.setAttribute('color', C); }
 };
 
-const cutStairOf = (scene: THREE.Object3D, notPlaster: (m: THREE.Mesh) => boolean) => { each(scene, [92.85, 94.8, GF + 0.002, UF + 1.5, 86.2, 95.45], notPlaster); each(scene, [94.8, 94.95, GF, UF + 0.6, 86.3, 95.5], (m, _t, [, y, z]) => notPlaster(m) && Math.abs(y - nosing(z)) < 0.42 && !(y > CEIL - 0.18 && y < UF + 0.08 && z < 94.4)); };
+const cutStairOf = (scene: THREE.Object3D, notPlaster: (m: THREE.Mesh) => boolean) => { each(scene, [92.85, 94.8, GF + 0.002, UF + 1.5, 86.2, 95.45], (m, _t, [x, y, z]) => notPlaster(m) && !(x > 94.4 && y > 1.85 && z < 88.6) /* the wall lamp beside it stays whole */); each(scene, [94.8, 94.95, GF, UF + 0.6, 86.3, 95.5], (m, _t, [, y, z]) => notPlaster(m) && Math.abs(y - nosing(z)) < 0.42 && !(y > CEIL - 0.18 && y < UF + 0.08 && z < 94.4)); };
 /** VIS-05A: the old stair and the balustrade along the edge of the upper landing, for a study that makes both anew. */
-export const cutOldStair = (scene: THREE.Object3D) => { const own = (m: THREE.Mesh) => !same(m.material, K().plaster); cutStairOf(scene, own); each(scene, [86.7, 93.2, UF + 0.005, UF + 1.4, 95.3, 95.7], own); };
+export const cutOldStair = (scene: THREE.Object3D) => { const own = (m: THREE.Mesh) => !same(m.material, K().plaster); cutStairOf(scene, own); each(scene, [86.7, 93.2, UF + 0.005, UF + 1.4, 95.3, 95.7], own); each(scene, [92.9, 93.2, GF + 0.004, GF + 0.86, 95.4, 95.56], own); };
 
 export function hallStudy(scene: THREE.Object3D, dir: Direction) {
   const b = new Batcher(), c = { b, k: getKit(), chunk: 'study', col: { addBox() {}, addRamp() {}, addFloor() {}, addCircle() {} } } as unknown as Ctx, group = new THREE.Group(); group.name = 'hallStudy';

@@ -1,7 +1,9 @@
 // VIS-01B — entry of the review build (vite.review.config.ts). Not part of the production bundle.
 // The panel only reads frame times that the browser hands out anyway; it repaints once per second and only when open.
 import { hallStudy, type Direction } from './hallStudy';
-import { stairStudy } from './stairStudy';
+import { stairStudy, type Tones } from './stairStudy';
+import { arrival } from './arrival';
+import { fieldOf, studyLight } from './studyLight';
 import * as STAIRS from './stairPlans';
 import { PLACED } from '../studio/heerdPlus';
 import * as THREE from 'three';
@@ -46,7 +48,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { BUILD, SPOTS: [...SPOTS, ...ROOM_SPOTS], hall: (d: Direction) => hallStudy(game.world!.scene, d), STAIRS, stair: (d: STAIRS.StairId) => stairStudy(game.world!.scene, game.world!.col, d), PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { BUILD, SPOTS: [...SPOTS, ...ROOM_SPOTS], hall: (d: Direction) => hallStudy(game.world!.scene, d), STAIRS, stair: (d: STAIRS.StairId, tones?: Tones) => stairStudy(game.world!.scene, game.world!.col, d, tones), arrival: (d: STAIRS.PassageId, into?: boolean) => arrival(game.world!, d, into), light: (d: STAIRS.StairId) => studyLight(game.world!.scene, d), field: () => fieldOf(game.world!.scene), PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -112,6 +114,12 @@ function mount() {
   // VIS-05A: the same, for the three stairs; these can be walked on
   const steps = el('div', 'rv-row'); for (const [t, d] of [['Trap nu', null], ['A. Behoudend', 'A'], ['B. Representatief', 'B'], ['C. Landhuis', 'C'], ['C2. Kwart onderaan', 'C2']] as const) steps.append(btn(t, () => { if (busy) return; const was = { ...SAVE }; if (d) SAVE.walls = SAVE.memory = false;
     void change({ ...current }).then(() => { Object.assign(SAVE, was); if (!cover.hidden) return; if (d) stairStudy(game.world!.scene, game.world!.col, d); goTo(game, STAIR_SPOT); log.reset(); }); }));
+  // VIS-05A2: a stair and a passage together, in light worked out for that stair. B and C2 stand here as they were, with the new passage if you like.
+  const pick: { stair: STAIRS.StairId | null; pass: STAIRS.PassageId; tones: Tones } = { stair: null, pass: 'G34b', tones: 'stof' }, marks: (() => void)[] = [];
+  const show = (at?: (typeof SPOTS)[number]) => { if (busy) return; const was = { ...SAVE }, pose = game.player.pose(); if (pick.stair) SAVE.walls = SAVE.memory = false; for (const m of marks) m();
+    void change({ ...current }).then(async () => { Object.assign(SAVE, was); if (!cover.hidden) return; if (pick.stair) { stairStudy(game.world!.scene, game.world!.col, pick.stair, pick.tones); arrival(game.world!, pick.pass); await studyLight(game.world!.scene, pick.stair).catch((e: unknown) => console.warn('licht van de studie niet geladen:', e)); } if (at) goTo(game, at); else { game.player.setPose(pose); draw(game); } log.reset(); }); };
+  const pickRow = <K extends keyof typeof pick>(k: K, list: readonly (readonly [string, (typeof pick)[K]])[], at?: (typeof SPOTS)[number]) => { const row = el('div', 'rv-row'); for (const [t, v] of list) { const b = btn(t, () => { if (busy) return; pick[k] = v; if (k !== 'stair' && !pick.stair) pick.stair = 'D'; show(at); }); marks.push(() => b.setAttribute('aria-pressed', String(pick[k] === v))); marks.at(-1)!(); row.append(b); } return row; };
+  const five = pickRow('stair', [['Trap nu', null], ['B', 'B'], ['C2', 'C2'], ['B+', 'Bp'], ['C2+', 'C2p'], ['D. Hybride', 'D']], STAIR_SPOT), pass = pickRow('pass', Object.values(STAIRS.PASSAGES).map((q) => [q.name, q.id] as const), { name: 'Voordeur', at: [90, 77.6, 0.15], look: [90.5, 1.9, 94] }), tone = pickRow('tones', [['Met materialen', 'stof'], ['Neutrale kleuren', 'neutraal']]);
   const light = el('div', 'rv-row'); for (const [t, v] of [['Dag', 0], ['Gouden uur', 1 / 3], ['Schemering', 2 / 3], ['Avond', 1]] as const) light.append(btn(t, () => { dusk(game, v); draw(game); log.reset(); }));
   const reload = (f: () => void) => () => { f(); memo.pose = game.player.pose(); remember(); location.reload(); };
   const sharp = el('div', 'rv-row'); sharp.append(btn(memo.aa ?? memo.quality === 'high' ? 'Randen verzachten: aan' : 'Randen verzachten: uit', reload(() => { memo.aa = !(memo.aa ?? memo.quality === 'high'); })));
@@ -120,7 +128,7 @@ function mount() {
   const tests = el('div', 'rv-row');
   tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, E, E+ en E+ Assets', () => void run('room')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
-  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Drie trappen (neutrale kleuren, je kunt erop lopen)'), steps, head('Oudere schetsen van de hal (alleen kijken)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
+  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Aankomst en trap: kies een trap, je kunt erop lopen'), five, head('Glazen doorgang bij die trap'), pass, tone, head('Eerste trapstudies (VIS-05A, neutrale kleuren)'), steps, head('Oudere schetsen van de hal (alleen kijken)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
   panel.append(top, body); app.append(panel, cover); label(); setInterval(paint, 1000);
 }

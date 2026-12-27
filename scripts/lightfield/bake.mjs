@@ -5,7 +5,7 @@
 import { chromium } from 'playwright-core';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { gzipSync } from 'node:zlib';
-import { writeFileSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { REGIONS, SUN_AZ, SUN_EL } from './regions.mjs';
@@ -26,20 +26,32 @@ async function main() {
   lap('BVH');
   const n = R.nx * R.ny * R.nz, out = new Uint8Array(new SharedArrayBuffer(n * 4)), valid = new Uint8Array(new SharedArrayBuffer(n));
   const next = new Int32Array(new SharedArrayBuffer(4)), sky = new Float32Array(new SharedArrayBuffer(n * 4)), open = new Uint8Array(new SharedArrayBuffer(n));
+  // VIS-05A2: a study changes the hall only. One full run ('nu') is kept in FIELD_CACHE; the studies after it cast rays in and round the hall alone, the bounces still run through the whole house
+  const keep = process.env.FIELD_CACHE, near = keep && existsSync(keep), parts = [out, valid, new Uint8Array(sky.buffer), open];
+  if (near) { const f = readFileSync(keep); let at = 0; for (const p of parts) { p.set(f.subarray(at, at + p.length)); at += p.length; } R.only = { x: [60, 132], z: [90, 170], y: 24 }; for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) open[(y * R.nz + z) * R.nx + x] = 0; }
   const threads = Math.min(4, availableParallelism());
   await Promise.all(Array.from({ length: threads }, () => new Promise((ok, no) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { R, A, B, out, valid, next, sky, open } });
     w.on('error', no); w.on('exit', ok);
   })));
   lap(`${n} voxels on ${threads} threads`);
+  if (keep && !near) writeFileSync(keep, Buffer.concat(parts.map((p) => Buffer.from(p))));
   bounce(R, sky, open, valid, out);
   lap('daylight bounces');
   dilate(R, out, valid);
+  if (process.env.FIELD_STUDY) return part(R, out, process.env.FIELD_OUT);
   const packed = pack(R, out);
   const gz = gzipSync(packed, { level: 9 });
   const file = new URL(`../../src/assets/lightfield/${name}.bin`, import.meta.url);
   writeFileSync(file, gz);
   lap(`written ${(gz.length / 1024).toFixed(0)} KiB (${(n * 4 / 1048576).toFixed(1)} MiB on the GPU), sha ${createHash('sha1').update(gz).digest('hex').slice(0, 10)}`);
+}
+
+/** VIS-05A2: only the hall's voxels (src/review/studyLight.ts PART), channel after channel, differences along x, the same 64 steps. */
+function part(R, out, file) {
+  const x0 = Math.round((85 - R.x0) / 0.25), x1 = Math.round((95 - R.x0) / 0.25), z0 = Math.round((84 - R.z0) / 0.25), z1 = Math.round((98 - R.z0) / 0.25), p = [];
+  for (let c = 0; c < 4; c++) for (let y = 0; y < 22; y++) for (let z = z0; z < z1; z++) for (let x = x0, l = 0; x < x1; x++) { const v = (Math.round(out[((y * R.nz + z) * R.nx + x) * 4 + c] / 255 * 63) * 255 / 63) | 0; p.push((v - l) & 255); l = v; }
+  const gz = gzipSync(Uint8Array.from(p), { level: 9 }); writeFileSync(file, gz); console.log(`${process.env.FIELD_STUDY}: ${(gz.length / 1024).toFixed(0)} KiB`);
 }
 
 function share(b) {
@@ -52,15 +64,20 @@ async function collect(base, R) {
   const exe = [process.env.CHROME, '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p));
   const browser = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 320, height: 160 } });
-  await page.goto(base + '?autotest=1&field=0');
-  await page.evaluate((p) => {
-    localStorage.setItem('fehluwe.save', JSON.stringify({ version: 4, scene: 'estate', inventory: [], flags: { leftHome: true }, unlocked: [], open: {}, player: { home: null, estate: { ...p, yaw: 0, pitch: 0 } } }));
-    localStorage.setItem('fehluwe.settings', JSON.stringify({ quality: 'low' }));
-  }, R.pose);
-  await page.reload();
-  await page.click('[data-cont]');
-  await page.waitForFunction(() => window.__game?.world?.id === 'estate', null, { timeout: 120000 });
-  await page.waitForTimeout(1500); // tree LODs settle on the player's position
+  if (process.env.FIELD_STUDY) { // a study of the review build instead of the game: 'nu', or a stair and a passage, as in B:G34
+    const [stair, pass] = process.env.FIELD_STUDY.split(':'); await page.goto(`${base}?q=low`); await page.waitForFunction(() => window.__bench, null, { timeout: 60000 });
+    await page.evaluate(async ([stair, pass]) => { __game.start(false); __bench.SAVE.walls = __bench.SAVE.memory = false; await __bench.apply(__bench.CONFIGS.LGB); if (stair !== 'nu') { __bench.stair(stair, 'stof'); __bench.arrival(pass); } __bench.goTo([90, 66, 0], [90, 2, 80]); }, [stair, pass]);
+  } else {
+    await page.goto(base + '?autotest=1&field=0');
+    await page.evaluate((p) => {
+      localStorage.setItem('fehluwe.save', JSON.stringify({ version: 4, scene: 'estate', inventory: [], flags: { leftHome: true }, unlocked: [], open: {}, player: { home: null, estate: { ...p, yaw: 0, pitch: 0 } } }));
+      localStorage.setItem('fehluwe.settings', JSON.stringify({ quality: 'low' }));
+    }, R.pose);
+    await page.reload();
+    await page.click('[data-cont]');
+    await page.waitForFunction(() => window.__game?.world?.id === 'estate', null, { timeout: 120000 });
+    await page.waitForTimeout(1500); // tree LODs settle on the player's position
+  }
   const res = await page.evaluate((R) => {
     const g = window.__game; g.running = false;
     const sc = g.world.scene; sc.updateMatrixWorld(true);
@@ -125,8 +142,10 @@ function work() {
   const hit = { t: 0, back: false, n: 0 };
   for (let j; (j = Atomics.add(next, 0, 1)) < R.ny * R.nz;) {
     const iy = Math.floor(j / R.nz), iz = j % R.nz;
+    if (R.only && (iy >= R.only.y || iz < R.only.z[0] || iz >= R.only.z[1])) continue;
     const y = R.y0 + (iy + 0.5) * R.dy, z = -(R.z0 + (iz + 0.5) * R.dz);
     for (let ix = 0; ix < R.nx; ix++) {
+      if (R.only && (ix < R.only.x[0] || ix >= R.only.x[1])) continue;
       const x = R.x0 + (ix + 0.5) * R.dx, o = (j * R.nx + ix) * 4;
       let occ = 0, sky = 0, back = 0, up = 0, roof = 0;
       for (const d of dirs) {
