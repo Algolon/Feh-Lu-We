@@ -134,7 +134,7 @@ export function dressPlus(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
 
   // ---- south wall: the grounds and what grows there, on paper; under it what came out of a coat pocket
   at(frame('heather', 0.48, 0.64, EIK.piece), 76.94, S + 0.002, 0, GF + 1.62); at(frame('oak', 0.48, 0.64, EIK.piece), 77.56, S + 0.002, 0, GF + 1.62); at(frame('map', 0.84, 1.12, EIK.piece, 0.02), E - 0.002, 85.6, -Math.PI / 2, GF + 1.68);
-  const nx = 77.25, nz = S + (NEW('detail') ? 0.385 : 0.32); /* clear of the curtains */ at(ao('find', () => F.tableParts({ w: 1.5, d: 0.46, h: 0.78, e, wood: EIK.piece, drawers: 2 })), nx, nz, 0, GF + 0.008); solid(nx, nz, 1.5, 0.5, 0.78); shadow(nx, nz, 1.8, 0.85, 0, 0.75);
+  const nx = 77.25, nz = S + (NEW('detail') ? 0.437 : 0.32); /* clear of the curtains */ at(ao('find', () => F.tableParts({ w: 1.5, d: 0.46, h: 0.78, e, wood: EIK.piece, drawers: 2 })), nx, nz, 0, GF + 0.008); solid(nx, nz, 1.5, 0.5, 0.78); shadow(nx, nz, 1.8, 0.85, 0, 0.75);
   { const y = GF + 0.788; at(LOW ? V.antler(e, 0.7).map((p) => ({ ...p, g: F.at(p.g, 0, 0, 0, -0.049, 0, -0.0594) })) : V.antler(e, 0.7), nx - 0.45, nz + 0.02, 0.15, y + (LOW ? 0.0013 : 0)); /* at rest on its thick end and two points */ at(V.fieldGlasses(e), nx + 0.25, nz + 0.04, 0.4, y); at(flat('cover', 0.13, 0.175, 0.018), nx + 0.48, nz + 0.02, 0.3, y); }
 
   // ---- west window: a chest to sit on while the boots come off

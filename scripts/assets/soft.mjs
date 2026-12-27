@@ -30,7 +30,7 @@ export const SETS = {
   leather: { from: 'chairL', cloth: 'leather', tri: [6800, 1700], soft: [] },
   reading: { from: 'chairR', cloth: 'wool', tri: [5250, 1650], lo: [-0.55, 0, -0.6], hi: [0.55, 1.1, 0.6], time: 2.2, soft: [{ id: 'ochre', fabric: 'linen', edge: 'flange', w: 0.46, h: 0.36, fill: 9, soft: 5000, rho: 22, body: 1.5e-4, at: [-0.04, 0.612, 0.12], lean: 0.3, turn: -0.16, roll: 0.05 }] },
   // the seat in the wall: x as in N_.nook (a0…a1 = ∓1.08), z = 0 at its front, 0.96 the panelling; only the cushions
-  nook: { tri: [2200, 640], lo: [-1.2, 0.3, 0.1], hi: [1.2, 1.4, 1.1], time: 2.4, solid: [[[-1.2, 0.3, 0.0], [1.2, 0.54, 1.1]], [[-1.4, 0.3, 0], [-1.08, 1.4, 1.1]], [[-1.2, 0.3, 0.952], [1.2, 1.4, 1.2]]],
+  nook: { tri: [2200, 640], lo: [-1.2, 0.3, 0.1], hi: [1.2, 1.4, 1.1], time: 2.4, solid: [[[-1.2, 0.3, 0.0], [1.2, 0.54, 1.1]], [[-1.4, 0.3, 0], [-1.08, 1.4, 1.1]], [[-1.2, 0.3, 0.961], [1.2, 1.4, 1.2]]],
     soft: [
       { id: 'linen', fabric: 'linen', edge: 'flange', w: 0.5, h: 0.42, fill: 10, soft: 3500, rho: 28, body: 2.5e-4, at: [-0.975, 0.775, 0.62], lean: 0.17, turn: -P / 2 + 0.06, roll: 0, grip: 3 },
       { id: 'heather', fabric: 'wool', edge: 'knife', w: 0.43, h: 0.43, fill: 11, soft: 4500, rho: 24, body: 2e-4, at: [-0.77, 0.765, 0.6], lean: 0.33, turn: -P / 2 - 0.2, roll: 0.04, from: 0.35, grip: 3 },
