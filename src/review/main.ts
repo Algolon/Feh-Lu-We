@@ -98,7 +98,7 @@ function mount() {
   }
   const study = el('div', 'rv-row');
   for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
-  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E en E+)')); parts.append(l); }
+  { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E, E+ en E+ Assets)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   const light = el('div', 'rv-row'); for (const [t, v] of [['Dag', 0], ['Gouden uur', 1 / 3], ['Schemering', 2 / 3], ['Avond', 1]] as const) light.append(btn(t, () => { dusk(game, v); draw(game); log.reset(); }));
@@ -141,7 +141,7 @@ const PLANS: Record<Kind, CfgId[]> = {
   quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
   study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
-  room: ['A', 'LD', 'LE', 'LEP', 'LEP', 'LE', 'LD', 'A'],
+  room: ['A', 'LE', 'LEP', 'LEA', 'LEA', 'LEP', 'LE', 'A'],
 };
 async function run(kind: Kind) {
   if (busy) return;

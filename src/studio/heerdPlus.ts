@@ -67,7 +67,7 @@ export function plantPlus(c: Ctx, x: number, z: number, y: number, family: strin
   if (x < W || x > E || z < S || z > N || Math.abs(y - GF) > 0.3) return false; const west = x < 78, R = c.chunk; c.chunk = 'mLiv'; const at = (P: Piece[], h = 0, yaw = 0) => lay(c, P, x, y + h, z, yaw), big = scale > 0.8;
   if (!big) { at(named('pot', [...B.crock(0.2, 0.125, '#8f8a76'), B.soil(0.11, 0.165, 3)])); at(named('varen', B.fern(0.86, 21)), 0.175); }
   else if (west) { at(named('pot', [...B.crock(0.36, 0.215, K.slate), B.soil(0.19, 0.305, 5)])); at(named('linde', B.linden(1.08, 9)), 0.315, 0.7); }
-  else { at(named('pot', [...B.crock(0.3, 0.2, '#6f7a5f'), B.soil(0.176, 0.25, 7)])); at(named('aspidistra', B.aspidistra(1.12, 4)), 0.258); }
+  else { at(named('pot', [...B.crock(0.3, 0.2, '#6f7a5f'), B.soil(0.176, 0.25, 7)])); at(named('aspidistra', B.aspidistra(1.06, 4, (u, v) => 0.62 - 0.3 * Math.max(0, u, v))), 0.258); }
   void family; c.chunk = R; return true;
 }
 
@@ -135,7 +135,7 @@ export function dressPlus(w: World, g: GameApi, c: Ctx, sh: ContactShadows) {
   // ---- south wall: the grounds and what grows there, on paper; under it what came out of a coat pocket
   at(frame('heather', 0.48, 0.64, EIK.piece), 76.94, S + 0.002, 0, GF + 1.62); at(frame('oak', 0.48, 0.64, EIK.piece), 77.56, S + 0.002, 0, GF + 1.62); at(frame('map', 0.84, 1.12, EIK.piece, 0.02), E - 0.002, 85.6, -Math.PI / 2, GF + 1.68);
   const nx = 77.25, nz = S + (NEW('detail') ? 0.385 : 0.32); /* clear of the curtains */ at(ao('find', () => F.tableParts({ w: 1.5, d: 0.46, h: 0.78, e, wood: EIK.piece, drawers: 2 })), nx, nz, 0, GF + 0.008); solid(nx, nz, 1.5, 0.5, 0.78); shadow(nx, nz, 1.8, 0.85, 0, 0.75);
-  { const y = GF + 0.788; at(V.antler(e, 0.7), nx - 0.45, nz + 0.02, 0.15, y - LOW / 3); at(V.fieldGlasses(e), nx + 0.25, nz + 0.04, 0.4, y); at(flat('cover', 0.13, 0.175, 0.018), nx + 0.48, nz + 0.02, 0.3, y); }
+  { const y = GF + 0.788; at(LOW ? V.antler(e, 0.7).map((p) => ({ ...p, g: F.at(p.g, 0, 0, 0, -0.049, 0, -0.0594) })) : V.antler(e, 0.7), nx - 0.45, nz + 0.02, 0.15, y + (LOW ? 0.0013 : 0)); /* at rest on its thick end and two points */ at(V.fieldGlasses(e), nx + 0.25, nz + 0.04, 0.4, y); at(flat('cover', 0.13, 0.175, 0.018), nx + 0.48, nz + 0.02, 0.3, y); }
 
   // ---- west window: a chest to sit on while the boots come off
   const cx = W + 0.36, cz = 82.85; at(ao('chest', () => { const P: Piece[] = [F.timber(F.at(softBox(1.18, 0.045, 0.48, 0.01, 1), 0, 0.405, 0), EIK.piece, 0), F.timber(F.at(softBox(1.1, 0.34, 0.42, 0.006, 1), 0, 0.21, 0), F.shadeOf(EIK.piece, 0.9), 0)]; for (const p of F.panel(1.1, 0.33, e, (gg, k) => F.timber(gg, EIK.piece, k), { stile: 0.075, depth: 0.012 })) { F.at(p.g, 0, 0.21, -0.222); P.push(p); } return P; }, 0.022, 0.2), cx, cz, Math.PI / 2, GF + 0.008); if (LOW) at(named('plint', [F.timber(F.at(softBox(1.04, 0.044, 0.36, 0.003, 1), 0, 0.022, 0), F.shadeOf(EIK.piece, 0.5), 0)]), cx, cz, Math.PI / 2, GF + 0.008); solid(cx, cz, 0.5, 1.2, 0.47); shadow(cx, cz, 1.45, 0.8, Math.PI / 2, 0.8);

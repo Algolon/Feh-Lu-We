@@ -32,5 +32,6 @@ export function asFabric(g0: THREE.BufferGeometry, k: Fabric, own = false): THRE
   let g = g0; if (g0.index) g = g0.toNonIndexed(); else if (!own) { g = new THREE.BufferGeometry(); for (const [k2, v] of Object.entries(g0.attributes)) if (k2 !== 'uv') g.setAttribute(k2, v); } // the original keeps its own coordinates: other versions of the room use it too
   g.userData = { ...g0.userData, fabric: k }; if (!own) clothUV(g); const lod = g0.userData.lod as { levels: THREE.BufferGeometry[]; from: number[] } | undefined; if (lod) g.userData.lod = { ...lod, levels: lod.levels.map((l) => asFabric(l, k, own)) };
   const U = g.attributes.uv as THREE.BufferAttribute, s = 1 / TILE[k]; let mu = 1e9, mv = 1e9, hi = -1e9; for (let i = 0; i < U.count; i++) { mu = Math.min(mu, U.getX(i) * s); mv = Math.min(mv, U.getY(i) * s); hi = Math.max(hi, U.getY(i) * s); } mu = Math.floor(mu); mv = Math.floor(mv); if (hi - mv >= SPAN) throw new Error(`fabric: a piece of ${k} is too long`);
-  const at = FROM + FABRICS.indexOf(k) * SPAN; for (let i = 0; i < U.count; i++) U.setXY(i, U.getX(i) * s - mu, at + U.getY(i) * s - mv); return g;
+  const at = FROM + FABRICS.indexOf(k) * SPAN; const near = (v: number) => Math.round(v * 1250) / 1250; // a fifth of a thread: nobody sees it, and a room file packs far better
+  for (let i = 0; i < U.count; i++) U.setXY(i, near(U.getX(i) * s - mu), at + near(U.getY(i) * s - mv)); return g;
 }
