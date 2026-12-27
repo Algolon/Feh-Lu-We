@@ -261,6 +261,8 @@ export class Game implements GameApi {
       const s = w.col.supportHeight(q.x, q.z, q.y + 0.05, PLAYER.stepUp);
       return Math.abs(s - q.y) < 0.3 && !w.col.overlaps(q.x, q.z, s, PLAYER.radius, PLAYER.height, PLAYER.stepUp);
     };
+    const rebuilt = named || valid(pose) ? null : w.relocate?.(pose); // VIS-05B
+    if (rebuilt && valid({ ...pose, ...rebuilt })) { logEvent(this.state, 'relocated', 'rebuilt'); pose = { ...pose, ...rebuilt }; }
     if (!valid(pose)) {
       const cands = [...w.checkpoints.map((c) => c.pose), w.spawn].filter(valid);
       cands.sort((a, b) => Math.hypot(a.x - pose.x, a.z - pose.z) - Math.hypot(b.x - pose.x, b.z - pose.z));

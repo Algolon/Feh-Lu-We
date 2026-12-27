@@ -4,8 +4,15 @@ import type * as THREE from 'three';
 import type { Ctx } from '../world/arch';
 import type { World, GameApi } from '../interactions/world';
 import type { ContactShadows } from '../world/artkit';
+import type { Batcher } from '../world/kit';
 
 export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation }
+export interface HallStudy {
+  /** Floor, passage, stair, gallery, joinery. */ structure: (w: World, g: GameApi, c: Ctx) => void;
+  /** What stands and hangs there, in place of what the production hall has at the same places. */ room: (w: World, g: GameApi, c: Ctx) => void;
+  /** One leaf of the foyer door, hinge at x = 0. */ leaf: (b: Batcher) => void;
+  /** Commode and other pieces that stay: their wood. */ wood: string;
+}
 export const STUDY: {
   /** Every part of every asset passes here on its way into a merged batch. */
   part: ((mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation) => Part | null) | null;
@@ -25,7 +32,9 @@ export const STUDY: {
   day: boolean;
   /** VIS-03F: this version hangs FLW-D2-026 in another place in the same room itself. */
   artOwn: boolean;
-} = { plant: null, artOwn: false, day: false, part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
+  /** VIS-05B: the definitive hall (world/hallPlan.ts). When filled, the house is built with it from the start: the old stair, passage, floor and railings are never made. */
+  hall: HallStudy | null;
+} = { hall: null, plant: null, artOwn: false, day: false, part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
 
 /**
  * VIS-02J: rooms whose merged shapes come from a file when somebody is on the way there (world/roomFiles.ts). Empty in the

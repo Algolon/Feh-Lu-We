@@ -32,6 +32,9 @@ export interface DoorOpts {
    * leaves share ONE saved state (state.open[id]) and one lock, move together and are both solid while closed.
    */
   pair?: { x: number; z: number; dir: Dir; swing: 1 | -1 };
+  /** VIS-05B: another leaf (hinge at the origin, along +X, base at 0) for the same door; how far it opens when that is more than a right angle. */
+  leaf?: (b: Batcher) => void;
+  open?: number;
 }
 
 export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
@@ -45,7 +48,8 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
   const col = o.color ?? '#7a4f2c';
   const buildLeaf = () => compound((b: Batcher) => {
     // local leaf frame: built at plan origin, spanning +X; local plan z ≡ thickness
-    if (o.style === 'estate') {
+    if (o.leaf) o.leaf(b);
+    else if (o.style === 'estate') {
       frontDoorLeaf(b,k,o.width,o.height,th,col);
     } else if (o.style === 'foyer-glass') {
       // ENT-GLASS-R01: thin bronze-black double-door joinery, with inset rectangles and long pulls.
@@ -122,6 +126,12 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
     const sx = ddx ? o.width + seamOverlap : th + 0.08, sz = ddz ? o.width + seamOverlap : th + 0.08;
     return w.col.addBoxC(hx + (ddx * o.width) / 2, hz + (ddz * o.width) / 2, sx, sz, o.y0, o.y0 + o.height, { occludes: true, tag: o.id });
   };
+  /** A leaf that turns further than a right angle also passes behind its own hinge. */
+  const beyond = (b: Box, hx: number, hz: number, ddx: number, ddz: number) => {
+    if (!o.open || o.open <= Math.PI / 2 + 0.1) return;
+    const back = -Math.cos(o.open) * o.width + 0.05;
+    b.minX = Math.min(b.minX, hx - ddx * back); b.maxX = Math.max(b.maxX, hx - ddx * back); b.minZ = Math.min(b.minZ, hz - ddz * back); b.maxZ = Math.max(b.maxZ, hz - ddz * back);
+  };
   let cx = o.x + (dx * o.width) / 2, cz = o.z + (dz * o.width) / 2;
   const collider: Box = leafCollider(o.x, o.z, dx, dz);
   // optional second leaf (double door): its own pivot, hitbox and collider, driven by the same state
@@ -144,6 +154,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
       minZ: Math.min(o.pair.z, o.pair.z + pdz * o.width, o.pair.z + pnz * o.width) - 0.05, maxZ: Math.max(o.pair.z, o.pair.z + pdz * o.width, o.pair.z + pnz * o.width) + 0.05,
       minY: o.y0, maxY: o.y0 + o.height,
     };
+    beyond(sweep, o.pair.x, o.pair.z, pdx, pdz);
     return { pv, pbase, phb, pcol, sweep, k: o.pair.swing / o.swing };
   })() : null;
   if (pair) { cx = (cx + o.pair!.x + (DIRS[o.pair!.dir][0] * o.width) / 2) / 2; cz = (cz + o.pair!.z + (DIRS[o.pair!.dir][1] * o.width) / 2) / 2; }
@@ -196,7 +207,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
 
   // Visual angle and collision are both derived from the persisted open state. The closed-leaf collider
   // stays solid while the leaf is mostly closed (< ~25°), so collision agrees with what the player sees.
-  const OPEN = o.swing * 1.6, SOLID_BELOW = 0.45;
+  const OPEN = o.swing * (o.open ?? 1.6), SOLID_BELOW = 0.45;
   // Sweep area of the leaf: the square spanned by the closed leaf and the open leaf (swing side).
   const playerInLeafPath = () => {
     const p = g.playerXZ();
@@ -210,6 +221,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
     minZ: Math.min(o.z, o.z + dz * o.width, o.z + nz * o.width) - 0.05, maxZ: Math.max(o.z, o.z + dz * o.width, o.z + nz * o.width) + 0.05,
     minY: o.y0, maxY: o.y0 + o.height,
   };
+  beyond(sweepBox, o.x, o.z, dx, dz);
   // DEV-04A wall-art contract: nothing hangs where a leaf sweeps (both leaves of a double door)
   for (const sw of pair ? [sweepBox, pair.sweep] : [sweepBox]) registerSweep({ id: o.id, x0: sw.minX, x1: sw.maxX, z0: sw.minZ, z1: sw.maxZ, y0: o.y0, y1: o.y0 + o.height });
   const applyCollision = () => { collider.enabled = Math.abs(angle) < SOLID_BELOW; if (pair) pair.pcol.enabled = collider.enabled; };

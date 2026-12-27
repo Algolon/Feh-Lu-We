@@ -24,10 +24,12 @@ import { OCCLUSION, occlusion } from '../world/occlusion';
 import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
+import type { HallPick } from '../studio/hall';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
-export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number }>;
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number; /** VIS-05B…E: the definitive hall */ hall: HallPick | null }>;
+const HOUSE: Study = { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'B', q: 0.4 };
 const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
   A: { name: 'Huidige versie', field: false, relief: false, sheen: false, joinery: false, lean: true },
@@ -60,6 +62,12 @@ export const CONFIGS = {
   X6: { ...PILOT, name: 'Studie E2: gebint dwars', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X6', q: 0.4 } },
   X7: { ...PILOT, name: 'Studie E3: wand met opening', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X7', q: 0.4 } },
   X3: { ...PILOT, name: 'Indeling 3: grote tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X3', q: 0.4 } },
+  // VIS-05B…E: the house of LGB with the definitive hall; the others are the studies it was chosen from (three floors, three combinations of materials)
+  HD: { ...PILOT, name: 'Definitieve hal (VIS-05)', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
+  HFA: { ...PILOT, name: 'Hal, vloer A: rustige platen', study: { ...HOUSE, hall: { floor: 'A', mat: 2 } } },
+  HFB: { ...PILOT, name: 'Hal, vloer B: achthoeken', study: { ...HOUSE, hall: { floor: 'B', mat: 2 } } },
+  HM1: { ...PILOT, name: 'Hal, materialen 1: eiken', study: { ...HOUSE, hall: { floor: 'C', mat: 1 } } },
+  HM3: { ...PILOT, name: 'Hal, materialen 3: kalkgrijs', study: { ...HOUSE, hall: { floor: 'C', mat: 3 } } },
 } satisfies Record<string, Cfg>;
 export type CfgId = keyof typeof CONFIGS;
 
@@ -110,14 +118,15 @@ export const LATE = { on: false, /** take the reflections here instead of from t
 for (const [k, f] of Object.entries(studyMaterials)) NAMED.set(k, f);
 for (const k of ['prints', 'rug'] as const) NAMED.set(k, () => picture(k));
 const reflect = async (url: string, prints: boolean, own: boolean) => { showProbe((await Promise.all([useProbe(url), prints && printsLater(), own && heerdLater()]))[0]); };
-const setOf = (c: Cfg) => (Object.keys(CONFIGS) as CfgId[]).find((k) => CONFIGS[k].name === c.name) ?? '';
+/** The rooms that come from a file are the same with another hall. */
+const setOf = (c: Cfg) => c.study?.hall ? 'LGB' : (Object.keys(CONFIGS) as CfgId[]).find((k) => CONFIGS[k].name === c.name) ?? '';
 const late = (c: Cfg) => LATE.on && roomsOf(setOf(c)).length > 0;
 export const CURRENT: { cfg: Cfg } = { cfg: CONFIGS.A };
 export function select(c: Cfg) {
   CURRENT.cfg = c;
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
-  Object.assign(CHOICE, { material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', assets: null, curtain: null, ceiling: false, sheet: 0, lamps: false, q: 1, low: quality.low }, c.study); FABRIC.size = c.study?.sheet ?? (c.study?.ceiling ? 1024 : 0);
+  Object.assign(CHOICE, { hall: null, material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', assets: null, curtain: null, ceiling: false, sheet: 0, lamps: false, q: 1, low: quality.low }, c.study); FABRIC.size = c.study?.sheet ?? (c.study?.ceiling ? 1024 : 0);
   if (late(c)) showProbe(null);
   roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, /^[DE]/.test(CHOICE.living), CHOICE.living[0] === 'E') } : r)) : []);
   applyChoice();

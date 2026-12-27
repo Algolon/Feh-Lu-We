@@ -12,6 +12,7 @@ import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
 import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, room, SAVE, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, ROOM_SPOTS, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { pageScreen, undisturbed, Watch } from './watch';
 import { placed } from '../studio/variants';
 import { pack, REC } from '../studio/pack';
 import { record } from '../studio/roomBake';
@@ -104,7 +105,7 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E, E+ en E+ Assets)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
@@ -126,7 +127,7 @@ function mount() {
   for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, E, E+ en E+ Assets', () => void run('room')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
+  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws', () => void run('room')), btn('Meting: hal nu en definitief', () => void run('hall')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Aankomst en trap: kies een trap, je kunt erop lopen'), five, head('Glazen doorgang bij die trap'), pass, tone, head('Eerste trapstudies (VIS-05A, neutrale kleuren)'), steps, head('Oudere schetsen van de hal (alleen kijken)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
@@ -154,38 +155,46 @@ let last: Cfg = CONFIGS.B; // the button goes back to what was chosen last, not 
 const swap = () => { const on = current.field || current.relief || current.sheen || current.joinery; if (on) last = { ...current }; return change({ ...(on ? CONFIGS.A : last) }); };
 
 // ---------------------------------------------------------------- automatic measurement
-type Kind = 'quick' | 'parts' | 'study' | 'room';
-type Run = { cfg: CfgId; costs: Cost[]; route?: Frames };
+type Kind = 'quick' | 'parts' | 'study' | 'room' | 'hall';
+type Run = { cfg: CfgId; costs: Cost[]; route?: Frames; stand?: object };
 const PLANS: Record<Kind, CfgId[]> = {
   quick: ['A', 'B', 'B', 'A'], // mirrored order: a phone that slows down as it warms up slows both versions equally
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
   study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
-  room: ['A', 'LE', 'LEP', 'LEA', 'LEA', 'LEP', 'LE', 'A'],
+  room: ['A', 'LD', 'LEP', 'LEA', 'LGB', 'LGB', 'LEA', 'LEP', 'LD', 'A'], // VIS-05: D was missing here since VIS-03D, and the chosen curtain (LGB) was never in it
+  hall: ['LGB', 'HD', 'HD', 'LGB'],
 };
+/** Keeps the screen on, and asks again after it was away: the browser lets go of the lock each time. */
+function awake() {
+  let lock: { release(): Promise<void> } | null = null, on = true; const ask = async () => { if (!on || document.hidden) return; try { lock = await (navigator as unknown as { wakeLock?: { request(k: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* the player keeps the screen on */ } };
+  document.addEventListener('visibilitychange', ask); void ask(); return () => { on = false; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => {}); };
+}
+const watching = () => new Watch(pageScreen(() => device(game).resolution));
+const away = async (why: string) => { sub.textContent = `Meting wacht: ${why}. Houd het scherm aan en rechtop zoals bij de start; deze ronde wordt opnieuw gedaan.`; await nap(500); };
+/** VIS-05: what the numbers of a round depend on besides the version. */
+const stateOf = () => { const { muurtest, compact, kamersLater, stand, resolution } = device(game), o = game.state.open; return { muurtest, compact, kamersLater, wonen: stand, beeld: resolution, deurenOpen: Object.keys(o).filter((k) => o[k]).sort() }; };
 async function run(kind: Kind) {
   if (busy) return;
   busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false');
-  const before = { ...current }, plan = PLANS[kind], runs: Run[] = [], t0 = performance.now();
-  let hidden = document.hidden; const onHide = () => { hidden = true; };
-  document.addEventListener('visibilitychange', onHide);
-  let lock: { release(): Promise<void> } | null = null;
-  try { lock = await (navigator as unknown as { wakeLock?: { request(k: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* the player keeps the screen on */ }
-  const size0 = device(game).resolution;
+  const before = { ...current }, plan = PLANS[kind], runs: Run[] = [], bad: { ronde: number; cfg: CfgId; reden: string; waarden: Run | null }[] = [], t0 = performance.now(), sleep = awake(), w = watching(), doors = { ...game.state.open };
   try {
     cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren();
     for (let i = 0; i < plan.length; i++) {
-      const id = plan[i], r: Run = { cfg: id, costs: [] };
-      const step = (t: string) => { msg.textContent = `Ronde ${i + 1} van ${plan.length}: ${CONFIGS[id].name.toLowerCase()}`; sub.textContent = t; };
-      step('Wereld opbouwen'); await nap(40);
-      await apply(game, CONFIGS[id]); current = { ...CONFIGS[id] };
-      for (const p of SPOTS) { step(p.name); await nap(20); r.costs.push(await cost(game, p)); }
-      if (kind === 'quick' || kind === 'room') { step('Vaste route'); r.route = await route(game, log); }
-      runs.push(r);
+      const id = plan[i], step = (t: string) => { msg.textContent = `Ronde ${i + 1} van ${plan.length}: ${CONFIGS[id].name.toLowerCase()}`; sub.textContent = t; };
+      const { good, spoiled } = await undisturbed(w, async () => { // everything is built anew, so nothing of a spoiled round is left
+        const r: Run = { cfg: id, costs: [] }; step('Wereld opbouwen'); await nap(40); game.state.open = { ...doors };
+        await apply(game, CONFIGS[id]); current = { ...CONFIGS[id] }; r.stand = stateOf();
+        for (const p of SPOTS) { if (w.look()) return r; step(p.name); await nap(20); r.costs.push(await cost(game, p)); }
+        if ((kind === 'quick' || kind === 'room' || kind === 'hall') && !w.look()) { step('Vaste route'); r.route = await route(game, log); }
+        return r;
+      }, away);
+      for (const s of spoiled) bad.push({ ronde: i + 1, cfg: id, reden: s.reason, waarden: s.value });
+      if (!good) throw new Error(`ronde ${i + 1} is drie keer gestoord (${spoiled.at(-1)!.reason}); er is geen uitslag gemaakt`);
+      runs.push(good);
     }
-    const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : device(game).resolution !== size0 ? 'Het scherm is tijdens de meting gedraaid of verkleind. Doe de meting opnieuw.' : '';
-    report(kind, runs, problem, Math.round((performance.now() - t0) / 1000));
+    report(kind, runs, bad, Math.round((performance.now() - t0) / 1000));
   } catch (e) { fail(e); } finally {
-    cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); void lock?.release().catch(() => {});
+    cover.classList.remove('thin'); w.end(); sleep();
     busy = false; label();
     if (current.name !== before.name) sub.textContent += sub.textContent ? '' : `Je staat nu in: ${current.name.toLowerCase()}.`;
   }
@@ -195,32 +204,32 @@ async function run(kind: Kind) {
 async function runLater(kind: 'later' | 'eerste' = 'later') { // 'eerste' (VIS-03F): room E+ from a file, materials first used on sight against prepared on the way (world/firstDraws.ts)
   const first = kind === 'eerste', id = first ? 'LEP' : 'LD', names = first ? ['Zonder', 'Voorbereid'] : ['Bij de start', 'Later laden'];
   if (busy) return;
-  busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false'); let hidden = document.hidden; const onHide = () => { hidden = true; }; document.addEventListener('visibilitychange', onHide);
+  busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false'); const w = watching(), sleep = awake();
   try {
     cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren(); const R: { later: boolean; r: Awaited<ReturnType<typeof walkIn>> }[] = [];
     for (const [i, l] of [false, false, true, true, false].entries()) { msg.textContent = i ? `Ronde ${i} van 4: ${first ? (l ? 'materialen voorbereid' : 'zonder voorbereiding') : l ? 'later laden' : 'alles bij de start'}` : 'Opwarmen (telt niet mee)'; sub.textContent = 'Opbouwen en van de laan naar de bibliotheek lopen'; await nap(40); FIRST.on = !first || l; const r = await walkIn(game, CONFIGS[id], first || l); if (i) R.push({ later: l, r }); }
-    current = { ...CONFIGS[id] }; const problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : '';
+    current = { ...CONFIGS[id] }; const problem = w.look() && `Tijdens de meting: ${w.reason}. De uitslag telt niet; doe de meting opnieuw.`;
     const m = (l: boolean, k: keyof (typeof R)[0]['r']) => { const v = R.filter((x) => x.later === l).map((x) => x.r[k]); return v.reduce((a, b) => a + b, 0) / v.length; }, result = { soort: kind, versie: CONFIGS[id].name, datum: new Date().toISOString(), build: BUILD, probleem: problem, toestel: device(game), rondes: R };
     (window as unknown as { __result: object }).__result = result; msg.textContent = problem || (first ? 'Klaar: woonkamer E+, met en zonder materialen voorbereiden' : 'Klaar: woonkamer D, alles bij de start tegen later laden'); sub.textContent = 'Lager is beter. Zwaarste beeld = de grootste hapering tijdens het lopen.';
     const t = el('table'), h = el('tr'); h.append(el('th'), ...names.map((n) => el('th', '', n))); t.append(h); for (const [n, k] of [['Wereld opbouwen (ms)', 'build'], ['Mediaan per beeld (ms)', 'median'], ['P95 (ms)', 'p95'], ['Zwaarste beeld (ms)', 'worst'], ['Beelden met blokken', 'missing']] as const) { const q = el('tr'); q.append(el('td', '', n), el('td', '', f1(m(false, k))), el('td', '', f1(m(true, k)))); t.append(q); } table.replaceChildren(t);
     const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
-  } catch (e) { fail(e); } finally { FIRST.on = true; cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
+  } catch (e) { fail(e); } finally { FIRST.on = true; cover.classList.remove('thin'); w.end(); sleep(); busy = false; label(); }
 }
 
 /** VIS-03D: what more pixels, soft edges and real shadows cost this device. Soft edges need a new drawing surface, so the test reloads itself twice. */
 /** VIS-04B: these tests used to measure E+ whatever was chosen. They now take the heerd variant you stand in, else E+ Assets, and say which one in the result. */
-const subject = (): CfgId => (Object.keys(CONFIGS) as CfgId[]).find((id) => CONFIGS[id].name === current.name && /^(LE|LG)/.test(id)) ?? 'LEA';
+const subject = (): CfgId => (Object.keys(CONFIGS) as CfgId[]).find((id) => CONFIGS[id].name === current.name && /^(LE|LG|H)/.test(id)) ?? 'LEA';
 const STAGES = [{ aa: false, quality: 'low' }, { aa: true, quality: 'low' }, { aa: true, quality: 'high' }] as const, SHARP = [1, 1.25, 1.5, 2, 1];
 type Row = { aa: boolean; schaduw: boolean; dpr: number; plekken: Cost[]; route?: Frames };
 function startSweep() { const cfg = subject(); memo.sweep = { cfg, stage: 0, rows: [], at: Date.now() }; Object.assign(memo, STAGES[0], { cfg, dpr: undefined, pose: undefined }); remember(); location.reload(); }
 async function sweep() {
-  busy = true; const S = memo.sweep!, C = CONFIGS[S.cfg], st = STAGES[S.stage], size0 = innerWidth; let hidden = document.hidden; const onHide = () => { hidden = true; }; document.addEventListener('visibilitychange', onHide);
+  busy = true; const S = memo.sweep!, C = CONFIGS[S.cfg], st = STAGES[S.stage], sleep = awake(), w = new Watch(pageScreen(() => '')); /* the sharpness changes the picture itself: only the screen counts */
   try {
     cover.hidden = false; cover.classList.add('thin'); msg.textContent = 'Wereld opbouwen'; await nap(40); await apply(game, C); current = { ...C };
     for (const [i, d] of SHARP.entries()) { memo.dpr = d; game.resize(); const row: Row = { aa: st.aa, schaduw: st.quality === 'high', dpr: d, plekken: [] };
       for (const p of [SPOTS[0], SPOTS[3], ROOM_SPOTS[0]]) { msg.textContent = `Deel ${S.stage + 1} van 3: ${st.aa ? 'zachte' : 'harde'} randen${st.quality === 'high' ? ' en schaduwen' : ''}, scherpte ${d.toLocaleString('nl')}`; sub.textContent = p.name; await nap(20); row.plekken.push(await cost(game, p, 160, 5)); }
       if (i === 2 || i === 3) { sub.textContent = 'Vaste route'; row.route = await route(game, log); } S.rows.push(row); }
-    if (hidden || innerWidth !== size0) throw new Error('het scherm was even weg of is gedraaid; begin opnieuw met Meting: beeldkwaliteit');
+    if (w.look()) throw new Error(w.reason + '; er is geen uitslag gemaakt: begin opnieuw met Meting: beeldkwaliteit');
     if (S.stage < STAGES.length - 1) { S.stage++; Object.assign(memo, STAGES[S.stage], { dpr: undefined }); remember(); location.reload(); return; }
     const rows = S.rows, at = S.at; memo.sweep = undefined; memo.dpr = undefined; remember();
     const result = { soort: 'beeldkwaliteit', cfg: S.cfg, versie: C.name, datum: new Date().toISOString(), build: BUILD, seconden: Math.round((Date.now() - at) / 1000), toestel: device(game), rijen: rows };
@@ -228,21 +237,20 @@ async function sweep() {
     const t = el('table'), h = el('tr'); h.append(...['Stand', 'Scherpte', SPOTS[0].name, SPOTS[3].name, ROOM_SPOTS[0].name, 'FPS route', 'P95'].map((x) => el('th', '', x))); t.append(h);
     for (const r of rows) { const q = el('tr'); q.append(el('td', '', r.schaduw ? 'zacht + schaduw' : r.aa ? 'zacht' : 'hard'), el('td', '', r.dpr.toLocaleString('nl')), ...r.plekken.map((p) => el('td', '', f1(p.ms))), el('td', '', r.route ? f1(r.route.fps) : ''), el('td', '', r.route ? f1(r.route.p95) : '')); t.append(q); } table.replaceChildren(t);
     const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
-  } catch (e) { memo.sweep = undefined; remember(); fail(e); } finally { cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); busy = false; label(); }
+  } catch (e) { memo.sweep = undefined; remember(); fail(e); } finally { cover.classList.remove('thin'); w.end(); sleep(); busy = false; label(); }
 }
 
 /** VIS-03G: one measurement with a cover, the screen kept on, and a check that nothing disturbed it. */
 async function quiet(work: (undisturbed: () => boolean) => Promise<{ result: object; title: string; text: string; rows: string[][] }>) {
   if (busy) return; busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false');
-  let hidden = document.hidden; const onHide = () => { hidden = true; }, size0 = device(game).resolution; document.addEventListener('visibilitychange', onHide); let lock: { release(): Promise<void> } | null = null;
-  try { lock = await (navigator as unknown as { wakeLock?: { request(k: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { /* the player keeps the screen on */ }
+  const w = watching(), sleep = awake();
   try {
     cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren(); msg.textContent = 'Wereld opbouwen'; sub.textContent = ''; await nap(40); const cfg = subject(), C = CONFIGS[cfg]; await apply(game, C); current = { ...C };
-    const { result, title, text, rows } = await work(() => !hidden && device(game).resolution === size0), problem = hidden ? 'Het scherm was tijdens de meting even weg. Doe de meting opnieuw.' : device(game).resolution !== size0 ? 'Het scherm is tijdens de meting gedraaid of verkleind. Doe de meting opnieuw.' : '';
+    const { result, title, text, rows } = await work(() => !w.look()), problem = w.look() && `Tijdens de meting: ${w.reason}. De uitslag telt niet; doe de meting opnieuw.`;
     const all = { cfg, versie: C.name, datum: new Date().toISOString(), build: BUILD, probleem: problem, toestel: device(game), ...result }; (window as unknown as { __result: object }).__result = all; msg.textContent = problem || title; sub.textContent = text;
     const t = el('table'); rows.forEach((r, i) => { const q = el('tr'); q.append(...r.map((x) => el(i ? 'td' : 'th', '', x))); t.append(q); }); table.replaceChildren(t);
     const send = btn('Bewaar voor Claude', () => void save(all, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(all))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
-  } catch (e) { fail(e); } finally { cover.classList.remove('thin'); document.removeEventListener('visibilitychange', onHide); void lock?.release().catch(() => {}); busy = false; label(); }
+  } catch (e) { fail(e); } finally { cover.classList.remove('thin'); w.end(); sleep(); busy = false; label(); }
 }
 /** What leaving out what stands behind walls costs and saves on this device; mirrored order. */
 function runWalls() { return quiet(async () => {
@@ -260,21 +268,22 @@ function runLong(minutes = 10) { return quiet(async (undisturbed) => {
 }); }
 
 const f1 = (n: number) => n.toLocaleString('nl', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-function report(kind: string, runs: Run[], problem: string, seconds: number) {
+function report(kind: string, runs: Run[], bad: object[], seconds: number) {
+  const problem = '';
   const ids = [...new Set(runs.map((r) => r.cfg))];
   const mean = (id: CfgId, k: number) => { const m = runs.filter((r) => r.cfg === id).map((r) => r.costs[k].ms); return m.reduce((a, b) => a + b, 0) / m.length; };
   const total = (id: CfgId) => SPOTS.reduce((t, _, k) => t + mean(id, k), 0) / SPOTS.length;
-  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LE' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
+  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LGB' : kind === 'hall' ? 'HD' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
   const drift = sum(as[as.length - 1]) / sum(as[0]) - 1; // the same version, first and last: heat and noise
-  const result = { soort: kind, datum: new Date().toISOString(), build: BUILD, seconden: seconds, probleem: problem, verloop: +drift.toFixed(3), toestel: device(game), rondes: runs.map((r) => ({ versie: r.cfg, naam: CONFIGS[r.cfg].name, route: r.route, plekken: r.costs.map((c) => ({ ...c, ms: +c.ms.toFixed(2), min: +c.min.toFixed(2), submit: +c.submit.toFixed(2) })) })) };
+  const result = { soort: kind, datum: new Date().toISOString(), build: BUILD, seconden: seconds, probleem: problem, verloop: +drift.toFixed(3), toestel: device(game), /** not part of any average */ gestoord: bad, rondes: runs.map((r) => ({ versie: r.cfg, naam: CONFIGS[r.cfg].name, stand: r.stand, route: r.route, plekken: r.costs.map((c) => ({ ...c, ms: +c.ms.toFixed(2), min: +c.min.toFixed(2), submit: +c.submit.toFixed(2) })) })) };
   (window as unknown as { __result: object }).__result = result;
   const extra = total(to) / total(base) - 1;
   msg.textContent = problem || `${CONFIGS[to].name} kost ${extra >= 0 ? `${Math.round(extra * 100)}% meer` : `${Math.round(-extra * 100)}% minder`} rekentijd per beeld`;
-  sub.textContent = `${f1(total(base))} → ${f1(total(to))} ms gemiddeld. Verloop tijdens de meting: ${Math.round(drift * 100)}%${Math.abs(drift) > 0.1 ? ', dus laat je telefoon afkoelen en meet nog eens' : ''}.`;
+  sub.textContent = `${f1(total(base))} → ${f1(total(to))} ms gemiddeld. Verloop tijdens de meting: ${Math.round(drift * 100)}%${Math.abs(drift) > 0.1 ? ', dus laat je telefoon afkoelen en meet nog eens' : ''}.${bad.length ? ` ${bad.length} gestoorde ${bad.length > 1 ? 'rondes zijn' : 'ronde is'} overgedaan en telt niet mee.` : ''}`;
   const t = el('table'), head = el('tr'); head.append(el('th', '', 'ms per beeld'), ...ids.map((i) => el('th', '', CONFIGS[i].name))); t.append(head);
   SPOTS.forEach((p, k) => { const tr = el('tr'); tr.append(el('td', '', p.name), ...ids.map((i) => el('td', '', f1(mean(i, k))))); t.append(tr); });
   const routes = (id: CfgId) => runs.filter((r) => r.cfg === id && r.route).map((r) => r.route!);
-  if (kind === 'quick' || kind === 'room') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95]] as const) {
+  if (kind === 'quick' || kind === 'room' || kind === 'hall') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95]] as const) {
     const tr = el('tr'); tr.append(el('td', '', n), ...ids.map((i) => el('td', '', f1(routes(i).reduce((a, r) => a + g(r), 0) / routes(i).length)))); t.append(tr);
   }
   table.replaceChildren(t);

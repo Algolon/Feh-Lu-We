@@ -110,6 +110,8 @@ export class World {
   readonly syncers: (() => void)[] = [];
   readonly lamps: LampSource[] = [];
   readonly checkpoints: Checkpoint[] = [];
+  /** VIS-05B: a place that was rebuilt says where somebody goes on who saved the game there. Asked only when the saved place is no longer one to stand on. */
+  relocate: ((p: { x: number; y: number; z: number }) => { x: number; y: number; z: number } | null) | null = null;
   readonly patches = new LightPatches();
   readonly ownMaterials: THREE.Material[] = [];
   readonly ownTextures: THREE.Texture[] = [];

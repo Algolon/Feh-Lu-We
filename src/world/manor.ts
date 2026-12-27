@@ -31,6 +31,8 @@ import { buildHearth } from './hearth';
 import { registerArt, registerSlab, artFootprint } from './openings';
 import { ART, SLICE, VE } from '../core/artflags';
 import { buildHallJoinery } from './hallJoinery';
+import { STUDY } from '../core/study';
+import { HALL } from './hallPlan';
 import { sliceHall, sliceLibraryTable, sliceUpstairs } from '../slice/world';
 import { livingRoomV2 } from './livingSample';
 import { ContactShadows } from './artkit';
@@ -335,11 +337,14 @@ function portalThresholdOak(w: World): THREE.Material {
 function interiorStructure(w: World, g: GameApi, c: Ctx) {
   const k = c.k;
   // ---------------------------------------------------------------- ground floor surfaces
+  const H = STUDY.hall; // VIS-05B, review build only: the definitive hall lays its own flags (studio/hall.ts)
+  if (!H) {
   floor(c, 85, 95, 80.4, 98, GF, k.M.tile, '#efe4cc', 0.2, false, 1.6); // vestibule + hall
   // ENT-R02: a seamless ground surface linking the new front door, vestibule and main hall.
   floor(c, ENTRANCE_R02.x0, ENTRANCE_R02.x1, ENTRANCE_R02.faceZ, ENTRANCE_R02.joinZ, GF,
     k.M.tile, '#efe4cc', 0.2, false, 1.6);
   floor(c, 85, 92, 98, 104, GF, k.M.tile, '#e8dcc0', 0.2, false, 1.6); // back lobby
+  }
   floor(c, 92, 95, 98, 99.6, GF, k.M.wood, '#7a5232', 0.2, false, 1.2); // basement stair landing
   floor(c, 85, 95, 104.8, 109.6, GF, k.M.wood, '#9a6a3e', 0.2, false, 2.2); // billiard
   floor(c, 85, 92, 104, 104.8, GF, k.M.wood, '#9a6a3e', 0.2, false, 2.2);
@@ -401,10 +406,11 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   // finish blocks that protrude into the entry/gallery or cover the swallows.
   // ---------------------------------------------------------------- ground-floor partitions
   const P = { t: 0.16, mat: k.M.plaster, color: '#f3e9d4', uv: 2.4 };
-  wall(c, 'z', 85, 80.4, 94, GF, CEIL, { ...P, openings: [{ at: 88.5, w: 3.0, h: 2.6 }] }); // living | hall
-  wall(c, 'z', 95, 80.4, 92, GF, CEIL, { ...P, openings: [{ at: 85.2, w: 1.9, h: 2.6 }] }); // hall | dining (south of the stair foot)
-  wall(c, 'x', 84, 85, 95, GF, CEIL, { ...P, frameColor: '#302b29', frameStyle: 'slim-metal', openings: [{ at: 90, w: 2.4, h: 2.7 }] }); // ENT-GLASS-R01: enclosed foyer, wider steel-framed double glass doors to the hall
-  wall(c, 'x', 98, 85, 92, GF, CEIL, { ...P, openings: [{ at: 88.5, w: 4.2, h: 2.7 }] }); // hall | lobby
+  const own = (omit: 1 | -1 | 0) => (H ? { trim: { omit }, frameColor: H.wood } : {}); // VIS-05B: on the hall's side the definitive hall brings its own joinery
+  wall(c, 'z', 85, 80.4, 94, GF, CEIL, { ...P, ...own(1), openings: [{ at: 88.5, w: 3.0, h: 2.6 }] }); // living | hall
+  wall(c, 'z', 95, 80.4, 92, GF, CEIL, { ...P, ...own(-1), openings: [{ at: 85.2, w: 1.9, h: 2.6 }] }); // hall | dining (south of the stair foot)
+  if (!H) wall(c, 'x', 84, 85, 95, GF, CEIL, { ...P, frameColor: '#302b29', frameStyle: 'slim-metal', openings: [{ at: 90, w: 2.4, h: 2.7 }] }); // ENT-GLASS-R01: enclosed foyer, wider steel-framed double glass doors to the hall
+  wall(c, 'x', 98, 85, 92, GF, CEIL, { ...P, ...own(-1), openings: [{ at: 88.5, w: 4.2, h: 2.7 }] }); // hall | lobby
   wall(c, 'z', 85, 94, 109.6, GF, CEIL, { ...P, openings: [{ at: 101, w: 1.0, h: 2.3 }] }); // library | lobby/billiard
   wall(c, 'x', 94, 72.4, 85, GF, CEIL, { ...P, openings: [{ at: 79, w: 1.6, h: 2.4 }] }); // living | library
   wall(c, 'x', 104, 85, 92, GF, CEIL, { ...P, openings: [{ at: 86.5, w: 0.9, h: 2.25 }, { at: 90, w: 1.0, h: 2.3 }] }); // lobby | guest WC, billiard
@@ -413,12 +419,12 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   // PORTAL-R01: a walkable hal → keuken shortcut just north of the main stair (stair ends at Z95.5).
   // Keep the full-height structural wall below the kitchen floor so the basement enclosure remains sealed.
   wall(c, 'z', 95, 92, 109.6, BF, GF, { ...P, trim: false });
-  wall(c, 'z', 95, 92, 109.6, GF, CEIL, { ...P, openings: [{ at: 96.55, w: 1.65, h: 2.45 }] }); // hal | kitchen portal; basement enclosure beyond Z98 untouched
+  wall(c, 'z', 95, 92, 109.6, GF, CEIL, { ...P, ...own(-1), openings: [{ at: 96.55, w: 1.65, h: 2.45 }] }); // hal | kitchen portal; basement enclosure beyond Z98 untouched
   // PORTAL-R01-R02: wall() already makes the full-height oak architrave legs.
   // The previous extra posts used box()'s base-height argument as if it were a centre height
   // (GF + 1.21, height 2.42), which made them extend above the doorway lintel.
   // Keep only the shallow head casing: no stray upright strips above the frame.
-  box(c.b, k.M.wood, '#705036', 95, GF + 2.47, 96.55, 0.21, 0.095, 1.79, { chunk: c.chunk });
+  box(c.b, k.M.wood, H?.wood ?? '#705036', 95, GF + 2.47, 96.55, 0.21, 0.095, 1.79, { chunk: c.chunk });
   // PORTAL-R01-R04: one seamless 19 mm oak threshold, matched to the frame's TRIM.oak.
   // Only 28 cm deep: spans the 16 cm wall and overhangs its faces by 6 cm each.
   // Decorative only: no change to collision, floor heights, portal or route.
@@ -429,7 +435,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   // basement stairwell enclosure (west side has the sealed door; walls run down to the basement floor)
   wall(c, 'z', 92, 98, 104.8, GF, CEIL, { ...P, openings: [{ at: 98.9, w: 1.0, h: 2.3 }] });
   wall(c, 'z', 92, 98, 104.8, BF, GF, P);
-  wall(c, 'x', 98, 92, 95, BF, CEIL, P);
+  wall(c, 'x', 98, 92, 95, BF, CEIL, { ...P, ...own(-1) });
   wall(c, 'x', 104.8, 92, 95, GF, CEIL, P);
   // service wing partitions
   wall(c, 'x', 101, 108, 115.6, GF, CEIL + 0.4, { ...P, openings: [{ at: 112, w: 1.0, h: 2.3 }] }); // workshop | corridor
@@ -440,10 +446,10 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
 
   // ---------------------------------------------------------------- upstairs partitions
   const U = { t: 0.16, mat: k.M.plaster, color: '#efe2c8', uv: 2.4 };
-  wall(c, 'z', 85, 80.4, 109.6, CEIL, UCEIL, { ...U, openings: [{ at: 82.2, w: 0.95, h: 2.3 }, { at: 90.2, w: 0.95, h: 2.3 }, { at: 100, w: 1.0, h: 2.3 }] });
+  wall(c, 'z', 85, 80.4, 109.6, CEIL, UCEIL, { ...U, ...(H ? { trim: { omit: 1 as const }, frameColor: H.wood } : {}), openings: [{ at: 82.2, w: 0.95, h: 2.3 }, { at: 90.2, w: 0.95, h: 2.3 }, { at: 100, w: 1.0, h: 2.3 }] });
   wall(c, 'x', 86.8, 72.4, 85, CEIL, UCEIL, U); // reis | sterren
   wall(c, 'x', 94, 72.4, 85, CEIL, UCEIL, U); // sterren | library volume
-  wall(c, 'z', 95, 80.4, 109.6, CEIL, UCEIL, { ...U, openings: [{ at: 97.3, w: 2.0, h: 2.5 }, { at: 107.6, w: 1.2, h: 2.4 }] }); // hall/landing | east; rearNook | rearNookEast
+  wall(c, 'z', 95, 80.4, 109.6, CEIL, UCEIL, { ...U, ...(H ? { trim: { omit: -1 as const }, frameColor: H.wood } : {}), openings: [{ at: 97.3, w: 2.0, h: 2.5 }, { at: 107.6, w: 1.2, h: 2.4 }] }); // hall/landing | east; rearNook | rearNookEast
   wall(c, 'x', 96, 95, 107.6, CEIL, UCEIL, { ...U, openings: [{ at: 98.2, w: 0.95, h: 2.3 }, { at: 104.5, w: 0.95, h: 2.3 }] });
   wall(c, 'z', 101.3, 80.4, 96, CEIL, UCEIL, U); // study | botanic
   wall(c, 'x', 98.6, 95, 107.6, CEIL, UCEIL, { ...U, openings: [{ at: 97, w: 1.2, h: 2.3 }, { at: 101, w: 0.95, h: 2.3 }] }); // ucorr | attic stair, north guest room
@@ -452,9 +458,11 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   wall(c, 'z', 99, 98.6, 109.6, CEIL, UCEIL, { ...U, openings: [{ at: 108, w: 1.0, h: 2.2 }] }); // attic stair + rear nook east | guest room, linen
   wall(c, 'x', 106.6, 99, 107.6, CEIL, UCEIL, U); // north guest room | linen
   wall(c, 'x', 105.6, 95, 99, CEIL, UCEIL, { ...U, openings: [{ at: 97, w: 1.0, h: 2.2 }] }); // attic stair | rear nook east
+  if (H) H.structure(w, g, c); else { // VIS-05B: with the definitive hall this stair, its railings and the gallery's are never made
   railing(c, 'z', 86.8, 84, 95.5, UF);
   railing(c, 'x', 84, 86.8, 95, UF);
   railing(c, 'x', 95.5, 86.8, 93, UF);
+  }
   // LIB-STAIR-R02: upper gallery opening matches the enlarged oak transfer deck
   // precisely; there is no hidden railing collider across the stair exit.
   // R06: two redundant south-end newels overlapped the spiral/gallery join.
@@ -463,12 +471,14 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   railing(c, 'z', 83.2, 105.99, 107.8, UF, '#4a2f1a');
   railing(c, 'x', 107.8, 72.4, 83.2, UF, '#4a2f1a');
   // grand stair along the hall's east wall, with a sloped handrail on its open side
+  if (!H) {
   stairsZ(c, 93.05, 94.92, 86.5, 95.5, GF, UF);
   balustrade(c, 'z', 93.12, 86.6, 95.5, GF + 0.02, UF, '#5e3b1f', 0.95, 0.24); // turned balusters, rounded handrail
   newel(c, 93.12, GF, 86.35, '#4a2f1a', 1.3); // a heavier newel at the foot
   // DEV-02: the open side of the flight has a real railing collider over its full height (DEV-01 review: you could
   // step off the stair into the hall). Outside the flight's width, so walking ON the stair is never touched.
   c.col.addBox(92.97, 93.12, 86.5, 95.5, GF, UF + 1.1, { tag: 'railing.S01' });
+  }
   // basement stair (descends north from the sealed door)
   stairsZ(c, 92.08, 94.92, 104.8, 99.6, BF, GF, '#6b4a2a', undefined, { mass: '#cbbd9f', runner: false });
 
@@ -480,6 +490,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
     id: 'door.entranceHall', x: 88.8, z: 84, dir: 'x+', width: 1.2, height: 2.7,
     y0: GF, swing: -1, thickness: 0.054, style: 'foyer-glass',
     pair: { x: 91.2, z: 84, dir: 'x-', swing: 1 },
+    ...(H ? { leaf: H.leaf, open: HALL.passage.open, height: HALL.passage.leafH } : {}), // same id, hinges, width and saved state
   });
   makeDoor(w, g, { id: 'door.library', x: 85, z: 100.5, dir: 'z+', width: 1.0, height: 2.25, y0: GF, swing: -1, color: '#5a3520' });
   makeDoor(w, g, { id: 'door.billiard', x: 89.5, z: 104, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: 1 }); // v0.2: moved east for the WC (same id/state)
@@ -567,6 +578,8 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
   c.chunk = 'mHall'; // furnishings are batched per area so whole areas can be hidden (see estate.ts regions)
   // ---------------------------------------------------------------- vestibule
   // DEV-04B: a coir mat inside the door instead of a second carpet (the hall rug is the zone's rug)
+  const H = STUDY.hall; if (H) H.room(w, g, c); // VIS-05B, review build only: the pieces in the branches below have their successors there
+  if (!H) {
   rug(c, 90, 81.6, GF + 0.01, 1.6, 1.0, 0, '#d8c49a', 'field');
   plant(c, 85.7, 80.9, GF, 1.2, '#c9d6e8');
   plant(c, 94.3, 80.9, GF, 1.2, '#c9d6e8');
@@ -575,10 +588,13 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
   slatBench(c, 86.0, 82.6, GF, Math.PI / 2, 1.4, '#6b4426');
   coatRail(c, 94.9, 82.1, GF + 1.75, -Math.PI / 2, 1.3, ['#3f5a35', '#7a3a2a']);
   staticSconce(c, w, 85.12, 2.2, 83.2, Math.PI / 2, 2.5, 5);
+  }
   // ---------------------------------------------------------------- entrance hall (double height)
+  if (!H) {
   if (VE.joinery) buildHallJoinery(c);
   rug(c, 90, 90, GF + 0.01, 3.4, 6.5, 0, '#f2e8dc', 'runner');
   plant(c, 91.6, 96.8, GF, 1.1);
+  }
   // DEV-04A: this landscape hung IN the Sterrenkamer doorway on the gallery wall (it floated in the opening when the door
   // opened); it now hangs on the free gallery wall between the Reiskamer and Sterrenkamer doors (wall-art contract)
   // DEV-04D D1-R: an upper-gallery picture: centred in the walkway bay between the gallery corner (z 84) and the Sterrenkamer
@@ -589,7 +605,7 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
   // DEV-04B-R: a large framed painting above the stair — the manor across the lake at dusk (original, procedural) in a
   // gilt moulded frame. It replaces the woven hanging, which was a floor-rug mesh and stood out of the wall as a ledge
   // under an empty rod. Same wall, same centre; registered with its full frame for the DEV-04A wall-art contract.
-  { const PX = 94.9, PY = 4.65, PZ = 89.35, PW = 2.0, PH = 1.4, FW = 0.1, yaw = -Math.PI / 2;
+  { const PX = H ? 85.1 : 94.9, PY = H ? UF + 1.62 : 4.65, PZ = H ? 97.35 : 89.35, PW = 2.0, PH = 1.4, FW = 0.1, yaw = H ? Math.PI / 2 : -Math.PI / 2; // VIS-05B: at the head of the new stair
     canvasPanel(w, PX, PY, PZ, yaw, PW, PH, drawManorLandscape, 640, null);
     registerArt(artFootprint(`painting@${PX.toFixed(2)},${PZ.toFixed(2)}`, PX, PY, PZ, yaw, PW + 2 * FW + 0.04, PH + 2 * FW + 0.04));
     const M2 = artMats(), a2 = new Asm(c.b, c.chunk, PX, PY, PZ, yaw).begin('hallPainting');
@@ -603,17 +619,19 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
     a2.end({ ground: false }); }
   const ch = chandelier(w, 89.9, UCEIL, 90, 0.9, 1.8, c.chunk); // DEV-04C: owned by the hall batch (mHall)
   const sw = compound((b) => box(b, k.M.paint, '#c9a44c', 0, 0, 0, 0.12, 0.18, 0.03));
-  place(sw, 91.5, 1.35, 84.1, 0);
+  place(sw, H ? HALL.switchX : 91.5, 1.35, 84.1, 0);
   w.scene.add(sw);
   makeLamp(w, g, { id: 'lamp.hallChandelier', obj: sw, glow: ch.glow, light: ch.light, flames: ch.flames, name: 'kroonluchter', defaultOn: true, intensity: 9, distance: 13, hit: [0.4, 0.4, 0.3], hitOffset: [0, 0.05, 0], patch: { y: GF + 0.03, r: 2.8 } });
+  if (!H) {
   staticSconce(c, w, 94.88, 2.25, 88.2, -Math.PI / 2, 3, 6);
   staticSconce(c, w, 85.12, 2.2, 95.6, Math.PI / 2, 3, 6);
+  }
   // console (ladekast) with the dial drawer — the first lock
   const cx = 85.32, cz = 85.5;
   // DEV-04B: a commode with the dial drawer in its frame (sides, back, dust board, rails and stiles round the drawer,
   // panelled doors below, a moulded top). The DEV-03 console was one solid box whose front face lay in the drawer
   // front's plane (they z-fought); the drawer itself (hall.drawer) is unchanged.
-  { const M2 = artMats(), a2 = new Asm(c.b, c.chunk, cx, GF, cz, Math.PI / 2).begin('hallCommode'), wd = '#6b4426', dk = joinery.darker(wd, 0.8), front = 0.21;
+  { const M2 = artMats(), a2 = new Asm(c.b, c.chunk, cx, GF, cz, Math.PI / 2).begin('hallCommode'), wd = H?.wood ?? '#6b4426', dk = joinery.darker(wd, 0.8), front = 0.21;
     for (const s2 of [-1, 1]) a2.add(M2.timber, wd, joinery.bx(0.04, 0.84, 0.46), s2 * 0.63, 0.42, -0.02);
     a2.add(M2.timber, dk, joinery.bx(1.22, 0.84, 0.02), 0, 0.42, -0.24);
     a2.add(M2.timber, dk, joinery.bx(1.22, 0.08, 0.44), 0, 0.04, -0.02);
@@ -621,7 +639,7 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
     a2.add(M2.timber, wd, joinery.bx(1.22, 0.06, 0.03), 0, 0.795, front - 0.015); // rail over the drawer
     for (const s2 of [-1, 1]) a2.add(M2.timber, wd, joinery.bx(0.11, 0.21, 0.03), s2 * 0.555, 0.66, front - 0.015); // stiles beside it
     for (const s2 of [-1, 1]) { a2.add(M2.timber, joinery.darker(wd, 1.1), joinery.sb(0.59, 0.4, 0.02, 0.006), s2 * 0.305, 0.31, front - 0.02); a2.add(M2.brass, '#c9a44c', joinery.cg('pullKnob', () => new THREE.SphereGeometry(0.014, 8, 6)), s2 * 0.05, 0.36, front - 0.004); }
-    a2.add(M2.timber, '#5a3a22', joinery.sb(1.4, 0.05, 0.52, 0.012), 0, 0.865, 0.01);
+    a2.add(M2.timber, H ? joinery.darker(wd, 0.9) : '#5a3a22', joinery.sb(1.4, 0.05, 0.52, 0.012), 0, 0.865, 0.01);
     a2.end(); }
   w.col.addBox(85.08, 85.6, cz - 0.7, cz + 0.7, 0, GF + 0.9);
   const hallDrawer = makeDrawer(w, g, {

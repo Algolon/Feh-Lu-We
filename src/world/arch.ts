@@ -51,7 +51,7 @@ export interface WallOpts {
   winStyle?: WinStyle;
   /** DEV-03: interior trim (skirting at the floor, a small cornice at the ceiling) on the interior face(s). Default on
    * for partitions (no exterior) and skinned walls; `false` for sheds, screens and other rough walls. */
-  trim?: boolean | { skirting?: THREE.ColorRepresentation; cornice?: boolean };
+  trim?: boolean | { skirting?: THREE.ColorRepresentation; cornice?: boolean; /** VIS-05B: this side brings its own joinery */ omit?: 1 | -1 | 0 };
   /** DEV-04A: a sloped top (e.g. a partition under a roof): the wall's top at position `a` along it, piecewise linear
    * between `kinks` (the profile's break points). Pieces that reach the wall top follow it; y1 is ignored for them. */
   top?: (a: number) => number;
@@ -158,6 +158,7 @@ export function wall(c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: number,
     const ext = o.exterior ?? 0;
     const faces: (1 | -1)[] = ext ? [(-ext) as 1 | -1] : [1, -1];
     for (const sd of faces) {
+      if (tc.omit === sd || tc.omit === 0) continue;
       const ff = f + sd * (t / 2 + (o.skin ? 0.022 : 0));
       let c0 = lo;
       const runs: [number, number][] = [];

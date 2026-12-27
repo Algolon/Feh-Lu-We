@@ -4,6 +4,7 @@
 //   FLW_METAL  metal has no colour of its own: it shows its surroundings, bent
 //   FLW_GLAZE  glazed ceramics: a clear skin over a coloured body
 //   FLW_ENV    the surroundings are a picture taken once from the room itself (probe.ts), bent to the room's walls
+//   FLW_WORN   stone that is walked on: matt from above, a little of the room at a low angle (VIS-05C)
 //   FLW_STONEH the map's alpha is a height: tooled faces and joints
 //   FLW_FABRIC the map is the sheet of soft materials (fabric.ts): per layer its own relief, sheen, polish and drift of colour
 import * as THREE from 'three';
@@ -93,6 +94,12 @@ vec4 flwEnvSee(vec3 p, vec3 r, float lod) { // w = 1 inside the room
 #endif
 ` + C.lights_pars_begin;
   C.aomap_fragment += `
+#ifdef FLW_WORN
+{ // honed by feet: at a low angle the room lies on it, faintly and without an outline
+  float w5 = pow(1.0 - saturate(dot(geometryViewDir, normal)), 5.0);
+  reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.05)) * w5 * 0.12;
+}
+#endif
 #if defined(FLW_WOOD) || defined(FLW_CLOTH) || defined(FLW_METAL) || defined(FLW_GLAZE) || defined(FLW_FABRIC)
 {
   float nv = saturate(dot(geometryViewDir, normal)), f5 = pow(1.0 - nv, 4.0);
