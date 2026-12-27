@@ -84,6 +84,7 @@ const box = el('div', 'rv-box'); box.append(msg, sub, table, acts); cover.append
 const say = (t: string, small = '') => { cover.hidden = false; msg.textContent = t; sub.textContent = small; table.replaceChildren(); acts.replaceChildren(btn('Sluiten', () => { cover.hidden = true; resume(game); })); };
 function btn(t: string, f: () => void) { const b = el('button', '', t); b.type = 'button'; b.onclick = f; return b; }
 
+const HALL_SPOT = { name: 'Hal, net binnen', at: [90, 84.9, 0.15] as [number, number, number], look: [90, 2.0, 97] as [number, number, number] };
 const kinds: Partial<Record<CfgId, HTMLButtonElement>> = {};
 const boxes: Record<'field' | 'relief' | 'sheen' | 'joinery', HTMLInputElement> = {} as never;
 let current: Cfg = { ...CONFIGS[memo.cfg] };
@@ -102,6 +103,9 @@ function mount() {
   { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E, E+ en E+ Assets)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
+  // VIS-05: sketches to look at, laid over the house you stand in. Built anew every time, since a sketch cuts the old stair away for good.
+  const hall = el('div', 'rv-row'); for (const [t, d] of [['Hal nu', null], ['I. Het voorhuis', 'I'], ['II. De trap als gastheer', 'II'], ['III. De lichte hal', 'III'], ['Voorstel (I + II)', 'V']] as const) hall.append(btn(t, () => { if (busy) return; const was = { ...SAVE }; if (d) SAVE.walls = SAVE.memory = false; /* a sketch cuts into plain shapes, and the list of what walls hide is made for the house as it is */
+    void change({ ...current }).then(() => { Object.assign(SAVE, was); if (!cover.hidden) return; if (d) hallStudy(game.world!.scene, d); goTo(game, HALL_SPOT); log.reset(); }); }));
   const light = el('div', 'rv-row'); for (const [t, v] of [['Dag', 0], ['Gouden uur', 1 / 3], ['Schemering', 2 / 3], ['Avond', 1]] as const) light.append(btn(t, () => { dusk(game, v); draw(game); log.reset(); }));
   const reload = (f: () => void) => () => { f(); memo.pose = game.player.pose(); remember(); location.reload(); };
   const sharp = el('div', 'rv-row'); sharp.append(btn(memo.aa ?? memo.quality === 'high' ? 'Randen verzachten: aan' : 'Randen verzachten: uit', reload(() => { memo.aa = !(memo.aa ?? memo.quality === 'high'); })));
@@ -110,7 +114,7 @@ function mount() {
   const tests = el('div', 'rv-row');
   tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, E, E+ en E+ Assets', () => void run('room')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
-  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
+  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Schetsen voor de hal (alleen kijken: de nieuwe trap kun je nog niet op)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
   panel.append(top, body); app.append(panel, cover); label(); setInterval(paint, 1000);
 }
