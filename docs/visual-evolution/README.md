@@ -7,6 +7,8 @@ Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen 
 
 **VIS-03, eigen gezicht:** [audit](VIS-03A-audit.md) · [Art Direction Guide](VIS-03B-art-direction-guide.md) · [woonkamer E](VIS-03C-woonkamer-e.md) · [productie en prestaties](VIS-03D-productie.md) · [bewijs en oordeel](VIS-03E-oordeel.md) · [identiteit en E+](VIS-03F-identiteit-en-verfijning.md) · [technische consolidatie](VIS-03G-technische-consolidatie.md) · [inventaris van E+](VIS-03G-assets.md)
 
+**VIS-04, materiaal en onderdelen:** [E+ Assets](VIS-04A-assets.md) · [techniek en voorstellen](VIS-04A-techniek.md)
+
 ## 1. Diagnose
 
 | | |

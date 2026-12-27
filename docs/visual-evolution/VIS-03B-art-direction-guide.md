@@ -97,6 +97,13 @@ Zo blijven kamers familie zonder dat ze op elkaar lijken. **Dit is een voorstel,
 
 **Ouderdom** zit op vier plekken: looproute, handgreep, onderkant en vuur. Nergens anders. Geen krassen voor de sier.
 
+**Aanvulling uit VIS-04A (voorstel, nog niet door jou vastgesteld):**
+
+- Zacht materiaal reageert op wat eronder ligt: een kussen zakt in, een deken hangt. Twee dezelfde kussens naast elkaar kan niet.
+- Een stof herken je op afstand aan kleurverloop, glans en vorm. Draad en nerf zijn er voor wie dichterbij komt dan een meter.
+- Een plant heeft een soort, een leeftijd en een lichtkant.
+- Laat staan wat al klopt. Keramiek, messing en tafels kregen in VIS-04A niets nieuws.
+
 ## 7. Licht per dagfase
 
 | Fase | Hoofdlicht | Kleur | Lampen en vuur | Gevoel |
