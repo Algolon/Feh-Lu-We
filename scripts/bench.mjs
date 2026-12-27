@@ -1,5 +1,5 @@
 // VIS-04B: THE measurement. One script, one set of places, one way of counting, for every version and every coming room.
-//   node scripts/bench.mjs CONFIG[,CONFIG…] [low|high] [parts=binnen,buiten,loop,looptuin,huis] [out.json]      REVIEW_URL, PAGES=4, LATE=1 (rooms from a file)
+//   node scripts/bench.mjs CONFIG[,CONFIG…] [low|high] [parts=binnen,buiten,loop,looptuin,huis] [out.json]      REVIEW_URL, PAGES=4, LATE=1 (rooms from a file), STAIR=nu|A|B|C|C2 (VIS-05A: a stair study; measured without the walls list, so compare with STAIR=nu)
 //   npx vite build -c vite.review.config.ts --outDir dist-review && npx vite preview --outDir dist-review --port 4500 --strictPort
 // How it counts (the reason two reports once gave 124 and 149 draw calls for the same room, see docs/visual-evolution/VIS-04B-benchmark.md):
 //   · places, doors and walks come from scripts/bench/places.mjs and nowhere else
@@ -31,8 +31,8 @@ function ledger() {
 }
 
 /** In the page: one job, one share of it. */
-async function job({ cfg, kind, part, parts, places, round, doors, way, late }) {
-  const B = window.__bench, g = window.__game; B.LATE.on = late; await B.apply({ ...B.CONFIGS[cfg] }); const w = g.world, R = g.renderer, P = g.player; g.running = false;
+async function job({ cfg, kind, part, parts, places, round, doors, way, late, stair }) {
+  const B = window.__bench, g = window.__game; B.LATE.on = late; if (stair) B.SAVE.walls = B.SAVE.memory = false; await B.apply({ ...B.CONFIGS[cfg] }); if (stair && stair !== 'nu') B.stair(stair); const w = g.world, R = g.renderer, P = g.player; g.running = false;
   const ids = [...w.byId.keys()].filter((k) => k.startsWith('door.')); for (const k of ids) { g.state.open[k] = false; if (!g.state.unlocked.includes('lock.' + k)) g.state.unlocked.push('lock.' + k); }
   const settle = (n) => { for (let i = 0; i < n; i++) g.tick(0.12); }, draw = () => { R.setRenderTarget(null); R.info.reset(); R.render(w.scene, g.camera); return [R.info.render.triangles, R.info.render.calls]; }; g.changed(); settle(12);
   const out = [];
@@ -63,7 +63,7 @@ const res = {}, wait = [...list].sort((a, z) => (z.kind.startsWith('loop') ? 1 :
 await Promise.all(Array.from({ length: PAGES }, async () => { for (let j; (j = wait.shift()); ) {
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }); let bytes = 0; p.on('pageerror', (e) => { console.log('ERR', j.cfg, j.kind, e.message); process.exitCode = 1; }); p.on('response', async (r) => { bytes += Number(r.headers()['content-length'] ?? 0); });
   await p.addInitScript(ledger); await p.goto(`${URL_}?q=${q}&dpr=1`); await p.waitForFunction(() => window.__bench, null, { timeout: 90000 }); await p.evaluate(() => window.__game.start(false));
-  const o = await p.evaluate(job, { ...j, places: [...fixed(), ...chance(4)], round: OUTDOORS, doors: DOORS, way: j.kind === 'looptuin' ? WALK_OUT : WALK, late });
+  const o = await p.evaluate(job, { ...j, places: [...fixed(), ...chance(4)], round: OUTDOORS, doors: DOORS, way: j.kind === 'looptuin' ? WALK_OUT : WALK, late, stair: process.env.STAIR });
   if (j.kind === 'huis') { const c = await p.context().newCDPSession(p); await c.send('HeapProfiler.collectGarbage'); const h = await c.send('Runtime.getHeapUsage'); Object.assign(o[0], { heap: h.usedSize, buffers: h.backingStorageSize, fetched: bytes }); }
   ((res[j.cfg] ??= {})[j.kind] ??= []).push(...o); await p.close(); } })); await b.close();
 

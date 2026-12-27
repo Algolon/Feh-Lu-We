@@ -1,6 +1,8 @@
 // VIS-01B — entry of the review build (vite.review.config.ts). Not part of the production bundle.
 // The panel only reads frame times that the browser hands out anyway; it repaints once per second and only when open.
 import { hallStudy, type Direction } from './hallStudy';
+import { stairStudy } from './stairStudy';
+import * as STAIRS from './stairPlans';
 import { PLACED } from '../studio/heerdPlus';
 import * as THREE from 'three';
 import '../ui/style.css';
@@ -44,7 +46,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { BUILD, SPOTS: [...SPOTS, ...ROOM_SPOTS], hall: (d: Direction) => hallStudy(game.world!.scene, d), PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { BUILD, SPOTS: [...SPOTS, ...ROOM_SPOTS], hall: (d: Direction) => hallStudy(game.world!.scene, d), STAIRS, stair: (d: STAIRS.StairId) => stairStudy(game.world!.scene, game.world!.col, d), PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -85,6 +87,7 @@ const say = (t: string, small = '') => { cover.hidden = false; msg.textContent =
 function btn(t: string, f: () => void) { const b = el('button', '', t); b.type = 'button'; b.onclick = f; return b; }
 
 const HALL_SPOT = { name: 'Hal, net binnen', at: [90, 84.9, 0.15] as [number, number, number], look: [90, 2.0, 97] as [number, number, number] };
+const STAIR_SPOT: (typeof SPOTS)[number] = { name: 'Trap', at: [90, 85.2, 0.15], look: [91.2, 1.95, 94] };
 const kinds: Partial<Record<CfgId, HTMLButtonElement>> = {};
 const boxes: Record<'field' | 'relief' | 'sheen' | 'joinery', HTMLInputElement> = {} as never;
 let current: Cfg = { ...CONFIGS[memo.cfg] };
@@ -106,6 +109,9 @@ function mount() {
   // VIS-05: sketches to look at, laid over the house you stand in. Built anew every time, since a sketch cuts the old stair away for good.
   const hall = el('div', 'rv-row'); for (const [t, d] of [['Hal nu', null], ['I. Het voorhuis', 'I'], ['II. De trap als gastheer', 'II'], ['III. De lichte hal', 'III'], ['Voorstel (I + II)', 'V']] as const) hall.append(btn(t, () => { if (busy) return; const was = { ...SAVE }; if (d) SAVE.walls = SAVE.memory = false; /* a sketch cuts into plain shapes, and the list of what walls hide is made for the house as it is */
     void change({ ...current }).then(() => { Object.assign(SAVE, was); if (!cover.hidden) return; if (d) hallStudy(game.world!.scene, d); goTo(game, HALL_SPOT); log.reset(); }); }));
+  // VIS-05A: the same, for the three stairs; these can be walked on
+  const steps = el('div', 'rv-row'); for (const [t, d] of [['Trap nu', null], ['A. Behoudend', 'A'], ['B. Representatief', 'B'], ['C. Landhuis', 'C'], ['C2. Kwart onderaan', 'C2']] as const) steps.append(btn(t, () => { if (busy) return; const was = { ...SAVE }; if (d) SAVE.walls = SAVE.memory = false;
+    void change({ ...current }).then(() => { Object.assign(SAVE, was); if (!cover.hidden) return; if (d) stairStudy(game.world!.scene, game.world!.col, d); goTo(game, STAIR_SPOT); log.reset(); }); }));
   const light = el('div', 'rv-row'); for (const [t, v] of [['Dag', 0], ['Gouden uur', 1 / 3], ['Schemering', 2 / 3], ['Avond', 1]] as const) light.append(btn(t, () => { dusk(game, v); draw(game); log.reset(); }));
   const reload = (f: () => void) => () => { f(); memo.pose = game.player.pose(); remember(); location.reload(); };
   const sharp = el('div', 'rv-row'); sharp.append(btn(memo.aa ?? memo.quality === 'high' ? 'Randen verzachten: aan' : 'Randen verzachten: uit', reload(() => { memo.aa = !(memo.aa ?? memo.quality === 'high'); })));
@@ -114,7 +120,7 @@ function mount() {
   const tests = el('div', 'rv-row');
   tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, E, E+ en E+ Assets', () => void run('room')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
-  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Schetsen voor de hal (alleen kijken: de nieuwe trap kun je nog niet op)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
+  const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Drie trappen (neutrale kleuren, je kunt erop lopen)'), steps, head('Oudere schetsen van de hal (alleen kijken)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
   panel.append(top, body); app.append(panel, cover); label(); setInterval(paint, 1000);
 }

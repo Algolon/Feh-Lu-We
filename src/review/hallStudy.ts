@@ -24,7 +24,7 @@ const each = (scene: THREE.Object3D, box: Box, f: (m: THREE.Mesh, tri: number, a
     const ix = m.geometry.index, n = (ix ? ix.count : P.count) / 3, keep: number[] = [], v = new THREE.Vector3(), c = new THREE.Vector3(); let cut = 0;
     for (let t = 0; t < n; t++) { c.set(0, 0, 0); const q = [0, 1, 2].map((k) => (ix ? ix.getX(t * 3 + k) : t * 3 + k)); for (const i of q) c.add(v.fromBufferAttribute(P, i)); c.divideScalar(3).applyMatrix4(m.matrixWorld);
       if (inside(box, c.x, c.y, -c.z) && f(m, t, [c.x, c.y, -c.z])) cut++; else keep.push(...q); }
-    if (cut) { m.geometry = m.geometry.clone(); m.geometry.setIndex(keep); m.geometry.setDrawRange(0, Infinity); if (!keep.length) m.visible = false; }
+    if (cut) { m.geometry = m.geometry.clone(); m.geometry.setIndex(keep); m.geometry.setDrawRange(0, Infinity); if (!keep.length) m.visible = false; (m.userData.detail as { levels: THREE.BufferGeometry[] } | undefined)?.levels.fill(m.geometry); /* or the simpler shape for a distance brings the old one back */ }
   });
 };
 /** Oak and stained wood by its colour: the study materials put other instances in place of the house's own. */
@@ -36,6 +36,10 @@ const tint = (scene: THREE.Object3D, box: Box, color: string, only: (x: number, 
   each(scene, box, (m, t, p) => { if (brown(m, t) && only(...p)) { let e = todo.find((x) => x[0] === m); if (!e) todo.push((e = [m, []])); e[1].push(t); } return false; });
   for (const [m, list] of todo) { const g = m.geometry = m.geometry.clone(), ix = g.index, C = new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position.count * 3 }, (_, i) => (g.attributes.color as THREE.BufferAttribute).getComponent(Math.floor(i / 3), i % 3)), 3); for (const t of list) for (let k = 0; k < 3; k++) C.setXYZ(ix ? ix.getX(t * 3 + k) : t * 3 + k, c.r, c.g, c.b); g.setAttribute('color', C); }
 };
+
+const cutStairOf = (scene: THREE.Object3D, notPlaster: (m: THREE.Mesh) => boolean) => { each(scene, [92.85, 94.8, GF + 0.002, UF + 1.5, 86.2, 95.45], notPlaster); each(scene, [94.8, 94.95, GF, UF + 0.6, 86.3, 95.5], (m, _t, [, y, z]) => notPlaster(m) && Math.abs(y - nosing(z)) < 0.42 && !(y > CEIL - 0.18 && y < UF + 0.08 && z < 94.4)); };
+/** VIS-05A: the old stair and the balustrade along the edge of the upper landing, for a study that makes both anew. */
+export const cutOldStair = (scene: THREE.Object3D) => { const own = (m: THREE.Mesh) => !same(m.material, K().plaster); cutStairOf(scene, own); each(scene, [86.7, 93.2, UF + 0.005, UF + 1.4, 95.3, 95.7], own); };
 
 export function hallStudy(scene: THREE.Object3D, dir: Direction) {
   const b = new Batcher(), c = { b, k: getKit(), chunk: 'study', col: { addBox() {}, addRamp() {}, addFloor() {}, addCircle() {} } } as unknown as Ctx, group = new THREE.Group(); group.name = 'hallStudy';
@@ -60,7 +64,7 @@ export function hallStudy(scene: THREE.Object3D, dir: Direction) {
     else { const s = 0.56, d = s * Math.SQRT2, x0 = 85.62, x1 = 94.38, z0 = 84.62, z1 = 97.38; for (const [a, e, f, g] of [[85, 95, 84, 84.6], [85, 95, 97.4, 98], [85, 85.6, 84.6, 97.4], [94.4, 95, 84.6, 97.4]]) for (let x = a; x < e - 0.01; x += (e - a) / Math.max(1, Math.round((e - a) / 0.9))) for (let z = f; z < g - 0.01; z += (g - f) / Math.max(1, Math.round((g - f) / 0.9))) slab(x, x + (e - a) / Math.max(1, Math.round((e - a) / 0.9)), z, z + (g - f) / Math.max(1, Math.round((g - f) / 0.9)), A[2]);
       for (let i = -20; i < 40; i++) for (let j = -20; j < 40; j++) { const cx = 90 + (i - j) * d / 2, cz = 91 + (i + j - 20) * d / 2; if (cx < x0 - d || cx > x1 + d || cz < z0 - d || cz > z1 + d) continue; const q = [[0, -d / 2], [d / 2, 0], [0, d / 2], [-d / 2, 0]].map(([x, z]) => new THREE.Vector2(Math.min(x1, Math.max(x0, cx + x * 0.985)), Math.min(z1, Math.max(z0, cz + z * 0.985)))); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.flatMap((p) => [p.x, GF + 0.005, -p.y]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.flatMap((p) => [p.x * 0.6, p.y * 0.6]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); b.add(M().paint, g, new THREE.Matrix4(), A[(i + j + 80) % 2], 'study', false, 0.05); } }
   };
-  const cutStair = () => { each(scene, [92.85, 94.8, GF + 0.002, UF + 1.5, 86.2, 95.45], notPlaster); each(scene, [94.8, 94.95, GF, UF + 0.6, 86.3, 95.5], (m, _t, [, y, z]) => notPlaster(m) && Math.abs(y - nosing(z)) < 0.42 && !(y > CEIL - 0.18 && y < UF + 0.08 && z < 94.4)); };
+  const cutStair = () => cutStairOf(scene, notPlaster);
   /** The stair with treads of a real house: 18 risers of 17.8 cm, treads of 29 cm, the foot towards the front door. */
   const stair = (col: string, runner: [string, string, string] | null, going: number, x0: number, start: number) => {
     const n = 18, rise = (UF - GF) / n, z1 = STAIR.z1, z0 = z1 - (n - 1) * going, X1 = 94.92, line = (z: number) => GF + rise + (z - z0) / going * rise;

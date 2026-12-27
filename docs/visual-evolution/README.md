@@ -11,7 +11,7 @@ Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen 
 
 **VIS-04B, werkwijze:** [gordijnen](VIS-04B-gordijnen.md) · [**productiehandleiding**](VIS-04B-productiehandleiding.md) · [benchmark](VIS-04B-benchmark.md) · [mobiel advies](VIS-04B-mobiel-advies.md) · [volgorde en risico's](VIS-04B-integratie-en-risicos.md)
 
-**VIS-05:** [vooronderzoek hal](VIS-05-vooronderzoek-hal.md)
+**VIS-05, hal en trap:** [vooronderzoek hal](VIS-05-vooronderzoek-hal.md) · [**drie trappen, review 1**](VIS-05A-ruimtelijke-compositie.md)
 
 ## 1. Diagnose
 
@@ -56,7 +56,7 @@ beeldpas en verschuift met de camera), lightmaps per vlak (vereist nieuwe UV's v
 ## 4. Bewijs
 
 Zelfde camera, kijkhoek, venster en tijd; echte WebGL-beelden uit het spel.
-[Hal](img/01-hal-low.jpg) · [Aankomst](img/02-aankomst-low.jpg) · [High](img/03-high-desktop-en-familie.jpg) ·
+[Hal](img/01-hal-low.jpg) · [Aankomst](img/02-aankomst-low.jpg) · [High](img/03-high-desktop-en-familie.jpg) 
 [Per onderdeel](img/07-per-onderdeel.jpg) · [Buiten de pilot](img/04-buiten-de-pilot.jpg) · [Avond](img/05-avond.jpg) · [Neutraal en clay](img/06-neutraal-en-clay.jpg)
 
 In de neutrale opname houdt de pilot zijn eigen binnenlicht; die vergelijking is daar dus niet volledig neutraal.
