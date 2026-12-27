@@ -28,7 +28,7 @@ const named = (called: string, P: Piece[]) => Object.assign(P, { called });
 
 export function furnish(w: World, _g: GameApi, c: Ctx) {
   sconce(c, w, 85.08, 2.2, 83.2, Math.PI / 2, 1.8, 5); sconce(c, w, E, 2.25, 88.2, -Math.PI / 2, 2.0, 6); sconce(c, w, 85.08, 2.2, 95.6, Math.PI / 2, 2.4, 6);
-  entry(c); carpets(c); wallTable(c); seasons(c);
+  porch(c); entry(c); carpets(c); wallTable(c); seasons(c);
   pot(c, 91.75, 97.2, 0.34, 0.2, '#6f7a5f', B.aspidistra(1.0, 4), 0.3);
 }
 
@@ -78,6 +78,12 @@ export function hallPlant(c: Ctx, x: number, z: number, y: number): boolean {
   else if (k) { at([...B.crock(0.27, 0.17, '#8f8a76'), B.soil(0.15, 0.215, 7)], 0); at(B.fern(0.9, 20 + k), 0.225); }
   else { at([...B.crock(0.34, 0.21, '#5f6d70'), B.soil(0.185, 0.285, 9)], 0); at(B.linden(0.98, 14), 0.295); }
   return true;
+}
+/** The lantern over the way in: the same tin one that stands under the wall table, hung on a rod, above every head and every door that swings here. */
+function porch(c: Ctx) {
+  const y = 2.42, k = 1.4, m = planMatrix(90, y, 81.2), P = H.lantern().map((q) => ({ ...q, g: q.g.scale(k, k, k) }));
+  P.push(F.brass(F.at(new THREE.CylinderGeometry(0.006, 0.006, 3.116 - y - 0.55, 6), 0, (3.116 - y + 0.55) / 2, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.012, 0, 1], [0.05, 0.02], [0.055, 0.03, 1], [0, 0.03, 1]], e), 0, 3.116 - y - 0.03, 0), BRASS)); lay(c, P, m);
+  const g = new THREE.CylinderGeometry(0.03, 0.03, 0.13, 10); g.translate(0, 0.1, 0); c.b.add(getKit().M.glow, g, m, '#f2c884', c.chunk, false, 0); g.dispose();
 }
 function entry(c: Ctx) {
   const x = 85.08, z = 82.0, wood = EIK.piece;
@@ -141,4 +147,4 @@ function band(c: Ctx, m: THREE.Matrix4) {
   for (let i = 0; i < A.count; i++) { const t = from + (A.getX(i) / L + 0.5) * (to - from), s = arm(t), taper = 1 - 0.55 * Math.max(0, (t + 0.35 - 0) < 0.5 ? 1 - (t + 0.35) / 0.5 : t > to - 0.5 ? 1 - (to - t) / 0.5 : 0), r = s.r + 0.012 + A.getZ(i); A.setXYZ(i, Math.cos(s.a) * r, s.y - 0.07 + A.getY(i) * taper, -Math.sin(s.a) * r); }
   A.needsUpdate = true; q.geo.computeVertexNormals(); c.b.add(q.mat, q.geo, m, q.color, c.chunk, true, 0);
 }
-export { getKit };
+

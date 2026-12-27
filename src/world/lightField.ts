@@ -37,7 +37,7 @@ export const ROOM_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 export const HALL_DAY = { value: new THREE.Vector4(1, 1, 0, 1) };
 export const HALL_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 /** The chandelier's light on everything in the hall: colour × strength. A pooled light would have to compete with every lamp in the house. */
-export const HALL_CROWN = { value: new THREE.Vector3(0, 0, 0) };
+export const HALL_CROWN = { value: new THREE.Vector4(0, 0, 0, 0) }; // rgb: the candles of the crown; w: the lantern in the vestibule, in the same colour as the eye sees them
 export const HALL_AIR = { x0: 85.02, x1: 94.98, z0: 76.9, z1: 103.95, y1: 6.25 };
 export const FIELD_SUN = { elevation: 47, /** 0 = 47°, 1 = 24° and lower */ low: 0 };
 
@@ -67,8 +67,8 @@ vec3 flwN = vec3(0.0, 1.0, 0.0);
 uniform vec4 flwDay, flwTint;
 #endif
 #ifdef FLW_HALL
-uniform vec4 flwHall, flwHallTint; uniform vec3 flwCrown;
-float flwCandle = 0.0;
+uniform vec4 flwHall, flwHallTint; uniform vec4 flwCrown;
+float flwCandle = 0.0, flwPorch = 0.0;
 #endif
 vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwLimeK = 0.5, flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
@@ -103,8 +103,9 @@ void flwFieldInit(vec3 p) {
 #endif
 #ifdef FLW_HALL
   { vec3 a = step(vec3(${f(HALL_AIR.x0)}, 0.0, ${f(-HALL_AIR.z1)}), p) * step(p, vec3(${f(HALL_AIR.x1)}, ${f(HALL_AIR.y1)}, ${f(-HALL_AIR.z0)})); float r = a.x * a.y * a.z, d = flwHallTint.w;
-    flwRoom = mix(flwRoom, flwHall.x * mix(1.0, (flwHall.y + flwHall.z * flwSkyW) * (1.0 + 0.3 * flwN.z), d) * mix(vec3(1.0), flwHallTint.rgb, d), r); flwLime = mix(flwLime, mix(vec3(1.0), mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(0.92, 1.03, 1.44), d), r); flwPt *= mix(1.0, flwHall.w, r); flwLimeK = mix(0.5, 1.0, r);
-    vec3 q = vec3(90.0, 4.72, -90.0) - p; flwCandle *= min(1.0 / (4.0 + dot(q, q)), 0.09); }
+    flwRoom = mix(flwRoom, flwHall.x * mix(1.0, (flwHall.y + flwHall.z * flwSkyW) * (1.0 + 0.3 * flwN.z), d) * mix(vec3(1.0), flwHallTint.rgb, d), r); flwLime = mix(flwLime, mix(vec3(1.0), mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(1.1, 1.24, 1.7), d), r); flwPt *= mix(1.0, flwHall.w, r); flwLimeK = mix(0.5, 1.0, r);
+    vec3 q = vec3(90.0, 4.72, -90.0) - p; flwCandle *= min(1.0 / (4.0 + dot(q, q)), 0.09);
+    q = vec3(90.0, 2.56, -81.2) - p; flwPorch = r * smoothstep(-84.05, -83.95, p.z) * step(p.y, 3.3) / (1.6 + dot(q, q)); }
 #endif
 #ifdef USE_SHADOWMAP
   flwSun = smoothstep(0.0, 0.3, flwSun); // the shadow map owns the crisp edge; the field only closes leaks
@@ -138,7 +139,8 @@ function installChunks(box: FieldBox) {
 // a ceiling near an open door sees the lit floor below it, not the dark soil outside: it leaves the indoor light last
 irradiance = flwAo * flwRoom * mix(flwLime, vec3(1.0), smoothstep(0.0, flwLimeK, flwUp)) * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));
 #ifdef FLW_HALL
-irradiance += flwCrown * flwCandle * mix(1.0, flwAo, 0.6) * clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, 4.72, -90.0, 1.0)).xyz + vViewPosition)) * 0.8 + 0.2, 0.0, 1.0);
+irradiance += flwCrown.rgb * flwCandle * mix(1.0, flwAo, 0.6) * clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, 4.72, -90.0, 1.0)).xyz + vViewPosition)) * 0.8 + 0.2, 0.0, 1.0);
+irradiance += vec3(1.0, 0.78, 0.5) * flwCrown.w * flwPorch * mix(1.0, flwAo, 0.6) * clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, 2.56, -81.2, 1.0)).xyz + vViewPosition)) * 0.75 + 0.25, 0.0, 1.0);
 #endif`));
 }
 

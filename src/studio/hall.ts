@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { HallStudy } from '../core/study';
 import type { World } from '../interactions/world';
 import { artMats, softBox } from '../world/artkit';
-import { type Ctx, floor, seamlessWallPanel, wall } from '../world/arch';
+import { type Ctx, floor, wall } from '../world/arch';
 import { artFootprint, registerArt } from '../world/openings';
 import { HALL, offOldStair, step, slope } from '../world/hallPlan';
 import { type Batcher, getKit, planMatrix, v3 } from '../world/kit';
@@ -114,7 +114,9 @@ const quarterOf = (p: Piece) => quarter([p])[0];
 function tri(pts: [number, number][], tone: string, wood: boolean): Piece { const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), g = new THREE.ShapeGeometry(s), N = g.attributes.normal as THREE.BufferAttribute; for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 0, -1); const ix = g.index!.array as Uint16Array, p = g.attributes.position, v = [0, 1, 2].map((i) => new THREE.Vector3().fromBufferAttribute(p, ix[i])); if (v[1].sub(v[0]).cross(v[2].sub(v[0])).z > 0) g.setIndex([...ix].reverse()); return wood ? F.timber(g, tone, 0) : tone === look().dado ? F.paint(g, tone) : V.plaster(g, tone); }
 /** The panelling climbs with the stair on the wall side, on one line from the hall floor to the gallery; over the flight a second rail on brass. */
 function wallSide(c: Ctx) {
-  for (const [z0, z1, y0] of [[84, 86.26, GF + 2.66], [86.26, S.top + 0.8, GF + 0.8]] as const) seamlessWallPanel(c, 'z', E + 0.001, z0, z1, y0, UCEIL, 0.01, getKit().M.plaster, '#f3e9d4', 2.4, false); // two storeys, one wall: the same lime from floor to beam
+  { // two storeys, one wall: the same lime from the panelling to the beam, one sheet without a seam (boxes side by side show their dark sides through it)
+    const { g, mat } = tri([[86.26, GF + 0.8], [S.top + 0.8, GF + 0.8], [S.top + 0.8, UCEIL], [84, UCEIL], [84, GF + 2.66], [86.26, GF + 2.66]], '#f3e9d4', false), A = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < A.count; i++) U.setXY(i, A.getX(i) / 2.4, A.getY(i) / 2.4);
+    c.b.add(mat, g, wallAt(E - 0.004, 0, 0, 'w'), '#f3e9d4', c.chunk, false, 0); g.dispose(); }
   const D = dadoOf(), w = look().frame, a = L.z0 - 3 * S.going, b = L.z0, d = S.z0 - S.going, t = S.top, runs: [number, number, number][] = [[S.free[0], a, GF], [a, b, GF], [b, d, L.y], [d, t, L.y]];
   runs.forEach(([z0, z1, y0], i) => { const k = i % 2 ? K : 0, m = (z0 + z1) / 2, y = y0 + k * (m - z0); lay(c, P_.dado(z1 - z0, HI, D, { low: i === 0 ? 0.13 : 0.02, base: i === 0 }), wallAt(E, y, m, 'w', k));
     if (i) lay(c, [D(0.88)(F.run([[0.022, -0.2, 1], [0.034, -0.2, 1], [0.034, 0.045, 1], [0.028, 0.055], [0.022, 0.06, 1]], z1 - z0, e), 0)], wallAt(E, y, m, 'w', k)); }); // the board the steps die into
@@ -214,5 +216,5 @@ export const hallStudy: HallStudy = {
 /** Lamps on the walls keep the places and names of the production hall. */
 export function sconce(c: Ctx, w: World, x: number, y: number, z: number, yaw: number, intensity: number, distance: number) {
   registerArt(artFootprint(`sconce@${x.toFixed(2)},${z.toFixed(2)}`, x, y - 0.05, z, yaw, 0.2, 0.4)); const { body, cap } = P_.wallLamp(), m = wallAt(x, y, z, yaw > 0 ? 'e' : 'w'); lay(c, body, m);
-  c.b.add(getKit().M.glow, cap, m, '#dcae70', c.chunk, false, 0); cap.dispose(); const f = Math.sin(yaw); w.lamps.push({ id: `fixed.${x.toFixed(2)}.${z.toFixed(2)}`, pos: v3(x + f * 0.4, y + 0.1, z), color: 0xffc77a, intensity, distance, on: () => true });
+  c.b.add(getKit().M.glow, cap, m, '#c99a5c', c.chunk, false, 0); cap.dispose(); const f = Math.sin(yaw); w.lamps.push({ id: `fixed.${x.toFixed(2)}.${z.toFixed(2)}`, pos: v3(x + f * 0.4, y + 0.1, z), color: 0xffc77a, intensity, distance, on: () => true });
 }

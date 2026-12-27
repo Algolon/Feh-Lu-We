@@ -66,7 +66,7 @@ export const TRIM = { joinery: '#e2d6bc', oak: '#6e4a2c', dressed: '#efe4cb', fr
  * Used only when a transparent window requires physically slicing a wall into rectangles.
  * Ordinary authored walls retain the existing, softly varied painterly box behaviour.
  */
-export function seamlessWallPanel(
+function seamlessWallPanel(
   c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: number,
   y0: number, y1: number, t: number, mat: THREE.Material, color: THREE.ColorRepresentation,
   uvScale: number, shadow: boolean,
