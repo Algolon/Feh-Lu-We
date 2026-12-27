@@ -2,6 +2,8 @@
 
 **Er is niets samengevoegd of uitgerold.** Dit is een voorstel. Elke stap vraagt een apart akkoord.
 
+**Controles van deze ronde:** typecontrole en productiebuild schoon, 620 van 620 unittests, budgettest 4 van 4, speltests met gordijn B 47 van 47. De code van het gewone spel is op de versiestempel na teken voor teken gelijk aan die van VIS-04A.
+
 ## 1. Open pull requests, opnieuw bekeken op 27 december
 
 | PR | Wat | Stand | Raakt |

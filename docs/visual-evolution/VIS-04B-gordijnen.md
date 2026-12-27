@@ -43,7 +43,7 @@ De rand is een eigen ontwerp. Het blokpatroon van C is geïnspireerd op Nederlan
 | Shaderprogramma's | 144 | 144 |
 | Kamerbestand | 1,44 MB | 1,48 MB (grens 1,5) |
 
-Per paneel 1.250 driehoeken, van ver 300. Doorsteken en zweven: 0 vondsten. Achter muren weglaten: 211 beelden vergeleken, 0 verschillen. Objecten, lampen, minder beweging en loopruimte: alles goed.
+Per paneel 1.250 driehoeken, van ver 300. Doorsteken en zweven: 0 vondsten. Achter muren weglaten: 211 beelden vergeleken, 0 verschillen. Objecten, lampen, minder beweging en loopruimte: alles goed. Het spel met gordijn B: van begin tot eind 2/2, botsing en opslaan 21/21, aanraken 12/12, regressie 12/12.
 
 **Drie dingen om te weten**
 - Om ruimte te maken voor breder doek zijn in deze varianten twee prenten op de zuidmuur kleiner en staan het vondstentafeltje en de kist iets anders. In E+ Assets niet.

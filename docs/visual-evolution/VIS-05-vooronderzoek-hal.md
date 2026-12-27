@@ -1,7 +1,7 @@
 # VIS-05, vooronderzoek: hal, entree, vestibule en hoofdtrap
 
 **Status: studie.** Er is niets aan de hal veranderd. De beelden zijn schetsen in de echte ruimte, zonder botsingen, met het bestaande licht. Ze laten verhoudingen en sfeer zien, geen afwerking.
-Bekijk ze zelf: testversie, `__bench.hall('V')`, of `HALL=V node scripts/vis-05-hall.mjs uitvoer LGB dag`.
+Bekijk ze zelf: testversie, Meten, "Schetsen voor de hal". Beelden maken: `HALL=V node scripts/vis-05-hall.mjs uitvoer LGB dag`.
 
 **Kort:** de hal heeft de goede maat en een slechte hoofdrolspeler. De trap ligt als een lange helling tegen de muur. Vanaf de voordeur zie je alleen de zijkant van de bovenste helft, niet waar hij begint. **Dat is het eerste besluit voor VIS-05, vóór kleur en meubels.**
 
