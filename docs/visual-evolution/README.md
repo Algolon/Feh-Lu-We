@@ -9,6 +9,10 @@ Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen 
 
 **VIS-04, materiaal en onderdelen:** [E+ Assets](VIS-04A-assets.md) · [techniek en voorstellen](VIS-04A-techniek.md)
 
+**VIS-04B, werkwijze:** [gordijnen](VIS-04B-gordijnen.md) · [**productiehandleiding**](VIS-04B-productiehandleiding.md) · [benchmark](VIS-04B-benchmark.md) · [mobiel advies](VIS-04B-mobiel-advies.md) · [volgorde en risico's](VIS-04B-integratie-en-risicos.md)
+
+**VIS-05:** [vooronderzoek hal](VIS-05-vooronderzoek-hal.md)
+
 ## 1. Diagnose
 
 | | |

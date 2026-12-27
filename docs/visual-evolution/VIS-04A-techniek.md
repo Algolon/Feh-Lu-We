@@ -26,7 +26,9 @@ Er is geen programma of pakket bijgekomen.
 | Kleine details | 167.100 | +8.600 | 9,0 MB | 141 | 474.000 / 149 |
 | **Alles** | **192.000** | **+33.500** | **10,2 MB** | **145** | **495.000 / 150** |
 
-Dat vaste standpunt is direct na een sprong gemeten, het strengste geval. Elders is er meer ruimte:
+> **Rechtgezet in VIS-04B.** De tekenopdrachten in de laatste kolom zijn van het eerste beeld na een sprong. Daarin bereidt het spel materialen voor; dat telt één keer mee. Het volgende beeld op dezelfde plek heeft er **71** (E+) en **69** (E+ Assets), niet 149 en 150. De driehoeken kloppen. Zie de [benchmark](VIS-04B-benchmark.md).
+
+Elders, zoals toen gemeten:
 
 | E+ Assets, stand Laag | Hoogste | Boven budget (750.000 / 150) |
 |---|---|---|

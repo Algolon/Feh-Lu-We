@@ -12,6 +12,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { DOORS, OUTDOORS, PROTOCOL, WALK, WALK_OUT, chance, fixed } from './bench/places.mjs';
 export const BUDGET = { tris: 750e3, calls: 150, room: 1.5e6 }; // docs/PERFORMANCE_BUDGET.md and tests/room-files.test.ts. Not to be changed here
 const [set = 'LEA', q = 'low', what = 'binnen,buiten,loop,looptuin,huis', file = ''] = process.argv.slice(2), URL_ = process.env.REVIEW_URL ?? 'http://localhost:4500/', PAGES = Number(process.env.PAGES ?? 4);
+for (const [w, ok] of [[q, ['low', 'high']], ...what.split(',').map((w) => [w, ['binnen', 'buiten', 'loop', 'looptuin', 'huis']])]) if (!ok.includes(w)) { console.error(`'${w}' is not one of ${ok.join(', ')}. Use: bench.mjs CONFIG low|high parts out.json`); process.exit(2); }
 
 /** Before the page runs: keep account of what is handed to the graphics card. */
 function ledger() {

@@ -227,7 +227,7 @@ export function device(g: Game) {
   const x = gl.getExtension('WEBGL_debug_renderer_info');
   return {
     gpu: x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : 'onbekend', browser: navigator.userAgent, resolution: `${size.x}×${size.y}`,
-    screenDpr: devicePixelRatio, gameDpr: r.getPixelRatio(), quality: g.settings.quality, antialias: !!gl.getContextAttributes()?.antialias, shadows: r.shadowMap.enabled,
+    screenDpr: devicePixelRatio, gameDpr: r.getPixelRatio(), quality: g.settings.quality, antialias: !!gl.getContextAttributes()?.antialias, shadows: r.shadowMap.enabled, /** VIS-04B: what really stands there, not what the button said */ stand: { wonen: CHOICE.living, assets: CHOICE.assets?.length ?? 0, gordijn: CHOICE.curtain ?? '' }, beeld: [innerWidth, innerHeight],
     textures: r.info.memory.textures, /** VIS-03G: what else decides the numbers */ muurtest: !!g.world?.scene.userData.occlusion && OCCLUSION.on, compact: !!g.world?.scene.userData.compact, kamersLater: !!g.world?.scene.userData.roomFiles, tile: !!getKit().M.tile.defines?.FLW_FIELD,
   };
 }

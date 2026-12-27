@@ -127,6 +127,6 @@ Belangrijker: een doorzichtige rand vraagt een eigen materiaal, dus een extra te
 ## 8. Wat eerst, voordat de hal begint
 
 1. **Gordijnen opnieuw ontwerpen.** Ze zijn groot, staan in bijna elk beeld en kregen nu alleen een andere stof.
-2. **Ruimte bij de tekenopdrachten.** Het zwaarste vaste standpunt binnen staat precies op de grens van 150; tijdens een wandeling is 137 het hoogst.
+2. **Ruimte bij de tekenopdrachten.** Tijdens een wandeling is 137 het hoogst. *(Rechtgezet in VIS-04B: hier stond dat een vast standpunt precies op de grens van 150 zit. Dat was een meetfout; het zijn er 69. Zie de [benchmark](VIS-04B-benchmark.md).)*
 3. **Schaduw onder en tussen zachte vormen** in de avond.
 4. Eigen textiel van jouw hand: een goed bronbeeld maakt kussens en gordijnen echt van dit huis.
