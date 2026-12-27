@@ -72,6 +72,16 @@ describe('VIS-02J: a room from a file', () => {
     expect(Array.from(g.attributes.position.array)).toEqual([1, 2, 3, 65535, 0, 9, 4, 5, 6]); expect(Array.from(g.index!.array)).toEqual([0, 1, 2]);
   });
 
+  it('a coarser level that borrows from the finer one, and colours by number, come back the same', () => {
+    const near = new THREE.TorusKnotGeometry(1, 0.3, 90, 12).toNonIndexed(), n = near.attributes.position.count, tint = new Float32Array(n * 3).map((_, i) => 0.1 + 0.05 * (Math.floor(i / 3 / 40) % 9)); near.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+    const other = new THREE.BoxGeometry(0.4, 0.4, 0.4).toNonIndexed(); other.setAttribute('color', new THREE.BufferAttribute(new Float32Array(other.attributes.position.count * 3).fill(0.7), 3)); const part = (g: THREE.BufferGeometry, a: number, b: number) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'uv']) { const q = g.attributes[k]; o.setAttribute(k, new THREE.BufferAttribute((q.array as Float32Array).slice(a * q.itemSize, b * q.itemSize), q.itemSize)); } return o; };
+    const join = (l: THREE.BufferGeometry[]) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'uv']) { const q = l.map((g) => Array.from(g.attributes[k].array)).flat(); o.setAttribute(k, new THREE.BufferAttribute(new Float32Array(q), l[0].attributes[k].itemSize)); } return o; }, a = Math.floor(n / 9) * 3, far = join([part(near, 0, a), other, part(near, a * 2, n)]);
+    const read = (share: boolean) => { const r = record(['room'], share), m = new THREE.Mesh(near, M().wood); Object.assign(m.userData, { chunk: 'room', detail: { levels: [near, far], from: [3] } }); LATER.built!(m as never); const { info, body } = r.finish({ closed: [], sills: [] } as never)[0], e = info.meshes[0]; let p = 0, was: never | undefined; expect(body.length).toBe(e.levels.reduce((k, l) => k + levelBytes(l), 0));
+      return { e, size: body.length, g: e.levels.map((l) => { const g = new THREE.BufferGeometry(); fill(g, e, l, body, p, was, (x) => { was = x as never; }); p += levelBytes(l); return g; }) }; };
+    const A = read(false), B = read(true); expect(A.e.levels[1].same).toBeUndefined(); expect(B.e.levels[1].same!.length).toBeGreaterThan(1); expect(B.e.levels[0].pal).toBeGreaterThan(8); expect(B.size).toBeLessThan(A.size * 0.75);
+    for (const k of [0, 1]) for (const c of ['position', 'normal', 'color', 'uv']) { const x = A.g[k].attributes[c], y = B.g[k].attributes[c]; expect(y.count).toBe(x.count); for (let i = 0; i < x.count; i++) for (const f of ['getX', 'getY'] as const) if (Math.abs(x[f](i) - y[f](i)) > 1.1e-4) throw new Error(`level ${k} ${c} ${i}`); expect(Array.from(B.g[k].index!.array)).toEqual(Array.from(A.g[k].index!.array)); }
+  });
+
   it('brings back the very triangles the batcher would have made, and leaves the rest of the house as it was', async () => {
     const { s, room } = await baked(), src: RoomSource = { info: room.info, url: 'x' }; roomsLater([src]); let files!: RoomFiles; const start = LATER.start!, t = house(), w = world(t);
     start(w as never, { playerXZ: () => ({ x: 2, z: 5 }) } as never); files = t.userData.roomFiles as RoomFiles; expect(files.rooms).toHaveLength(1);

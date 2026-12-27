@@ -15,7 +15,8 @@ function shade(mat: THREE.Material) {
   const n = [0, 0, 0], step = 4 * Math.max(1, Math.floor(d.length / 4 / 4096)); let k = 0; for (let i = 0; i + 3 < d.length; i += step, k++) for (let j = 0; j < 3; j++) n[j] += d[i + j] / 255; shades.set(t, (c = new THREE.Color().setRGB(n[0] / k, n[1] / k, n[2] / k, THREE.SRGBColorSpace))); return c;
 }
 /** Listen while the world is built; then finish(world). */
-export function record(chunks: string[]) {
+/** share: a coarser level does not store again what it has in common with the one before it (a file for a third less). */
+export function record(chunks: string[], share = false) {
   const seeds = new Map(chunks.map((c) => [c, [] as number[]])), meshes = new Map<THREE.Mesh, { m: string; cast: boolean }>(), blocks = new Map(chunks.map((c) => [c, [] as { m: THREE.Matrix4; c: THREE.Color; v: number }[]])); const own = new Map<string, THREE.Material[]>(); let last = '';
   LATER.part = (chunk, raw, geo, m, color, seed, mat) => {
     const s = seeds.get(chunk); if (!s) { last = chunk; return; }
@@ -25,7 +26,7 @@ export function record(chunks: string[]) {
     c.multiply(shade(mat)); const mid = box.getCenter(new THREE.Vector3()), M = m.clone().multiply(new THREE.Matrix4().makeTranslation(mid)).multiply(new THREE.Matrix4().makeScale(Math.max(size.x, 0.004), Math.max(size.y, 0.004), Math.max(size.z, 0.004))); blocks.get(chunk)!.push({ m: M, c, v: size.x * k.x * size.y * k.y + size.y * k.y * size.z * k.z + size.x * k.x * size.z * k.z });
   };
   LATER.built = (mesh) => { if (seeds.has(mesh.userData.chunk)) meshes.set(mesh, { m: materialId(mesh.material as THREE.Material, own.get(mesh.userData.chunk)), cast: mesh.castShadow }); };
-  return { finish: (w: World): Baked[] => { LATER.part = LATER.built = null; return chunks.map((c) => bake(c, seeds.get(c)!, [...meshes].filter(([m]) => m.userData.chunk === c), blocks.get(c)!, w)); } };
+  return { finish: (w: World): Baked[] => { LATER.part = LATER.built = null; return chunks.map((c) => bake(c, seeds.get(c)!, [...meshes].filter(([m]) => m.userData.chunk === c), blocks.get(c)!, w, share)); } };
 }
 
 /** A material's picture, 64 × 64, read at a texture coordinate; in linear light. */
@@ -63,16 +64,16 @@ export function sketch(list: { P: ArrayLike<number>; C: ArrayLike<number>; U: Ar
   return { info, body };
 }
 
-function bake(chunk: string, seeds: number[], list: [THREE.Mesh, { m: string; cast: boolean }][], blocks: { m: THREE.Matrix4; c: THREE.Color; v: number }[], w: World): Baked {
+function bake(chunk: string, seeds: number[], list: [THREE.Mesh, { m: string; cast: boolean }][], blocks: { m: THREE.Matrix4; c: THREE.Color; v: number }[], w: World, share: boolean): Baked {
   const out: Uint8Array[] = [], meshes: MeshInfo[] = [], all = new THREE.Box3(), rep = { vertices: 0, welded: 0, triangles: 0, posError: 0, normalError: 0, uvError: 0, colorError: 0, colorMax: 0, blocks: 0 };
   const strips = (w as unknown as { closed: { beyond: { m: THREE.Mesh; bins?: MeshInfo['bins']; own?: number }[] }[] }).closed.flatMap((c) => c.beyond);
   for (const [mesh, { m, cast }] of list) {
     const d = mesh.userData.detail as { levels: THREE.BufferGeometry[]; from: number[] } | undefined, geos = d ? d.levels : [mesh.geometry], box = new THREE.Box3(); for (const g of geos) box.union(new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute)); all.union(box);
     const strip = strips.find((b) => b.m === mesh), high = (w as unknown as { sills: { mesh: THREE.Mesh; high: number }[] }).sills.find((q) => q.mesh === mesh)?.high;
     const lo = box.min.toArray(), hi = box.max.toArray(), s = lo.map((v, k) => (hi[k] - v) / 65535 || 1);
-    const levels = geos.map((g) => {
+    let prev = new Map<string, number>(); const levels = geos.map((g, depth) => {
       const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, U = g.attributes.uv.array, n = P.length / 3; if (g.index) throw new Error('indexed'); let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-      for (let i = 0; i < n; i++) { u0 = Math.min(u0, U[i * 2]); u1 = Math.max(u1, U[i * 2]); v0 = Math.min(v0, U[i * 2 + 1]); v1 = Math.max(v1, U[i * 2 + 1]); }
+      for (const U of share ? geos.map((x) => x.attributes.uv.array) : [g.attributes.uv.array]) for (let i = 0; i < U.length / 2; i++) { u0 = Math.min(u0, U[i * 2]); u1 = Math.max(u1, U[i * 2]); v0 = Math.min(v0, U[i * 2 + 1]); v1 = Math.max(v1, U[i * 2 + 1]); }
       const su = Math.max((u1 - u0) / 16777215, (v1 - v0) / 16777215, 1e-4), half = THREE.DataUtils.toHalfFloat, back = THREE.DataUtils.fromHalfFloat, seen = new Map<string, number>(), p: number[] = [], nr: number[] = [], co: number[] = [], t: number[] = [], ix: number[] = [];
       for (let i = 0; i < n; i++) {
         const a = [0, 1, 2].map((k) => Math.round((P[i * 3 + k] - lo[k]) / s[k])), b = [0, 1, 2].map((k) => Math.round(N[i * 3 + k] * 127)), c = [0, 1, 2].map((k) => half(C[i * 3 + k])), e = [Math.round((U[i * 2] - u0) / su), Math.round((U[i * 2 + 1] - v0) / su)];
@@ -80,8 +81,14 @@ function bake(chunk: string, seeds: number[], list: [THREE.Mesh, { m: string; ca
         rep.uvError = Math.max(rep.uvError, Math.abs(u0 + e[0] * su - U[i * 2]), Math.abs(v0 + e[1] * su - U[i * 2 + 1]));
         const key = `${a},${b},${c},${e}`; let j = seen.get(key); if (j === undefined) { ix.push(0); seen.set(key, seen.size); p.push(...a); nr.push(...b); co.push(...c); t.push(...e); } else ix.push(seen.size - j);
       }
-      const v = seen.size, u = new Uint8Array(levelBytes({ v, i: ix.length })); let o = encode(p, 3, 2, u, 0); o = encode(nr, 3, 1, u, o); o = encode(co, 3, 2, u, o); o = encode(t, 2, 3, u, o); ix.forEach((x, i) => { u[o + i] = x & 255; u[o + ix.length + i] = (x >> 8) & 255; u[o + 2 * ix.length + i] = x >> 16; }); out.push(u); rep.vertices += n; rep.welded += v; rep.triangles += n / 3;
-      return { v, i: ix.length, uv: [u0, v0, su] as [number, number, number] };
+      const v = seen.size, same: [number, number, number][] = []; if (share && depth) {
+        const keys = [...seen.keys()]; for (let i = 0; i < v;) { const from = prev.get(keys[i]); let c = 0; if (from !== undefined) while (i + c < v && prev.get(keys[i + c]) === from + c) c++; if (c >= 32) same.push([i, from!, c]); i += c || 1; }
+        for (const [list, k] of [[p, 3], [nr, 3], [co, 3], [t, 2]] as const) { const own: number[] = []; let at = 0; for (const [to, , c] of [...same, [v, 0, 0]]) { for (let i = at * k; i < to * k; i++) own.push(list[i]); at = to + c; } list.length = 0; for (const x of own) list.push(x); }
+      } prev = new Map(seen);
+      const sorts = new Map<number, number>(), id = (i: number) => (co[i] * 65536 + co[i + 1]) * 65536 + co[i + 2]; if (share) { for (let i = 0; i < co.length; i += 3) sorts.set(id(i), 0); [...sorts.keys()].sort((x, y) => x - y).forEach((x, i) => sorts.set(x, i)); }
+      const pal = sorts.size && sorts.size < 65536 && sorts.size * 6 < co.length / 3 * 4 ? sorts.size : undefined, u = new Uint8Array(levelBytes({ v, i: ix.length, same, pal })); let o = encode(p, 3, 2, u, 0); o = encode(nr, 3, 1, u, o);
+      if (pal) { o = encode([...sorts.keys()].sort((x, y) => x - y).flatMap((x) => [Math.floor(x / 2 ** 32), Math.floor(x / 65536) % 65536, x % 65536]), 3, 2, u, o); const w: number[] = []; for (let i = 0; i < co.length; i += 3) w.push(sorts.get(id(i))!); o = encode(w, 1, 2, u, o); } else o = encode(co, 3, 2, u, o); o = encode(t, 2, 3, u, o); ix.forEach((x, i) => { u[o + i] = x & 255; u[o + ix.length + i] = (x >> 8) & 255; u[o + 2 * ix.length + i] = x >> 16; }); out.push(u); rep.vertices += n; rep.welded += v; rep.triangles += n / 3;
+      return { v, i: ix.length, uv: [u0, v0, su] as [number, number, number], ...(same.length ? { same } : {}), ...(pal ? { pal } : {}) };
     });
     const short = (x: number) => +x.toFixed(4);
     meshes.push({ m, cast, box: [...lo, ...hi], ...(d ? { from: d.from } : {}), ...(strip?.bins ? { bins: strip.bins.map((b) => ({ x0: short(b.x0), x1: short(b.x1), from: b.from })) } : {}), ...(high ? { high } : {}), ...(strip?.own ? { own: strip.own } : {}), levels });

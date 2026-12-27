@@ -19,7 +19,7 @@ import { onFrame } from './vegbatch';
 import type { Registry } from './openings';
 import type { GameApi, World } from '../interactions/world';
 
-export interface MeshInfo { m: string; cast: boolean; box: number[]; from?: number[]; bins?: { x0: number; x1: number; from: number }[]; /** World's other orders: above the sill first (aboveSill), the room's own part first (closedRoom). */ high?: number; own?: number; levels: { v: number; i: number; /** Corner and step of the texture coordinates. */ uv: [number, number, number] }[] }
+export interface MeshInfo { m: string; cast: boolean; box: number[]; from?: number[]; bins?: { x0: number; x1: number; from: number }[]; /** World's other orders: above the sill first (aboveSill), the room's own part first (closedRoom). */ high?: number; own?: number; levels: { v: number; i: number; /** Corner and step of the texture coordinates. */ uv: [number, number, number]; /** Vertices that are in the level before this one as well and are not stored again: [from here, from there, how many]. */ same?: [number, number, number][]; /** So many different colours: they come first, a vertex stores which. */ pal?: number }[] }
 export interface RoomInfo { chunk: string; bytes: number; seeds: number[]; meshes: MeshInfo[]; blocks: string; lite?: { v: number; i: number; box: number[] } }
 export interface RoomSource { info: RoomInfo; url: string; /** The sketch. */ lite?: string; /** Pictures only this room uses. */ also?: () => Promise<void>; }
 
@@ -87,7 +87,9 @@ function stand(r: Room, parent: THREE.Object3D, own: THREE.Material[]) {
 function hollow(g: THREE.BufferGeometry) { g.dispose(); g.setIndex(null); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) g.setAttribute(k, empty(n)); }
 
 /** Bytes of one level in the file: per vertex 16-bit position, 8-bit normal, half-float colour, 24-bit uv; 24-bit indices. */
-export const levelBytes = (l: { v: number; i: number }) => l.v * 21 + l.i * 3;
+export const levelBytes = (l: { v: number; i: number; same?: [number, number, number][]; pal?: number }) => stored(l) * (l.pal ? 17 : 21) + (l.pal ?? 0) * 6 + l.i * 3;
+const stored = (l: { v: number; same?: [number, number, number][] }) => l.v - (l.same?.reduce((n, r) => n + r[2], 0) ?? 0);
+interface Raw { pos: Float32Array<ArrayBuffer>; nor: Int8Array<ArrayBuffer>; col: Uint16Array<ArrayBuffer>; uv: Float32Array<ArrayBuffer> }
 /** The sketch: 12-bit places in 16, colours as square roots in 8, 16-bit indices. */
 export const liteBytes = (l: { v: number; i: number }) => l.v * 9 + l.i * 2;
 export function fillSketch(g: THREE.BufferGeometry, l: NonNullable<RoomInfo['lite']>, b: Uint8Array) {
@@ -104,10 +106,17 @@ function decode(b: Uint8Array, p: number, n: number, comps: number, bytes: 1 | 2
   const mask = bytes === 1 ? 255 : bytes === 2 ? 65535 : 16777215; for (let c = 0; c < comps; c++) { let v = 0; const lo = p + c * n, mid = lo + comps * n, hi = mid + comps * n, at = c; for (let i = 0; i < n; i++) { v = (v + b[lo + i] + (bytes > 1 ? b[mid + i] << 8 : 0) + (bytes > 2 ? b[hi + i] << 16 : 0)) & mask; out[i * stride + at] = from + v * step; } } return p + n * comps * bytes;
 }
 /** One mesh, one level of detail: from the file to what the GPU gets. */
-export function fill(g: THREE.BufferGeometry, e: Pick<MeshInfo, 'box'>, l: MeshInfo['levels'][number], b: Uint8Array, p: number) {
-  const n = l.v, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), col = new Uint16Array(n * 4), uv = new Float32Array(n * 2), ix = n > 65535 ? new Uint32Array(l.i) : new Uint16Array(l.i);
-  p = decode(b, p, n, 3, 2, pos); for (let k = 0; k < 3; k++) { const s = (e.box[k + 3] - e.box[k]) / 65535; for (let i = k; i < n * 3; i += 3) pos[i] = e.box[k] + pos[i] * s; }
-  p = decode(b, p, n, 3, 1, nor, 4); p = decode(b, p, n, 3, 2, col, 4); p = decode(b, p, n, 2, 3, uv); for (let i = 0; i < n * 2; i += 2) { uv[i] = l.uv[0] + uv[i] * l.uv[2]; uv[i + 1] = l.uv[1] + uv[i + 1] * l.uv[2]; }
+export function fill(g: THREE.BufferGeometry, e: Pick<MeshInfo, 'box'>, l: MeshInfo['levels'][number], b: Uint8Array, p: number, before?: Raw, keep?: (r: Raw) => void) {
+  const n = l.v, m = stored(l), ix = n > 65535 ? new Uint32Array(l.i) : new Uint16Array(l.i); let pos = new Float32Array(m * 3), nor = new Int8Array(m * 4), col = new Uint16Array(m * 4), uv = new Float32Array(m * 2);
+  p = decode(b, p, m, 3, 2, pos); for (let k = 0; k < 3; k++) { const s = (e.box[k + 3] - e.box[k]) / 65535; for (let i = k; i < m * 3; i += 3) pos[i] = e.box[k] + pos[i] * s; }
+  p = decode(b, p, m, 3, 1, nor, 4);
+  if (l.pal) { const c = new Uint16Array(l.pal * 3), w = new Uint16Array(m); p = decode(b, p, l.pal, 3, 2, c); p = decode(b, p, m, 1, 2, w); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) col[i * 4 + k] = c[w[i] * 3 + k]; } else p = decode(b, p, m, 3, 2, col, 4);
+  p = decode(b, p, m, 2, 3, uv); for (let i = 0; i < m * 2; i += 2) { uv[i] = l.uv[0] + uv[i] * l.uv[2]; uv[i + 1] = l.uv[1] + uv[i + 1] * l.uv[2]; }
+  if (l.same) { // put its own vertices and those of the level before it in order
+    if (!before) throw new Error('room file: the level before this one is missing'); const whole = <T extends Float32Array | Int8Array | Uint16Array>(own: T, old: T, out: T, k: number): T => { let at = 0, o = 0; for (const [to, from, c] of [...l.same!, [n, 0, 0]]) { out.set(own.subarray(o * k, (o + to - at) * k), at * k); o += to - at; out.set(old.subarray(from * k, (from + c) * k), to * k); at = to + c; } return out; };
+    pos = whole(pos, before.pos, new Float32Array(n * 3), 3); nor = whole(nor, before.nor, new Int8Array(n * 4), 4); col = whole(col, before.col, new Uint16Array(n * 4), 4); uv = whole(uv, before.uv, new Float32Array(n * 2), 2);
+  }
+  keep?.({ pos, nor, col, uv });
   // vertices are numbered in the order they are first used: an index is stored as its distance to the next new one
   let next = 0; const q = l.i; for (let i = 0; i < q; i++) { const j = next - (b[p + i] | b[p + q + i] << 8 | b[p + 2 * q + i] << 16); ix[i] = j; if (j === next) next++; }
   const packed = (a: Int8Array | Uint16Array, half: boolean) => { const x = Object.assign(new THREE.InterleavedBuffer(a as never, 4), half ? { isFloat16BufferAttribute: true } : {}); x.onUpload(drop as never); return new THREE.InterleavedBufferAttribute(x, 3, 0, !half); };
@@ -164,7 +173,7 @@ export class RoomFiles {
       const b = new Uint8Array(await new Response(res.body!.pipeThrough(new TransformStream({ transform(c, to) { alive(); to.enqueue(c); } })).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (b.byteLength !== r.src.info.bytes) throw new Error('length');
       if (r.stop !== stop || (r.state as State) !== 'coming') return;
       this.note(r, 'fetched', performance.now() - t); r.tries = 0; r.state = 'filling'; let p = 0;
-      r.src.info.meshes.forEach((e, i) => e.levels.forEach((l, k) => { const at = p; p += levelBytes(l); r.todo.push(() => { const m = r.meshes[i], g = (m.userData.levels as THREE.BufferGeometry[])[k]; r.bytes += fill(g, e, l, b, at); this.upload.push({ m, g, r }); }); }));
+      r.src.info.meshes.forEach((e, i) => { let was: Raw | undefined; e.levels.forEach((l, k) => { const at = p, next = !!e.levels[k + 1]?.same; p += levelBytes(l); r.todo.push(() => { const m = r.meshes[i], g = (m.userData.levels as THREE.BufferGeometry[])[k]; r.bytes += fill(g, e, l, b, at, was, (x) => { was = next ? x : undefined; }); this.upload.push({ m, g, r }); }); }); });
     } catch (e) {
       if (r.stop !== stop || r.state !== 'coming') return;
       // the room stays as blocks; try again after 1, 2, 4 … 30 seconds while somebody is near
