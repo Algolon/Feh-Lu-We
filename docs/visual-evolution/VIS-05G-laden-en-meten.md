@@ -44,6 +44,8 @@ Voortgang, de naam van de stap, verstreken tijd en, als het stokt, de reden in g
 
 ## 4. De lichte telefoonmeting
 
+> **Vervangen door één meting** met ingebouwde tegenproeven, zie [PERF-01](PERF-01-telefoonmeting.md), hoofdstuk 6. Snel en uitgebreid bestaan niet meer.
+
 | | Snel | Uitgebreid |
 |---|---|---|
 | Duur | Ongeveer 3 minuten | Ongeveer 10 minuten |

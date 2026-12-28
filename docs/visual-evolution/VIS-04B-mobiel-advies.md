@@ -1,5 +1,7 @@
 # VIS-04B: advies voor telefoons
 
+> **Vervangen door [PERF-01](PERF-01-telefoonmeting.md).** Daar staan je nieuwe meting, wat die bewijst en het voorstel voor drie standen. Dit document blijft als geschiedenis.
+
 **Stand:** er is nog geen meting van E+ of E+ Assets op een telefoon. Er is één oude meting, van het huidige spel. Alles hieronder is voorbereiding. **Er is geen nieuwe kwaliteitsstand ingevoerd.**
 
 ## 1. Wat we van de oude meting mogen gebruiken
