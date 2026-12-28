@@ -1,0 +1,21 @@
+// VIS-05: one walk from the forecourt to the upper floor, and the same walk back, at the player's speed; frames for a film (review build; REVIEW_URL, default :4180)
+//   node scripts/vis-05-hal-film.mjs OUT CONFIG op|neer part/parts      STAIR=D:G34b for the study; the old stair (A) has its foot elsewhere, so its way bends there
+import { chromium } from 'playwright-core';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [out, cfg, dir = 'op', part = '0/1'] = process.argv.slice(2), [k, of] = part.split('/').map(Number), FPS = 20, V = 3.0; mkdirSync(out, { recursive: true });
+const foot = cfg === 'A' ? [[90, 85.2], [92.4, 85.0], [94, 86.0], [94, 96.4]] : [[90, 86], [91.6, 88.8], [93.2, 90.1], [94, 91.4], [94, 96.4]];
+let pts = [[90, 71], [90, 78], [90, 82.4], ...foot, [92.2, 97.1], [88.4, 97.2], [86.0, 95.6], [86.0, 91.2]]; if (dir === 'neer') pts = pts.reverse();
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
+let bad = 0; const err = (t) => { if (bad++ < 3) console.log('ERR', t.slice(0, 400)); }; p.on('pageerror', (e) => err(e.message)); p.on('console', (m) => (m.type() === 'error' || /INVALID/.test(m.text())) && err(m.text()));
+await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=low&aa=1&dpr=1`); await p.waitForFunction(() => window.__bench, null, { timeout: 60000 }); await p.addStyleTag({ content: '#app > *:not(canvas), #start { visibility: hidden !important }' }); await p.evaluate(() => __game.start(false));
+const st = process.env.STAIR?.split(':'); if (st) await p.evaluate(() => { __bench.SAVE.walls = __bench.SAVE.memory = false; }); await p.evaluate((c) => __bench.apply(__bench.CONFIGS[c]), cfg); if (st) await p.evaluate(async ([a, d]) => { __bench.stair(a, 'stof'); __bench.arrival(d); await __bench.light(a); }, st);
+await p.evaluate(() => { const g = __game; for (const d of ['door.front', 'door.entranceHall', 'door.library']) g.state.open[d] = true; g.world.syncAll(); });
+// round the corners: cut each one twice (Chaikin), which stays inside the corners and so never crosses a rail
+let s = pts; for (let r = 0; r < 3; r++) s = [s[0], ...s.slice(0, -1).flatMap((a, i) => { const c = s[i + 1]; return [[a[0] * 0.75 + c[0] * 0.25, a[1] * 0.75 + c[1] * 0.25], [a[0] * 0.25 + c[0] * 0.75, a[1] * 0.25 + c[1] * 0.75]]; }), s.at(-1)];
+const L = [0]; for (let i = 1; i < s.length; i++) L.push(L[i - 1] + Math.hypot(s[i][0] - s[i - 1][0], s[i][1] - s[i - 1][1])); const at = (d) => { let i = 0; while (i < s.length - 2 && L[i + 1] < d) i++; const u = Math.min(1, (d - L[i]) / (L[i + 1] - L[i] || 1)); return [s[i][0] + (s[i + 1][0] - s[i][0]) * u, s[i][1] + (s[i + 1][1] - s[i][1]) * u]; };
+const n = Math.floor(L.at(-1) / V * FPS), W = Array.from({ length: n + 1 }, (_, i) => at(i / FPS * V)), start = dir === 'neer' ? 3.35 : 0, Y0 = await p.evaluate(([W, y]) => W.map(([x, z]) => (y = __game.world.col.supportHeight(x, z, y, 0.42))), [W, start]);
+const Y = Y0.map((_, i) => { let t = 0, c = 0; for (let j = -4; j <= 4; j++) { const v = Y0[i + j]; if (v !== undefined) { t += v; c++; } } return t / c; }), N = (i) => Math.max(0, Math.min(n, i));
+const dirs = W.map((a, i) => { const c = W[N(i + 12)], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return l > 0.3 ? [(c[0] - a[0]) / l, (c[1] - a[1]) / l] : null; }); for (let i = 1; i <= n; i++) dirs[i] ??= dirs[i - 1];
+for (let i = 0; i <= n; i++) { if (i % of !== k) continue; let x = 0, z = 0; for (let j = -10; j <= 10; j++) { const d = dirs[N(i + j)]; x += d[0]; z += d[1]; } const l = Math.hypot(x, z) || 1, ahead = Math.max(-1.1, Math.min(1.1, Y[N(i + 16)] - Y[i]));
+  const u = await p.evaluate(([at, look]) => { __bench.goTo(at, look); return document.getElementById('game').toDataURL('image/jpeg', 0.88); }, [[W[i][0], W[i][1], Y[i]], [W[i][0] + x / l * 4, Y[i] + 1.62 + ahead * 0.75, W[i][1] + z / l * 4]]); writeFileSync(`${out}/${String(i).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); }
+await b.close(); console.log('klaar', cfg, dir, part, n + 1, 'beelden', Math.max(...Y).toFixed(2), bad ? `${bad} fouten` : 'ok'); process.exit(bad ? 1 : 0);

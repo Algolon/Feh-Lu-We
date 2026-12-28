@@ -102,7 +102,8 @@ export function hallPlant(c: Ctx, x: number, z: number, y: number): boolean {
 }
 /** The lantern over the way in: the same tin one that stands under the wall table, hung on a rod, above every head and every door that swings here. */
 function porch(c: Ctx) {
-  const y = 2.42, k = 1.4, m = planMatrix(90, y, 81.2), P = H.lantern().map((q) => ({ ...q, g: q.g.scale(k, k, k) }));
+  const y = 2.42, k = 1.4, m = planMatrix(90, y, 81.2), P = H.lantern().slice(1).map((q) => ({ ...q, g: q.g.scale(k, k, k) })); // without its solid foot: from below that was a black plate over your head
+  for (const s of [-1, 1]) { P.push(F.brass(F.at(new THREE.BoxGeometry(0.2, 0.02, 0.022), 0, 0.012, s * 0.089), BRASS), F.brass(F.at(new THREE.BoxGeometry(0.022, 0.02, 0.156), s * 0.089, 0.012, 0), BRASS)); } P.push(F.brass(F.at(new THREE.BoxGeometry(0.156, 0.012, 0.016), 0, 0.012, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.03, 0.004], [0.044, 0.018], [0.04, 0.02, 1], [0, 0.02, 1]], e), 0, 0.014, 0), BRASS));
   P.push(F.brass(F.at(new THREE.CylinderGeometry(0.006, 0.006, 3.116 - y - 0.55, 6), 0, (3.116 - y + 0.55) / 2, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.012, 0, 1], [0.05, 0.02], [0.055, 0.03, 1], [0, 0.03, 1]], e), 0, 3.116 - y - 0.03, 0), BRASS)); lay(c, named('hanglantaarn', P), m);
   const g = new THREE.CylinderGeometry(0.03, 0.03, 0.13, 10); g.translate(0, 0.1, 0); c.b.add(getKit().M.glow, g, m, '#f2c884', c.chunk, false, 0); g.dispose();
 }
