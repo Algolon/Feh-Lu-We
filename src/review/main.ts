@@ -12,6 +12,7 @@ import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
 import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, room, SAVE, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, ROOM_SPOTS, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { boot } from './boot';
 import { pageScreen, undisturbed, Watch } from './watch';
 import { advice, ORDER, PACE, phoneRound, STEPS, WALK, type PhoneRound } from './phone';
 import { placed } from '../studio/variants';
@@ -67,17 +68,17 @@ card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing
 start.append(card);
 const begin = async (measure: boolean) => {
   if (busy) return;
-  busy = true; go.disabled = play.disabled = true; go.textContent = 'Laden…';
-  await nap(30);
+  busy = true; go.disabled = play.disabled = true; boot.info({ keuze: memo.cfg, kwaliteit: memo.quality, scherpte: memo.dpr ?? null, randen: memo.aa ?? null, meting: memo.phone ? `telefoon ${memo.phone.step}` : memo.sweep ? `beeld ${memo.sweep.stage}` : null });
   try {
-    // the world is built once, with the chosen version
-    await prepare(CONFIGS[memo.cfg]); select(CONFIGS[memo.cfg]);
+    // the world is built once, with the chosen version. VIS-05G: every step is named and ends (review/boot.js); the sound is not waited for
+    boot.step('Kamers, stoffen en platen ophalen', 30, 0.2); await nap(30); await boot.guard(prepare(CONFIGS[memo.cfg])); select(CONFIGS[memo.cfg]);
     void game.audio.unlock().catch(() => {});
-    await game.start(false);
-    mount(); busy = false;
+    boot.step('Huis opbouwen. Het beeld staat even stil, dat hoort zo', 60, 0.5); await nap(60); await boot.guard(game.start(false));
+    boot.step('Eerste beeld tekenen', 30, 0.9); await nap(30); mount(); await boot.guard(new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); boot.done(); busy = false;
     if (memo.phone) await phone(); else if (memo.sweep) await sweep(); else if (measure) startPhone();
-  } catch (e) { busy = false; fail(e); }
+  } catch (e) { busy = false; memo.phone = memo.sweep = undefined; memo.dpr = memo.aa = undefined; remember(); boot.fail(e); }
 };
+boot.ready(); boot.info({ versie: BUILD }); if (!memo.sweep && !memo.phone) boot.done();
 go.onclick = () => begin(true); if (memo.sweep || memo.phone) queueMicrotask(() => void begin(false)); // the quality test goes on after a reload
  play.onclick = () => begin(false);
 const fail = (e: unknown) => { console.error(e); say(`Er ging iets mis: ${e instanceof Error ? e.message : e}`); };

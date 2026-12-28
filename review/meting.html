@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Feh Lu We telefoonmeting</title>
+    <meta name="claude:search" content="Korte automatische snelheidsmeting voor een telefoon. De pagina vergelijkt de huidige versie van het spel met de vernieuwde hal en woonkamer, loopt zelf een vaste route en toont daarna een tabel met beelden per seconde, haperingen en geheugen." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <link rel="icon" href="favicon-32.png" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game" aria-label="Spelwereld"></canvas>
+      <div id="zone-move" class="zone" aria-hidden="true"></div>
+      <div id="zone-look" class="zone" aria-hidden="true"></div>
+      <div id="stick" aria-hidden="true"><div id="stick-knob"></div></div>
+      <div id="hud" hidden></div>
+      <div id="overlay" hidden></div>
+      <div id="start" hidden></div>
+    </div>
+    <script type="module" src="../src/review/meting.ts"></script>
+  </body>
+</html>
