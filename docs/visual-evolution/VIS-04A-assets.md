@@ -130,3 +130,19 @@ Belangrijker: een doorzichtige rand vraagt een eigen materiaal, dus een extra te
 2. **Ruimte bij de tekenopdrachten.** Tijdens een wandeling is 137 het hoogst. *(Rechtgezet in VIS-04B: hier stond dat een vast standpunt precies op de grens van 150 zit. Dat was een meetfout; het zijn er 69. Zie de [benchmark](VIS-04B-benchmark.md).)*
 3. **Schaduw onder en tussen zachte vormen** in de avond.
 4. Eigen textiel van jouw hand: een goed bronbeeld maakt kussens en gordijnen echt van dit huis.
+
+## 9. Inventaris na de hal (VIS-05 en VIS-05F)
+
+| Onderdeel | Gemaakt met | Staat in | Status |
+|---|---|---|---|
+| Trap D met wangen, balusters, trappaal | `src/studio/hall.ts` | HD, HV | Goedgekeurd |
+| Stenen treden als losse blokken | idem, `fine('steen')` | HV | Wacht op akkoord |
+| Stenen treden met strakke hoeken | idem, `fine('vorm')` | HS2 | Studie, afgeraden |
+| Loper tot op het steen, koperen roeden | idem, `fine('loper')` | HV | Wacht op akkoord |
+| Eiken doorgang 3,40 m met bovenlicht | `src/studio/hall.ts` | HD, HV | Goedgekeurd |
+| Natuurstenen vloer met band | idem | HD, HV | Goedgekeurd |
+| Kroon van klimmend eik, twaalf kaarsen | `src/studio/hallRoom.ts` | HD; lager en zelf verlicht in HV | Goedgekeurd; verfijning wacht |
+| Inbouwkast onder de trap | idem | HD, HV | Goedgekeurd |
+| Bank, kapstok, jassen, laarzen, kruik met stokken | idem | HD, HV | Goedgekeurd |
+| Plaid, omgevallen laars, paraplu | idem, `fine('gebruik')` | HV | Wacht op akkoord |
+| Vier seizoenen, FLW-D2-038 | origineel bestand, ongewijzigd | HD, HV | **Onder voorbehoud** van herkomst en rechten, zie [register](../reference/flw/MANIFEST.md) |

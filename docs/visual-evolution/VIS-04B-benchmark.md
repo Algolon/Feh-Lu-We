@@ -124,3 +124,21 @@ LATE=1 node scripts/bench.mjs LEA                 # kamers uit een bestand
 ```
 
 Het script stopt met een foutcode bij een verkeerde naam. Beelden boven budget staan met naam in de uitvoer, zodat je ze kunt nalopen.
+
+## 7. De hal erbij (VIS-05F, 28 december 2026)
+
+Zelfde vaste benchmark, stand Laag. Beide met woonkamer E+ Assets en gordijn B. Links de goedgekeurde hal, rechts de verfijnde. Budget: 750k driehoeken en 150 tekenopdrachten.
+
+| Reeks | Beelden | HD, hoogste | HV, hoogste | Helft van de beelden, HD → HV |
+|---|---|---|---|---|
+| Binnen | 252 | 651k / 129 | 655k / **119** | 56 → 52 |
+| Buiten | 312 | 690k / **169** | 678k / **148** | 64 → 60 |
+| Vaste route | 187 | 597k / 130 | 596k / **119** | 83 → 77 |
+| Route met tuin | 363 | 607k / 134 | 606k / **120** | 80 → 71 |
+| Extra: zwaarste zichtlijn in de hal, alle deuren open | 45 | 600k / 144 | 599k / **133** | – |
+
+- **Buiten staat nu ook het zwaarste beeld binnen het budget.** Dat was al vóór de hal te hoog (163) en werd door de hal 169.
+- Het doel van 135 in huis is gehaald, met 2 over. Dat is krap: een volgende kamer moet zijn eigen ruimte meebrengen.
+- Driehoeken veranderen nauwelijks. De winst zit in samenvoegen, niet in weglaten.
+- Prijs: 4 shaderprogramma's meer (148 → 152). Vormen op de videokaart 62,5 → 59,5 MB.
+- De punten uit hoofdstuk 4 gaan over de stand vóór de hal.

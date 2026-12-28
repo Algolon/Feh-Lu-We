@@ -66,3 +66,28 @@ Meubels, licht en materialen blijven altijd gelijk. **Wat ik afraad:** onderdele
 | Weglaten achter muren is trager | Die techniek uit op telefoons, budget opnieuw bekijken: zonder is het 765.000 tot 796.000 |
 
 **Eén telefoon is geen norm.** Voor een definitieve stand heb ik minstens ook een toestel van drie tot vijf jaar oud nodig.
+
+## 6. Nieuwe meting met één knop (VIS-05F)
+
+De startknop **Meting starten** vervangt de vier losse metingen hierboven voor de hal. Duur ongeveer 12 minuten; de pagina laadt zichzelf twee keer opnieuw.
+
+| | |
+|---|---|
+| Versies | Verfijnde hal, huidige spel, definitieve hal, verfijnde hal met gewone woonkamer, en ter controle nog eens de verfijnde hal |
+| Scherptes | 1 met harde randen, 1,5 met zachte randen, 2 met zachte randen |
+| Route | 97 m lopen: voorplein, hal, trap op, trap af, woonkamer; deuren gaan onderweg open |
+| Per ronde | Gemiddelde FPS, P50, P95, P99, haperingen boven 50 ms, verloop in vijf stukken, echte beeldmaat, instellingen, geheugen |
+| Apart geteld | Opbouwen van de wereld, eerste gebruik van alle materialen, en gewoon tekenen |
+| Beveiliging | Een gestoorde ronde gaat over. Eerste en laatste ronde van elk deel zijn gelijk; verschillen ze meer dan 15%, dan werd de telefoon warm |
+
+**Wat vast staat:** de meting zelf werkt, nagespeeld in software met 15 rondes. **Wat niet vast staat:** elke uitspraak over snelheid. Er is nog geen telefoonmeting van de hal.
+
+**Hoe we de uitslag lezen**
+
+| Uitkomst op jouw telefoon (Adreno 830, sterk) | Dan |
+|---|---|
+| P95 onder 18 ms op scherpte 2 | Stand Hoog kan scherpte 2 krijgen; voor gewone telefoons blijft 1,5 het voorstel |
+| P95 onder 18 ms op 1,5, niet op 2 | 1,5 met zachte randen; meest waarschijnlijk, gezien je voorkeur voor een rustige 60 |
+| Ook 1,5 lukt niet | Eerst zoeken wat het beeldpuntwerk zo duur maakt, vóór een volgende kamer |
+
+Een gewone of oudere telefoon is naar schatting twee tot vier keer zo traag. Dat is een aanname over klassen toestellen, geen meting. Hij is te toetsen door dezelfde knop op één toestel van een paar jaar oud in te drukken.

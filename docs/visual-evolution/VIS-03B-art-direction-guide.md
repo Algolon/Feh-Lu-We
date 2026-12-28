@@ -178,3 +178,33 @@ Nergens anders: niet in D, E, het huidige spel of een andere kamer. De ingelijst
 5. **Herkenbaar blijven.** De nabouw in E+ is vlakker dan het origineel: ondiepe lobben in plaats van losse bladeren. Bij een volgende ronde hoort hij dichter bij het origineel te komen of te verdwijnen, niet verder af te slijten. Zie de audit in [VIS-03G](VIS-03G-technische-consolidatie.md).
 
 Elke nieuwe plek komt eerst in deze tabel.
+
+## 13. Kwaliteitsreferentie: hier vergelijk je mee
+
+Vastgesteld 28 december 2026, na de woonkamer (E+ Assets met gordijn B) en de hal (VIS-05, verfijnd in [VIS-05F](VIS-05F-verfijning-hal.md)). De hal is goedgekeurd; de verfijning `HV` wacht nog op akkoord. Waar die twee verschillen, staat dat erbij.
+
+| Onderdeel | Referentie | Waarom deze | Kijk vooral naar |
+|---|---|---|---|
+| Architectuur | Hal: trap D, eiken doorgang van 3,40 m | Alles wat hangt, rust ergens op | Galerij op balk en console, trap met wangen |
+| Schaal en verhouding | Hal, gezien vanaf de eerste stap | Gewone traptreden, leuning op handhoogte, ruimte voor twee | Trap tegenover deur en plafond |
+| Hout | Woonkamer: gebint en tafels; hal: trappaal | Nerf volgt de vorm, randen licht afgesleten | Van 2 m en van 0,5 m |
+| Natuursteen | Hal: vloer met band; treden in `HV` | Voeg, eigen tint per blok, slijtage alleen op de looplijn | Stenen treden van dichtbij |
+| Textiel | Woonkamer: gordijn B, kussens, deken; hal: loper in `HV` | Valt en plooit als stof, geen plank | Loper over de neus van de trede |
+| Meubels | Woonkamer: bank, leren stoel, lage tafel | Kloppende bouw, zitkuil, verschil per stuk | Naden en poten |
+| Planten | Woonkamer: kamerlinde en varens | Blad met dikte en richting | Bladrand op 1 m |
+| Kunst | Hal: vier seizoenen, sobere lijst | Eigen kunst, van dichtbij scherp, op looprichting | Rechten: zie het register |
+| Licht overdag | Hal, vestibule | Neutraal; bron aanwijsbaar | Geen gele waas op kalk en plafond |
+| Licht in de avond | Hal in `HV` | Donkere hoeken blijven donker; elke brandende lamp maakt zelf licht | Kroon, wandlampen, schakelaars |
+| Fysieke geloofwaardigheid | Beide: 0 vondsten in `believe` | Niets zweeft, steekt door of valt om | – |
+| Leven | Woonkamer: open boek en spel; hal in `HV`: plaid, omgevallen laars | Twee of drie dingen zijn genoeg | Leest niets als aanwijzing? |
+| Prestaties | Hal in `HV` | Hetzelfde beeld in minder tekenopdrachten | [Benchmark](VIS-04B-benchmark.md), hoofdstuk 7 |
+| Herbruikbaarheid | Woonkamer: families en stoffenplaat; hal: samenvoegen per materiaal | Tweede kamer kostte geen nieuwe texturen van betekenis | [Productiehandleiding](VIS-04B-productiehandleiding.md) |
+
+**Nog niet bewezen**
+
+- Snelheid en warmte op een echte telefoon, van woonkamer én hal. Ook niet op een zwakkere telefoon.
+- Tegels, keukenfronten, water en glas van dichtbij: daar bestaat nog geen referentie voor.
+- Een kamer over twee verdiepingen, zoals de bibliotheek.
+- Slaapkamers: linnengoed en een bed zijn nooit gemaakt.
+- Of iemand anders dan de eigenaar de kamers als één huis ervaart.
+- Buiten: het voorplein en het bos halen dit niveau niet.

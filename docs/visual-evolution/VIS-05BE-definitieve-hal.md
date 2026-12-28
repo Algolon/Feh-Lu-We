@@ -102,15 +102,17 @@ De studie uit A2 zat op 875k / 221 in huis, met de regel "achter muren weglaten"
 
 ## 8. Afwijkingen en open punten
 
+**Besluit 28 december 2026:** deze hal is goedgekeurd en blijft ongewijzigd staan als vergelijking (`HD`). De verfijning staat ernaast als `HV`, zie [VIS-05F](VIS-05F-verfijning-hal.md). De laatste kolom zegt wat er met elk punt gebeurde.
+
 | Punt | Status |
 |---|---|
-| FLW-D2-038, Bos in vier seizoenen, hangt langs de trap | In het register staat geen uitdrukkelijk akkoord voor dit bestand. Hier alleen als voorstel |
+| FLW-D2-038, Bos in vier seizoenen, hangt langs de trap | Goedgekeurd **onder voorbehoud van herkomst en gebruiksrechten**. Herkomst staat in het bestand zelf; een licentieverklaring ontbreekt nog |
 | Hoofdtrap wijkt af van het levelplan (S01) | Goedgekeurd binnen dit experiment |
 | Gang naar de bibliotheek en eetkamer | Buiten opdracht, houden het oude plafond en de oude wanden. De overgang is zichtbaar |
-| Rode kratten bij het westraam, poster, geel briefje | Horen bij het spel en blijven staan. De kratten zijn het felste ding in de hal |
+| Rode kratten bij het westraam, poster, geel briefje | Horen bij het spel en blijven staan. De kratten waren het felste ding in de hal; in `HV` rustiger rood |
 | Dunne verticale naden in het pleisterwerk van de noordmuur | Ook in productie; niet aangepast |
 | Koperen roeden op de loper zijn gestippeld op lage resolutie | Blijft op DPR 1 |
-| Onderkant van de kroon is donker in de avond | Leesbaar als silhouet |
+| Onderkant van de kroon is donker in de avond | Opgelost in `HV`: verlicht door zijn eigen kaarsen |
 | Eikenblad | Niet gebruikt; blijft bij de woonkamer |
 
 ## 9. De werkwijze in de tweede kamer

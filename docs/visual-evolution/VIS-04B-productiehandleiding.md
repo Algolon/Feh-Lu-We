@@ -143,7 +143,7 @@ Alles wat VIS-01 tot en met VIS-04B heeft opgeleverd, zodat een volgende sessie 
 | Prijs | 0,8 tot 1,2 ms rekenwerk per beeld, 10,8 MB, 0,4 s start | 0,2 tot 0,5 s start | Losse beelden tot tweemaal zo lang als je van ver komt aanlopen | Opnieuw bakken na elke wijziging, ongeveer een minuut |
 | Ontwerpkeuze | Geen | Geen | Geen | Wat in de kamer hoort en wat altijd geladen blijft |
 | Grens | Kan nadeel geven bij trage processor en snelle videokaart | Alleen vaste vormen | Eerste deur tijdens rennen hapert nog | 1,5 MB per bestand; woonkamer is vol |
-| Controle | `occlusion-check.mjs`, 0 verschil | Beeldcontrole | `hitch-scenarios.mjs` | `rooms-check.mjs`, negen situaties |
+| Controle | `occlusion-check.mjs`, 0 verschil, ook met `OUTSIDE=1` en `WALK=1` | Beeldcontrole | `hitch-scenarios.mjs` | `rooms-check.mjs`, negen situaties |
 | Hangt af van | Niets | Niets | Niets; werkt beter met PR #140 | 2 en 3 zijn handig, niet nodig |
 | Telefoon nodig? | **Ja** | Nee | **Ja** | **Ja** (hapering) |
 
@@ -191,7 +191,7 @@ Strengere laadcontroles (`rooms-check.mjs` met `PROVE=1`) horen bij kamers los l
 | 9 | Eigenaar loopt erdoor en meet op de telefoon | **Eigenaar akkoord** |
 | 10 | Eén PR per kamer, uit achter een vlag | Aparte toestemming voor uitrol |
 
-**Geschat werk:** 2 tot 4 dagen per kamer als de families bestaan; de hal eerder 5 tot 8, omdat de trap het spel raakt.
+**Geschat werk (menselijke planning uit VIS-04B, niet nagemeten):** 2 tot 4 dagen per kamer als de families bestaan; de hal eerder 5 tot 8, omdat de trap het spel raakt.
 
 **Bijgesteld na de hal (VIS-05B t/m E), de tweede kamer**
 - **Stap 3 hoort ook: één verzameling per materiaal voor de hele kamer.** Dat scheelde in de hal 6 tekenopdrachten in het zwaarste beeld zonder dat er iets uit beeld ging. Achteraf doen kost een extra ronde controles.
@@ -200,8 +200,34 @@ Strengere laadcontroles (`rooms-check.mjs` met `PROVE=1`) horen bij kamers los l
 - **Raakt de kamer een looproute of trap, plan dan eerst het verhuizen van opgeslagen posities.** Voorbeeld: `src/world/hallPlan.ts`, met de looptest in `scripts/vis-05-hal-loop.mjs`.
 - Eerlijke beelden: laat de camera eerst binnenkomen en ga dan pas naar de plek. Anders branden per versie andere lampen.
 
+**Bijgesteld na de verfijning van de hal (VIS-05F)**
+- **Bundelen in één keer goed:** `src/world/tight.ts` voegt samen wat hetzelfde materiaal heeft, laat lege verzamelingen weg en tekent wat achter muren ligt niet. Winst in de hal 7 tot 14 tekenopdrachten per beeld, zonder zichtbaar verschil. Zet het aan zodra de kamer staat.
+- **Een vaste lamp krijgt berekend licht dat aan zijn schakelaar hangt.** De drie bewegende lampen blijven voor wat je draagt of aansteekt. Zo brandt er nooit een lamp die niets verlicht.
+- **Klopt een vorm niet, probeer dan eerst voeg, tint en schaduw.** Bij de stenen treden maakte een andere vorm het juist slechter. Eén doorlopend element, de loper, deed het meeste.
+- **Kijk ook door de deur naar de kamer ernaast.** De witte vlekken in de woonkamer waren alleen vanuit de hal te zien en zijn in VIS-05 gemist.
+- **Vergelijk punt voor punt** met `scripts/vis-05f-same.mjs` als een wijziging het beeld niet mag veranderen.
+
 **Valkuilen die al een keer tijd kostten**
+- Een vlak dat precies van opzij wordt gezien, kan een ongeldige kleur geven. Eén zo'n punt verspreidt zich via een spiegelbeeld over een hele vloer. In het lichtveld is dat nu afgevangen; een nieuwe shader moet het ook doen.
 - Kamerbestanden en pakketten horen bij de broncode. Wijzig je iets in `src/world` of `src/studio`, maak ze dan opnieuw, met de volledige lijst varianten.
 - Het eerste beeld na een sprong telt voorbereiding mee. Neem het tweede.
 - Laat een meting vastleggen wat er echt stond. Een knop die altijd E+ mat, viel pas in deze ronde op.
 - Een gordijn dat klopt, kan door de kist ernaast steken. Draai `believe` na elke verschuiving.
+
+## 7. Voorstel: volgorde van de overige kamers
+
+Nog niet begonnen; dit is een voorstel. Woonkamer, eetkamer, keuken en achterhal staan via een open doorgang met de hal in verbinding, dus zonder deur ertussen. Daar valt het verschil met de nieuwe stijl het eerst op.
+
+| # | Kamer | Zichtlijn | Deelt | Hangt af van | Verhaal en spel | Beeldwinst |
+|---|---|---|---|---|---|---|
+| 1 | **Achterhal en overloop** | Eindpunt van de as uit de voordeur; oud plafond grenst aan de hal | Alles uit de hal | Niets nieuws | Kelderdeur moet verzegeld en leesbaar blijven | Middel, voor weinig werk |
+| 2 | **Eetkamer en keuken**, één ontwerp, twee opleveringen | Beide open naar de hal en naar elkaar | Tafel, stoelen, gordijn, vloer, balken | Nieuwe familie: kasten, werkblad, tegel | Serveerplan en doorgeefluik in de keuken horen bij puzzel A | **Groot**: nu het zwaarst en vlakst |
+| 3 | **Bibliotheek** | Via deuren van woonkamer en achterhal | Eik, kunst, leren stoel, lampen | Eenvoudige vorm voor "gezien vanuit de buurkamer"; twee verdiepingen; veel boeken | Sterkste kamer van het huis | **Groot**, hoogste risico |
+| 4 | **Studeerkamer** | Alleen boven | Bibliotheek op kleine schaal | Bibliotheek | Hoort bij de eerste puzzelstappen | Middel |
+| 5 | **Slaapkamers en badkamer** | Achter deuren | Gordijn, kast, stof | Nieuwe familie: bed en linnengoed | Weinig | Middel, goed in serie te maken |
+| 6 | **Serre en biljart** | Van buiten zichtbaar | Planten | Glas en water | Serre is puzzelplek | Middel tot groot |
+| 7 | **Kelder en dienstvertrekken** | Geen | Steen | Eigen lichtplan | Hier horen de oude sporen | Klein, sfeer groot |
+
+**Waarom niet eerst de bibliotheek, de mooiste kamer?** Omdat hij twee dingen nodig heeft die nog nooit zijn gemaakt. Achter een open deur kost hij nu al 114k driehoeken. De achterhal test eerst of de werkwijze ook snel is als er niets nieuws nodig is. Kost die kamer meer dan de helft van de hal, dan klopt deze volgorde niet en moet de werkwijze eerst beter.
+
+**Buiten deze lijst:** het voorplein. Dat is de eerste indruk en blijft een grote lege vlakte.

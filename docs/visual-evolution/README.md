@@ -11,7 +11,7 @@ Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen 
 
 **VIS-04B, werkwijze:** [gordijnen](VIS-04B-gordijnen.md) · [**productiehandleiding**](VIS-04B-productiehandleiding.md) · [benchmark](VIS-04B-benchmark.md) · [mobiel advies](VIS-04B-mobiel-advies.md) · [volgorde en risico's](VIS-04B-integratie-en-risicos.md)
 
-**VIS-05, hal en trap:** [vooronderzoek hal](VIS-05-vooronderzoek-hal.md) · [drie trappen, review 1](VIS-05A-ruimtelijke-compositie.md) · [aankomst en trap, laatste studie](VIS-05A2-aankomst-en-trap.md) · [**de definitieve hal**](VIS-05BE-definitieve-hal.md)
+**VIS-05, hal en trap:** [vooronderzoek hal](VIS-05-vooronderzoek-hal.md) · [drie trappen, review 1](VIS-05A-ruimtelijke-compositie.md) · [aankomst en trap, laatste studie](VIS-05A2-aankomst-en-trap.md) · [de definitieve hal](VIS-05BE-definitieve-hal.md) · [**de verfijnde hal**](VIS-05F-verfijning-hal.md)
 
 ## 1. Diagnose
 
