@@ -86,7 +86,7 @@ const fail = (e: unknown) => { console.error(e); say(`Er ging iets mis: ${e inst
 const panel = el('section', 'rv'), bar = el('button', 'rv-tab', 'Meten'), body = el('div', 'rv-body'), live = el('pre', 'rv-live');
 const cover = el('div', 'rv-cover'), msg = el('p'), sub = el('p', 'rv-sub'), acts = el('div', 'rv-row'), table = el('div', 'rv-table');
 panel.setAttribute('aria-label', 'Meetpaneel'); cover.setAttribute('role', 'status');
-const box = el('div', 'rv-box'); box.append(msg, sub, table, acts); cover.append(box); cover.hidden = true;
+const box = el('div', 'rv-box'); box.append(msg, sub, acts, table) /* the buttons first: on a phone held sideways a long table would hide them */; cover.append(box); cover.hidden = true;
 const say = (t: string, small = '') => { cover.hidden = false; msg.textContent = t; sub.textContent = small; table.replaceChildren(); acts.replaceChildren(btn('Sluiten', () => { cover.hidden = true; resume(game); })); };
 function btn(t: string, f: () => void) { const b = el('button', '', t); b.type = 'button'; b.onclick = f; return b; }
 
@@ -258,7 +258,7 @@ async function phone() {
     const rows = P.rows, drift = steps.map((_, k) => { const a = rows[k * ORDER.length].spots, b = rows[(k + 1) * ORDER.length - 1].spots, t = (q: Cost[]) => q.reduce((x, y) => x + y.ms, 0); return +(t(b) / t(a) - 1).toFixed(3); });
     const result = { soort: 'telefoon', datum: new Date().toISOString(), build: BUILD, seconden: Math.round((Date.now() - P.at) / 1000), probleem: '', toestel: device(game), verloopPerDeel: drift, route: { meter: Math.round(WALK.slice(1).reduce((t, b, i) => t + Math.hypot(b[0] - WALK[i][0], b[1] - WALK[i][1]), 0)), snelheid: PACE.speed }, gestoord: P.bad, rondes: rows };
     memo.phone = undefined; memo.dpr = memo.aa = undefined; memo.cfg = P.was; remember();
-    (window as unknown as { __result: object }).__result = result; msg.textContent = 'Klaar: alle hallen bij drie scherptes'; sub.textContent = `${advice(rows)} Verloop per deel: ${drift.map((d) => `${Math.round(d * 100)}%`).join(', ')}${drift.some((d) => Math.abs(d) > 0.15) ? '; de telefoon werd warm, dus meet later nog eens' : ''}.${P.bad.length ? ` ${P.bad.length} gestoorde rondes zijn overgedaan.` : ''}`;
+    (window as unknown as { __result: object }).__result = result; msg.textContent = `Klaar: alle hallen bij ${steps.length === 1 ? 'één scherpte' : `${steps.length} scherptes`}`; sub.textContent = `${advice(rows)} Verloop per deel: ${drift.map((d) => `${Math.round(d * 100)}%`).join(', ')}${drift.some((d) => Math.abs(d) > 0.15) ? '; de telefoon werd warm, dus meet later nog eens' : ''}.${P.bad.length ? ` ${P.bad.length} gestoorde rondes zijn overgedaan.` : ''}`;
     const t = el('table'), h = el('tr'); h.append(...['Versie', 'Scherpte', 'Beeldpunten', 'FPS', 'P50', 'P95', 'P99', 'Haperingen', 'Hal (ms)', 'Wonen (ms)', 'Opbouwen (s)'].map((x) => el('th', '', x))); t.append(h);
     for (const r of rows) { const q = el('tr'); q.append(...[CONFIGS[r.cfg].name, `${n(r.dpr)}${r.aa ? ' zacht' : ''}`, r.resolution, f1(r.walk.fps), f1(r.walk.median), f1(r.walk.p95), f1(r.walk.p99), String(r.walk.hitches), f1(r.spots[0].ms), f1(r.spots[1].ms), f1(r.build / 1000)].map((x) => el('td', '', x))); t.append(q); } table.replaceChildren(t);
     const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
