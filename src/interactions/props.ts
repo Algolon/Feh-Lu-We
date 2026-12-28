@@ -34,6 +34,8 @@ export interface DoorOpts {
   pair?: { x: number; z: number; dir: Dir; swing: 1 | -1 };
   /** VIS-05B: another leaf (hinge at the origin, along +X, base at 0) for the same door; how far it opens when that is more than a right angle. */
   leaf?: (b: Batcher) => void;
+  /** The own leaf is mostly glass: closed, it stops the player and the pointer but not what is drawn behind it. */
+  clear?: boolean;
   open?: number;
 }
 
@@ -162,6 +164,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
     w.visualPassThrough.add(collider);
     if (pair) w.visualPassThrough.add(pair.pcol);
   }
+  if (o.clear) w.visualPassThrough.add(collider);
   const lockId = o.key ? o.lockId ?? `lock.${o.id}` : o.unlock;
   let angle = 0, target = 0, first = true;
   const isLocked = () => !!lockId && !g.state.unlocked.includes(lockId);
@@ -226,7 +229,7 @@ export function makeDoor(w: World, g: GameApi, o: DoorOpts) {
   for (const sw of pair ? [sweepBox, pair.sweep] : [sweepBox]) registerSweep({ id: o.id, x0: sw.minX, x1: sw.maxX, z0: sw.minZ, z1: sw.maxZ, y0: o.y0, y1: o.y0 + o.height });
   const applyCollision = () => { collider.enabled = Math.abs(angle) < SOLID_BELOW; if (pair) pair.pcol.enabled = collider.enabled; };
   // VIS-02C: a leaf on its way hides nothing (World.ajar), though its closed-leaf collider still stands
-  const glass = o.style === 'glass' || o.style === 'foyer-glass', leaves = pair ? [collider, pair.pcol] : [collider];
+  const glass = o.style === 'glass' || o.style === 'foyer-glass' || !!o.clear, leaves = pair ? [collider, pair.pcol] : [collider];
   const markAjar = () => {
     if (angle !== target) { w.ajar.add(o.id); for (const c of leaves) w.visualPassThrough.add(c); }
     else if (w.ajar.delete(o.id) && !glass) for (const c of leaves) w.visualPassThrough.delete(c);

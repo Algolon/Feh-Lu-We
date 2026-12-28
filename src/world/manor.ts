@@ -357,8 +357,8 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   for (const [x0, x1, z0, z1] of [[72.4, 92, 80.4, 109.6], [92, 95, 80.4, 99.6], [92, 95, 104.8, 109.6], [95, 107.6, 80.4, 109.6], [108, 115.6, 92.4, 109.6], [107.4, 108.6, 101.9, 103.1], [111.3, 112.7, 91.6, 92.6], [115.4, 116.4, 101.7, 103.3]] as const) w.col.addFloor(x0, x1, z0, z1, GF);
   w.col.addFloor(ENTRANCE_R02.x0, ENTRANCE_R02.x1, ENTRANCE_R02.faceZ, ENTRANCE_R02.joinZ, GF);
   // ---------------------------------------------------------------- slabs between storeys (walk above, occlude interaction)
-  const slab = (x0: number, x1: number, z0: number, z1: number) => {
-    boxMM(c.b, k.M.wood, '#8a5a34', x0, x1, SLAB_UNDERSIDE, UF, z0, z1, { uv: 2.2, chunk: 'manor' }); // slightly buried over wall/beam heads, no coplanar ceiling strips
+  const slab = (x0: number, x1: number, z0: number, z1: number, tone = '#8a5a34') => {
+    boxMM(c.b, k.M.wood, tone, x0, x1, SLAB_UNDERSIDE, UF, z0, z1, { uv: 2.2, chunk: 'manor' }); // slightly buried over wall/beam heads, no coplanar ceiling strips
     registerSlab({ x0, x1, z0, z1, y0: SLAB_UNDERSIDE, y1: UF });
     w.col.addFloor(x0, x1, z0, z1, UF);
     w.col.addOccluder(x0, x1, z0, z1, SLAB_UNDERSIDE, UF);
@@ -371,8 +371,8 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   slab(ENTRANCE_R02.x0, ENTRANCE_R02.x1, ENTRANCE_R02.faceZ, 84);
   slab(ENTRANCE_R02.x1, 95, 80.4, 84);
   slab(85, 86.8, 84, 95.5); // walkway
-  slab(85, 95, 95.5, 104); // landing
-  slab(85, 95, 104, 109.6); // bath + linen
+  slab(85, 95, 95.5, 104, H?.back?.boards); // landing
+  slab(85, 95, 104, 109.6, H?.back?.boards); // bath + linen
   slab(95, 107.6, 80.4, 109.6); // east upstairs
   slab(83.2, 85, 94, 107.8); // library gallery (east side)
   slab(72.4, 85, 107.8, 109.6); // library gallery (north side)
@@ -413,7 +413,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   wall(c, 'x', 98, 85, 92, GF, CEIL, { ...P, ...own(-1), openings: [{ at: 88.5, w: 4.2, h: 2.7 }] }); // hall | lobby
   wall(c, 'z', 85, 94, 109.6, GF, CEIL, { ...P, openings: [{ at: 101, w: 1.0, h: 2.3 }] }); // library | lobby/billiard
   wall(c, 'x', 94, 72.4, 85, GF, CEIL, { ...P, openings: [{ at: 79, w: 1.6, h: 2.4 }] }); // living | library
-  wall(c, 'x', 104, 85, 92, GF, CEIL, { ...P, openings: [{ at: 86.5, w: 0.9, h: 2.25 }, H?.back?.billiard ?? { at: 90, w: 1.0, h: 2.3 }] }); // lobby | guest WC, billiard
+  wall(c, 'x', 104, 85, 92, GF, CEIL, { ...P, ...(H?.back?.frame ? { frameColor: H.back.frame } : {}), openings: [{ at: 86.5, w: 0.9, h: 2.25 }, H?.back?.billiard ?? { at: 90, w: 1.0, h: 2.3 }] }); // lobby | guest WC, billiard
   wall(c, 'z', 88, 104, 107, GF, CEIL, P); // guest WC | billiard (v0.2 guestWC X 85–88 / Z 104–107)
   wall(c, 'x', 107, 85, 88, GF, CEIL, P);
   // PORTAL-R01: a walkable hal → keuken shortcut just north of the main stair (stair ends at Z95.5).
@@ -453,7 +453,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   wall(c, 'x', 96, 95, 107.6, CEIL, UCEIL, { ...U, openings: [{ at: 98.2, w: 0.95, h: 2.3 }, { at: 104.5, w: 0.95, h: 2.3 }] });
   wall(c, 'z', 101.3, 80.4, 96, CEIL, UCEIL, U); // study | botanic
   wall(c, 'x', 98.6, 95, 107.6, CEIL, UCEIL, { ...U, openings: [{ at: 97, w: 1.2, h: 2.3 }, { at: 101, w: 0.95, h: 2.3 }] }); // ucorr | attic stair, north guest room
-  wall(c, 'x', 104, 85, 95, CEIL, UCEIL, { ...U, openings: [{ at: 87.5, w: 0.9, h: 2.3 }, H?.back?.nook ?? { at: 92, w: 1.2, h: 2.4 }] }); // landing | bath, rear nook
+  wall(c, 'x', 104, 85, 95, CEIL, UCEIL, { ...U, ...(H?.back?.frame ? { frameColor: H.back.frame } : {}), openings: [{ at: 87.5, w: 0.9, h: 2.3 }, H?.back?.nook ?? { at: 92, w: 1.2, h: 2.4 }] }); // landing | bath, rear nook
   wall(c, 'z', 90, 104, 109.6, CEIL, UCEIL, U); // bath | rear nook
   wall(c, 'z', 99, 98.6, 109.6, CEIL, UCEIL, { ...U, openings: [{ at: 108, w: 1.0, h: 2.2 }] }); // attic stair + rear nook east | guest room, linen
   wall(c, 'x', 106.6, 99, 107.6, CEIL, UCEIL, U); // north guest room | linen
@@ -493,8 +493,9 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
     ...(H ? { leaf: H.leaf, open: HALL.passage.open, height: HALL.passage.leafH } : {}), // same id, hinges, width and saved state
   });
   makeDoor(w, g, { id: 'door.library', x: 85, z: 100.5, dir: 'z+', width: 1.0, height: 2.25, y0: GF, swing: -1, color: '#5a3520' });
-  makeDoor(w, g, { id: 'door.billiard', x: 89.5, z: 104, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: 1, ...(H?.back?.billiard.leaf ? { leaf: H.back.billiard.leaf } : {}) }); // v0.2: moved east for the WC (same id/state)
-  makeDoor(w, g, { id: 'door.guestWC', x: 86.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: GF, swing: 1, color: '#efe6d6' });
+  makeDoor(w, g, { id: 'door.billiard', x: 89.5, z: 104, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: 1, ...(H?.back?.billiard.leaf ? { leaf: H.back.billiard.leaf, clear: H.back.billiard.clear } : {}) }); // v0.2: moved east for the WC (same id/state)
+  if (H?.back?.doors) makeDoor(w, g, { id: 'door.guestWC', x: 86.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: GF, swing: 1, color: H.back.doors.wc, ...backLeaf('wc') }); // VIS-06B/C, review build only
+  else makeDoor(w, g, { id: 'door.guestWC', x: 86.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: GF, swing: 1, color: '#efe6d6' });
   makeDoor(w, g, { id: 'door.utility', x: 113.9, z: 104, dir: 'x+', width: 1.1, height: 2.25, y0: GF, swing: 1, style: 'plank', color: '#7a5a3a' });
   makeDoor(w, g, { id: 'door.livLib', x: 78.2, z: 94, dir: 'x+', width: 1.6, height: 2.35, y0: GF, swing: 1, color: '#5a3520' });
   makeDoor(w, g, { id: 'door.service', x: 107.8, z: 102, dir: 'z+', width: 1.0, height: 2.25, y0: GF, swing: 1 });
@@ -506,7 +507,8 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   makeDoor(w, g, { id: 'door.reis', x: 85, z: 81.72, dir: 'z+', width: 0.95, height: 2.2, y0: UF, swing: -1 });
   makeDoor(w, g, { id: 'door.sterren', x: 85, z: 89.72, dir: 'z+', width: 0.95, height: 2.2, y0: UF, swing: -1 });
   makeDoor(w, g, { id: 'door.libGallery', x: 85, z: 99.5, dir: 'z+', width: 1.0, height: 2.2, y0: UF, swing: -1, color: '#5a3520' });
-  makeDoor(w, g, { id: 'door.bath', x: 87.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: UF, swing: 1, color: '#efe6d6' });
+  if (H?.back?.doors) makeDoor(w, g, { id: 'door.bath', x: 87.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: UF, swing: 1, color: H.back.doors.bath, ...backLeaf('bath') }); // VIS-06B/C, review build only
+  else makeDoor(w, g, { id: 'door.bath', x: 87.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: UF, swing: 1, color: '#efe6d6' });
   makeDoor(w, g, { id: 'door.study', x: 97.72, z: 96, dir: 'x+', width: 0.95, height: 2.2, y0: UF, swing: -1, key: 'studyKey', color: '#5a3520' });
   makeDoor(w, g, { id: 'door.botanic', x: 104.02, z: 96, dir: 'x+', width: 0.95, height: 2.2, y0: UF, swing: -1 });
   makeDoor(w, g, { id: 'door.storage', x: 100.52, z: 98.6, dir: 'x+', width: 0.95, height: 2.2, y0: UF, swing: 1, color: '#7a5a3a' });
@@ -1330,6 +1332,8 @@ function drawServiceChart(x: CanvasRenderingContext2D, W: number, H: number) {
 }
 
 // ==============================================================================================// Upstairs rooms
+/** VIS-06B/C, review build only: another leaf for the two pale doors at the back. */
+const backLeaf = (id: 'wc' | 'bath') => { const d = STUDY.hall?.back?.doors; return d?.leaf ? { leaf: (b: Ctx['b']) => d.leaf!(b, d[id]) } : {}; };
 function upperRooms(w: World, g: GameApi, c: Ctx) {
   const k = c.k;
   const R0 = UF;
@@ -1549,7 +1553,7 @@ function upperRooms(w: World, g: GameApi, c: Ctx) {
   c.chunk = 'mUp';
   staticSconce(c, w, 98.88, R0 + 1.9, 106.4, -Math.PI / 2, 2, 4); // rear nook east (the linen itself is a cupboard)
   // rear nook (landing side loop) and its east seat by the attic stair's back door
-  armchair(c, 93.6, 108.6, R0, Math.PI, '#7a8a5a');
+  if (BK?.rear) BK.rear(w, g, c); else armchair(c, 93.6, 108.6, R0, Math.PI, '#7a8a5a'); // VIS-06C, review build only
   plant(c, 90.7, 109.0, R0, 1.0);
   slatBench(c, 97.0, 109.1, R0, Math.PI, 1.4, '#6b4426');
   roundTable(c, 92.4, 108.9, R0, 0.26, '#5a3a22');

@@ -16,6 +16,9 @@ const CANDLES = Array.from({ length: 6 }, (_, j) => { const i = j * 2, t = i / 1
 /** VIS-05D: FIELD_STUDY=cfg:HD bakes one configuration of the review build as it stands, hall and entrance (src/studio/hallLight.ts PART). */
 const CFG = process.env.FIELD_STUDY?.startsWith('cfg:') ? process.env.FIELD_STUDY.slice(4) : null;
 
+/** VIS-06D: the definitive back hall and landing (V6D) have lamps whose light on walls, ceiling and floor is computed here too: [x, y, z] in plan metres, per switch. */
+const LAMPS = CFG === 'V6D' ? [[[85.48, 2.2, 99.72], [91.52, 2.2, 100.1]], [[88.42, 5.35, 103.5]]] : null;
+
 if (isMainThread) await main(); else work();
 
 async function main() {
@@ -23,19 +26,19 @@ async function main() {
   const R = REGIONS[name];
   let t = Date.now();
   const lap = (s) => { console.log(`${s}: ${((Date.now() - t) / 1000).toFixed(1)} s`); t = Date.now(); };
-  if (CFG) R.nearHall = [4, -10, -12, -6]; // rays start in hall and entrance only: the trees they can see stand in front of the house
+  if (CFG) R.nearHall = [4, -10, -12, LAMPS ? 8 : -6]; // V6D has glass at the back: the north wall of the house counts, and what stands behind it; rays start in hall and entrance only: the trees they can see stand in front of the house
   const { solid, soft } = await collect(base, R);
   lap(`collected ${solid.length / 9} solid + ${soft.length / 9} foliage triangles`);
   const A = share(buildBVH(solid)), B = share(buildBVH(soft));
   lap('BVH');
   const n = R.nx * R.ny * R.nz, out = new Uint8Array(new SharedArrayBuffer(n * 4)), valid = new Uint8Array(new SharedArrayBuffer(n));
-  const next = new Int32Array(new SharedArrayBuffer(4)), sky = new Float32Array(new SharedArrayBuffer(n * 4)), open = new Uint8Array(new SharedArrayBuffer(n)), shut = new Float32Array(new SharedArrayBuffer(n * 8));
+  const next = new Int32Array(new SharedArrayBuffer(4)), sky = new Float32Array(new SharedArrayBuffer(n * 4)), open = new Uint8Array(new SharedArrayBuffer(n)), shut = new Float32Array(new SharedArrayBuffer(n * 8)), glow = LAMPS ? new Float32Array(new SharedArrayBuffer(n * 8)) : null;
   // VIS-05A2: a study changes the hall only. One full run ('nu') is kept in FIELD_CACHE; the studies after it cast rays in and round the hall alone, the bounces still run through the whole house
   const keep = process.env.FIELD_CACHE, near = keep && existsSync(keep), parts = [out, valid, new Uint8Array(sky.buffer), open];
   if (near) { const f = readFileSync(keep); let at = 0; for (const p of parts) { p.set(f.subarray(at, at + p.length)); at += p.length; } R.only = { x: [60, 132], z: [CFG ? 72 : 90, CFG ? 188 : 170], y: 24 }; for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) open[(y * R.nz + z) * R.nx + x] = 0; }
   const threads = Math.min(4, availableParallelism());
   await Promise.all(Array.from({ length: threads }, () => new Promise((ok, no) => {
-    const w = new Worker(new URL(import.meta.url), { workerData: { R, A, B, out, valid, next, sky, open, shut, CFG } });
+    const w = new Worker(new URL(import.meta.url), { workerData: { R, A, B, out, valid, next, sky, open, shut, glow, CFG } });
     w.on('error', no); w.on('exit', ok);
   })));
   lap(`${n} voxels on ${threads} threads`);
@@ -46,6 +49,9 @@ async function main() {
     const a0 = Float32Array.from(sky); for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) { const i = (y * R.nz + z) * R.nx + x; if (R.z0 + (z + 0.5) * R.dz > DOOR[3]) a0[i] = shut[i]; }
     const near2 = bounce(R, a0, o2, valid, new Uint8Array(n * 4)), w = (v) => q(1 - Math.exp(-Math.pow(v * 26, 0.62)));
     for (let y = 0; y < R.only.y; y++) for (let z = Math.round((84 - R.z0) / R.dz); z < Math.round((104 - R.z0) / R.dz); z++) for (let x = Math.round((85 - R.x0) / R.dx); x < Math.round((95 - R.x0) / R.dx); x++) { const i = (y * R.nz + z) * R.nx + x; out[i * 4 + 1] = w(far[i]); out[i * 4 + 2] = w(near2[i]); out[i * 4 + 3] = q(shut[n + i]); }
+    if (LAMPS) { // what is left in the air by the lamps, in place of what cannot be seen there: the crown from the back hall, the front door from the landing
+      const [low, up] = [0, 1].map((k) => leftover(R, glow.subarray(k * n, k * n + n), open, valid)); for (let y = 0; y < R.only.y; y++) for (let z = Math.round((97 - R.z0) / R.dz); z < Math.round((104.25 - R.z0) / R.dz); z++) for (let x = Math.round((85 - R.x0) / R.dx); x < Math.round((95 - R.x0) / R.dx); x++) { const i = (y * R.nz + z) * R.nx + x, h = R.y0 + (y + 0.5) * R.dy; if (h > 3.2) out[i * 4 + 2] = q(Math.sqrt(up[i])); else if (R.z0 + (z + 0.5) * R.dz > 98) out[i * 4 + 3] = q(Math.sqrt(low[i])); }
+    }
   }
   lap('daylight bounces');
   dilate(R, out, valid);
@@ -140,7 +146,7 @@ async function collect(base, R) {
 }
 
 function work() {
-  const { R, A, B, out, valid, next, sky: skyF, open, shut, CFG } = workerData;
+  const { R, A, B, out, valid, next, sky: skyF, open, shut, glow, CFG } = workerData;
   // the front door as a plane: what of the sky somebody sees through it is gone when it is shut
   const [DX0, DX1, DY1, DZ] = DOOR, thru = (x, y, z, d) => { if (!CFG || !d[2]) return false; const t = (-DZ - z) / d[2]; if (t <= 0) return false; const px = x + d[0] * t, py = y + d[1] * t; return px > DX0 && px < DX1 && py > 0 && py < DY1; };
   // 64 fixed directions over the sphere (spherical Fibonacci): the same set everywhere keeps the field smooth
@@ -205,6 +211,7 @@ function work() {
           for (const [cx, cy, cz] of CANDLES) { const d = [cx - px, cy - py, cz - pz], l = Math.hypot(...d); trace(A, px, py, pz, d[0] / l, d[1] / l, d[2] / l, l, 0, hit); if (hit.t < 0.3 && hit.back) break; cnt++; const h = [px + d[0] / l * hit.t, py + d[1] / l * hit.t, pz + d[2] / l * hit.t]; if (hit.t >= l || (Math.hypot(h[0] - 90, h[2] + 90) < 1.15 && h[1] > 3.5)) see++; } }
         shut[R.nx * R.ny * R.nz + o / 4] = cnt ? see / cnt : 0;
       }
+      if (glow && valid[o / 4]) for (const [k, L] of LAMPS.entries()) for (const [lx, ly, lz] of L) { const d = [lx - x, ly - y, -lz - z], l = Math.hypot(...d); if (l > 14) continue; trace(A, x, y, z, d[0] / l, d[1] / l, d[2] / l, l, 0, hit); if (hit.t >= l - 0.12) glow[k * R.nx * R.ny * R.nz + o / 4] += 1 / (0.35 + l * l); }
     }
   }
   parentPort.close();
@@ -236,6 +243,14 @@ function bounce(R, sky, open, valid, out) {
   }
   for (let i = 0; i < n; i++) out[i * 4 + 1] = q((1 - Math.exp(-5 * a[i])) * 1.0068);
   return a;
+}
+
+/** Light of lamps after it left the first surface: what bounces between the walls, without what shines on them directly. 1 = the brightest spot. */
+function leftover(R, src, open, valid) {
+  const { nx, ny, nz } = R, n = nx * ny * nz, S = [1, nx, nx * nz], T = []; let a = new Float32Array(n), b = new Float32Array(n);
+  for (let y = 0; y < R.only.y; y++) for (let z = R.only.z[0]; z < R.only.z[1]; z++) for (let x = R.only.x[0]; x < R.only.x[1]; x++) { const i = (y * nz + z) * nx + x; if (valid[i]) T.push(i); }
+  for (let it = 0; it < 90; it++) { for (const i of T) { const v = a[i]; let s = 0; for (let k = 0; k < 3; k++) { const u = i + S[k], d = i - S[k]; s += (open[i] >> k & 1) && valid[u] ? a[u] : v * 0.62; s += (open[d] >> k & 1) && valid[d] ? a[d] : v * 0.62; } b[i] = src[i] * 0.05 + s / 6 * 0.985; } [a, b] = [b, a]; }
+  let max = 0; for (const i of T) { a[i] = Math.max(0, a[i] - src[i] * 0.05); } const L = T.map((i) => a[i]).sort((p, q) => q - p); max = L[Math.floor(L.length * 0.0005)]; console.log('lamps left in the air: max', max.toFixed(4)); for (const i of T) a[i] = Math.min(1, a[i] / max); return a;
 }
 
 /** Voxels inside walls / soil take the average of their valid neighbours (4 rounds), so filtering never pulls in solid black. */

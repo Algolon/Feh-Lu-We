@@ -10,9 +10,11 @@ import type { LampModel } from '../world/furniture';
 export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation; /** in another batch than the generator asked for */ shadow?: boolean }
 export interface BackStudy {
   /** Opening between landing and rear nook, and where the painting beside it hangs. */ nook: { at: number; w: number; h: number }; art: number;
-  /** Opening to the billiard room; the door in it keeps its id, place and width. */ billiard: { at: number; w: number; h: number; leaf?: (b: Batcher) => void };
+  /** Opening to the billiard room; the door in it keeps its id, place and width. */ billiard: { at: number; w: number; h: number; leaf?: (b: Batcher) => void; /** the garden is drawn behind the closed glass too */ clear?: boolean };
   /** Bench, wall lamp, rug and the landing's lamp are placed by `room`; gets the landing's lamp back, same switch and name. */
   room: (w: World, g: GameApi, c: Ctx) => void; landing: (w: World, g: GameApi, c: Ctx) => { x: number; z: number };
+  /** VIS-06B/C: the chair by the window behind the landing, in place of the game's. */ rear?: (w: World, g: GameApi, c: Ctx) => void;
+  /** Colour of the casings of both openings, and of the two pale doors. */ frame?: string; doors?: { wc: string; bath: string; leaf?: (b: Batcher, color: string) => void }; /** its own floor and its own light field */ tiled?: boolean; /** boards of the landing */ boards?: string;
 }
 export interface HallStudy {
   /** Floor, passage, stair, gallery, joinery. */ structure: (w: World, g: GameApi, c: Ctx) => void;
