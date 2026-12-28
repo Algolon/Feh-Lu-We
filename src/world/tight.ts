@@ -3,7 +3,8 @@
 //     sheet of shade has no inside that the order could matter for: one pass (`forceSinglePass`);
 //  2. the painted pools of light under lamps came as two sets, hard and soft, with a small picture each: now one set and one picture (LightPatches.together);
 //  3. candles and rooms wholly below the ground were drawn for somebody in the garden, dozens of metres away. The walls list knows walls, not earth.
-//     This one works inside occlusion.ts, so scripts/occlusion-check.mjs compares it too;
+//     This one works inside occlusion.ts, so scripts/occlusion-check.mjs compares it too. The pond lies 30 cm down, flat and in the open: it is
+//     not below the ground, so the thing must also reach half a metre down;
 //  4. pieces of one room in one material came as two meshes, because their numbers were stored in another order: now one (`fuse`);
 //  5. a batch of plants without one plant in view was submitted all the same.
 // Only for a version that asks for it (review build). The game itself is not changed. Proof: scripts/vis-05f-same.mjs HD HDT.
