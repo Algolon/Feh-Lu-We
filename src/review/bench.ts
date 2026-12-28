@@ -99,6 +99,11 @@ export const SPOTS: { name: string; at: [number, number, number]; look: [number,
   { name: 'Bibliotheek', at: [82.4, 97.5, 0.15], look: [76, 1.6, 103] },
 ];
 /** Places in the living room itself, for looking and for the quality test; not part of the older measurements. */
+/** VIS-06: the back hall and the landing. */
+export const BACK_SPOTS: typeof SPOTS = [
+  { name: 'Achterhal', at: [89.4, 97.4, 0.15], look: [88.9, 1.6, 104] }, { name: 'Achterhal, naar de bibliotheek', at: [91.3, 101.4, 0.15], look: [78, 1.5, 100.6] },
+  { name: 'Overloop, bovenaan de trap', at: [94, 95.9, 3.35], look: [89, 4.7, 103.4] }, { name: 'Leesplek bij het raam', at: [92.2, 104.6, 3.35], look: [93.6, 4.0, 108.1] },
+];
 export const ROOM_SPOTS: { name: string; at: [number, number, number]; look: [number, number, number] }[] = [
   { name: 'Bij het vuur', at: [78.0, 88.9, 0.15], look: [72.6, 1.35, 86.3] }, { name: 'Vanuit de hal', at: [87.6, 88.5, 0.15], look: [76, 1.45, 87.2] }, { name: 'Bedstede', at: [75.6, 89.4, 0.15], look: [75, 1.2, 93.2] },
   { name: 'Lange tafel', at: [79.9, 87.6, 0.15], look: [82.5, 1, 83.8] }, { name: 'Leeshoek', at: [81.4, 89.6, 0.15], look: [84.3, 1, 92.6] },
@@ -118,11 +123,13 @@ export const nap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 export const quantile = (a: number[], q: number) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))] ?? 0;
 
-export function pause(g: Game) { priv(g).running = false; }
+let wanted = 0;
+export function pause(g: Game) { wanted++; priv(g).running = false; }
+/** Starts at the next turn of the browser. The turn asked for before the pause may still be waiting: starting at once would leave two loops running, and the game would draw twice a turn (found by the control of PERF-01). */
 export function resume(g: Game) {
-  const p = priv(g);
+  const p = priv(g), me = ++wanted;
   if (p.running) return;
-  p.running = true; p.last = performance.now(); requestAnimationFrame(p.frame);
+  requestAnimationFrame(() => { if (me !== wanted || p.running) return; p.running = true; p.last = performance.now(); requestAnimationFrame(p.frame); });
 }
 export function draw(g: Game) {
   const p = priv(g);

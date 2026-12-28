@@ -8,7 +8,7 @@ const server = (fault) => new Promise((ok) => { const s = http.createServer(asyn
   if (u === 'kader') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end(`<body style="margin:0"><iframe sandbox="allow-scripts" style="border:0;width:100vw;height:100vh" src="http://localhost:${s.address().port}/${page}"></iframe>`); }
   for (const [k, v] of Object.entries(fault ?? {})) if (u.includes(k)) { if (v === 404) { r.writeHead(404, h); return r.end(); } if (v === 'hang') return; if (v === 'half') { const b = readFileSync(join(dir, u)); r.writeHead(200, { ...h, 'content-length': b.length }); return r.write(b.subarray(0, b.length >> 1)); } }
   try { const b = readFileSync(join(dir, u)); r.writeHead(200, { ...h, 'content-type': T[extname(u)] ?? 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404, h); r.end(); } }).listen(0, () => ok(s)); });
-const button = /meting/.test(page) ? 'Snelle meting' : 'Eerst rondlopen';
+const button = /meting/.test(page) ? 'Start de meting' : 'Eerst rondlopen';
 /** name: [faults of the server, what the page itself lacks, expected words on the screen, limit in seconds, tap or not, words that have to stand in the report] */
 const CASES = {
   geluid: [null, () => { const R = AudioContext.prototype.resume; AudioContext.prototype.resume = function () { return new Promise(() => {}); }; void R; }, /Eerste gebruik|Wandeling|KLAAR/, 70, true],
