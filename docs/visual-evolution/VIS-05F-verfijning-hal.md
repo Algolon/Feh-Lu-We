@@ -1,5 +1,7 @@
 # VIS-05F: de hal verfijnd en technisch afgerond
 
+**Besluit van de eigenaar, later op 28 december 2026: de verfijnde hal (`HV`) is de voorlopige artistieke kwaliteitsreferentie voor het huis**, met woonkamer E+ Assets en gordijn B Veluws. De eerder goedgekeurde hal (`HD`) blijft als historische referentie staan. Er komt geen nieuwe ontwerpronde voor de hoofdhal, behalve bij een aantoonbare fout of een nodige aansluiting op een buurkamer. De technische vrijgave voor telefoons volgt apart.
+
 **Stand 28 december 2026:** gebouwd en gecontroleerd op de experimentele branch. Niet samengevoegd, niet uitgerold. De goedgekeurde hal (`HD`) is als ontwerp ongewijzigd; de verfijning (`HV`) staat ernaast. Bekijken: testversie, knop "Verfijnde hal (VIS-05F)".
 
 ![Eerste stap in de hal: goedgekeurd en verfijnd, dag en avond](img/55-hal-verfijnd.jpg)
@@ -18,6 +20,13 @@
 
 **Herkomst van FLW-D2-038.** Het bestand draagt zelf een herkomstrecord (C2PA): gemaakt via de beelddienst van OpenAI op 9 oktober 2026 om 17:33:30 UTC, 50 seconden later opgeslagen in de projectbibliotheek. De controlesom klopt met het register.
 Niet aangetoond: de handtekening van dat record is gelezen maar niet geverifieerd, en een schriftelijke verklaring over gebruiksrechten ontbreekt. De status blijft daarom "klaar voor beoordeling". Dit is geen juridisch oordeel.
+
+**Bijgewerkt op 28 december 2026.** Twee zaken, los van elkaar:
+
+| FLW-D2-038 | Stand |
+|---|---|
+| Artistiek | **Goedgekeurd door de eigenaar** |
+| Administratief: herkomst en gebruiksrechten | **Open**, tot er een vastgelegde verklaring is |
 
 ## 2. De stenen aanzet: waarom hij op een podium leek
 
