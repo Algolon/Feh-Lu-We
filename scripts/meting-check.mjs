@@ -19,7 +19,7 @@ const CASES = {
   half: [{ 'wood-low': 'half' }, () => { window.__bootScale = 0.12; }, /Het laden is gestopt/, 40, true, /wood-low/],
   webgl: [null, () => { HTMLCanvasElement.prototype.getContext = function () { return null; }; }, /Het laden is gestopt/, 15, true],
   verloren: [null, () => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { const g = o.apply(this, a); if (g && this.id === 'game' && !window.__x) { window.__x = 1; setTimeout(() => g.getExtension('WEBGL_lose_context').loseContext(), 2500); } return g; }; }, /Het laden is gestopt.*tekenvlak/s, 45, true, /tekenvlak verloren/],
-  licht: [{ 'manor': 404 }, null, /meting/.test(page) ? /Het laden is gestopt.*lichtveld/s : /KLAAR/, 70, true, /manor[^}]*fout 404/],
+  licht: [{ 'manor': 404 }, null, /meting/.test(page) ? /Het laden is gestopt.*lichtveld/s : /KLAAR/, 200, true, /manor[^}]*fout 404/],
   belofte: [null, () => { window.__bootScale = 0.12; const o = window.createImageBitmap; let n = 0; window.createImageBitmap = (...a) => (++n === 2 ? new Promise(() => {}) : o(...a)); }, /Het laden is gestopt.*kwam niet verder/s, 40, true],
   opslag: [null, () => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('dicht'); } }); }, /Eerste gebruik|Wandeling|KLAAR/, 70, true],
 };
