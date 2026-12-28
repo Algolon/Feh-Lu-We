@@ -24,7 +24,11 @@
   // ---- every file: counted, and never waited for without end
   var real = W.fetch && W.fetch.bind(W);
   if (real) W.fetch = function (u, o) {
-    var url = u && u.url || String(u); if (/^(data|blob):/.test(url)) return real(u, o);
+    var url = u && u.url || String(u); if (/^blob:/.test(url)) return real(u, o);
+    if (/^data:/.test(url)) try { // a frame may refuse fetch() of what is in the page already (Claude does): unpack it here
+      var at0 = url.indexOf(','), raw = atob(url.slice(at0 + 1)), n = raw.length, bytes = new Uint8Array(n); while (n--) bytes[n] = raw.charCodeAt(n);
+      return Promise.resolve(new Response(bytes, { headers: { 'content-type': url.slice(5, at0).split(';')[0] } }));
+    } catch (e) { return real(u, o); }
     var key = short(url), f = S.files[key] = S.files[key] || { keer: 0, kB: 0, s: 0, stand: 'wacht' }, at = now();
     var tries = 0, own = o && o.signal, one = function () {
       var c = new AbortController(), last = now(), timer = setInterval(function () { if (now() - last > QUIET && !D.hidden) c.abort(); }, 500), end = function () { clearInterval(timer); f.s = sec(now() - at); };
@@ -93,5 +97,5 @@
   /** What was kept earlier under that name; null when there is nothing or no storage. */
   function look(where, id) { return base().then(function (db) { return db ? Promise.race([db.doc(where + '/' + id).get(), new Promise(function (r) { setTimeout(r, 12000); })]) : null; }).then(function (s) { var d = s && s.exists && s.data(); return d && d.json ? JSON.parse(d.json) : null; }).catch(function () { return null; }); }
   W.__boot = { look: look, beat: function () { S.seen = now(); }, step: step, done: done, fail: fail, guard: guard, report: report, copy: copy, keep: keep, state: S, thin: function (v) { S.thin = v; paint(); }, title: function (t) { S.title = t; paint(); }, ready: function () { S.ready = true; close(true); }, info: function (o) { for (var k in o) S.info[k] = o[k]; } };
-  step('Spelbestanden ophalen', 25, 0); if (!D.body) D.addEventListener('DOMContentLoaded', paint);
+  step('Spelbestanden ophalen', 40, 0); if (!D.body) D.addEventListener('DOMContentLoaded', paint);
 })();
