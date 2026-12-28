@@ -38,3 +38,17 @@ it('at the start: everything near in the first picture, then one a picture; a sh
   atOnce = true; const shape = box(), a = mesh(0, true), b = mesh(4, false), c = mesh(6, false), far = mesh(60, false), twin = mesh(5, false); a.geometry = twin.geometry = shape; const { frame, s } = world(a, b, c, far, twin); atOnce = false;
   expect(frame()).toEqual([[0, 36], [1, 3], [2, 3]]); expect(s.done).toBe(2); expect(frame()).toEqual([[0, 36]]); for (const m of [b, c]) expect([m.visible, m.frustumCulled, m.geometry.drawRange.count]).toEqual([false, true, Infinity]);
 });
+it('PERF-01: together with leaving out what is behind a wall, also when the sun draws in between: nothing stays away or keeps a piece missing', async () => {
+  const { occlusion } = await import('../src/world/occlusion'), eye = new THREE.PerspectiveCamera(70, 1.6, 0.1, 100); eye.position.set(0, 1.6, 0); eye.updateMatrixWorld(true); // looks north, at a wall 5 m away
+  const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(); sun.castShadow = true; const m = mesh(0, true); m.position.set(0, 1.6, -9); m.userData.static = true;
+  // a long shape through the wall: of this one a run of pieces is left out, not the whole
+  const long = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 30, 1, 1, 1600), new THREE.MeshLambertMaterial()); long.position.set(3, 1.6, -8); long.userData.static = true; scene.add(m, long, sun); scene.updateMatrixWorld(true);
+  const ticks: ((dt: number, t: number) => void)[] = [], w = { scene, rooms: null, hereRoom: 'hall', updateCulling() {}, doorShows: () => true, onUpdate: (f: (dt: number, t: number) => void) => { ticks.push(f); } } as unknown as World;
+  occlusion(w, { walls: [{ axis: 'x', f: 5, t: 0.2, a0: -20, a1: 20, y0: -5, y1: 20, holes: [] }], slabs: [], sweeps: [] } as unknown as Parameters<typeof occlusion>[1]); firstDraws(w, { playerXZ: () => ({ x: 0, z: 0 }) } as unknown as GameApi, true);
+  const renderer = { shadowMap: { enabled: true } } as never; let left = 0;
+  for (let i = 0; i < 40; i++) {
+    for (const f of ticks) f(0.05, 0); scene.onBeforeRender(renderer, scene, eye, null as never, null as never, null as never); if (!m.visible) left++; if (i % 2 === 0) sun.shadow.updateMatrices(sun); scene.onAfterRender(renderer, scene, eye, null as never, null as never, null as never);
+    expect([i, m.visible, long.visible, long.geometry.drawRange.start, long.geometry.drawRange.count]).toEqual([i, true, true, 0, Infinity]);
+  }
+  expect(left).toBeGreaterThan(20); // it was left out: the test looks at what it says
+});

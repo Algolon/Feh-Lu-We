@@ -182,7 +182,7 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
   w.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !fit(m) || m.userData.levels) return; for (const g of new Set([m.geometry, ...((m.userData.detail as { levels?: THREE.BufferGeometry[] } | undefined)?.levels ?? [])])) if (!apart.has(g)) { const q = takeApart(g); apart.set(g, q); if (q) { state.shapes++; state.indexMB += g.index!.array.byteLength / 1e6; } } });
   latest = state; state.prepared = performance.now() - t0;
   const eye = new THREE.Vector3(), once = TIGHT.house ? onePass(w) : null, empty = TIGHT.house ? emptyBatches(w) : null; let kids = 0; let list: THREE.Mesh[] = [], split = 0, turn = 0, shut = '', dim = false; const doors = [...new Set(leaf.values())]; const crowds = () => (w.scene.userData.crowds ?? []) as Crowd[], hiddenTrees = new Set<object>();
-  const back = () => { for (const m of out) m.visible = true; for (const g of cut) g.setDrawRange(0, Infinity); out.length = cut.length = 0; };
+  const show = () => { for (const m of out) m.visible = true; for (const g of cut) g.setDrawRange(0, Infinity); }, back = () => { show(); out.length = cut.length = 0; };
   const trees = (on: boolean) => { for (const c of crowds()) for (const t of c.items) { const hide = on && t.vis && !OCCLUSION.keep.has(t) && pic.hides(t.box, 0.35); if (hide !== hiddenTrees.has(t)) { c.show(t.id, t.vis && !hide); if (hide) hiddenTrees.add(t); else hiddenTrees.delete(t); } else if (hide) c.show(t.id, false); } state.trees = hiddenTrees.size; };
   // the room graph has just looked: a room that came into view is tested from its first picture on
   const look = w.updateCulling; w.updateCulling = function (...a) { look.apply(this, a); age = 0; };
@@ -212,8 +212,9 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
     }
     empty?.(out as THREE.Object3D[]);
     gone.length = 0; gone.push(...out, ...part); part.length = 0; if (!still || shadows !== dim) trees(!shadows); dim = shadows; state.hidden = out.length; state.ms = performance.now() - t0;
-    // High: the sun draws its own picture after this one was sorted out; there the hidden ones count again
-    if (shadows) w.scene.traverseVisible((o) => { const l = o as THREE.DirectionalLight; if (!l.isLight || !l.castShadow || l.userData.occlusion) return; l.userData.occlusion = true; const f = l.shadow.updateMatrices.bind(l.shadow); l.shadow.updateMatrices = (q: THREE.Light) => { back(); f(q); }; });
+    // High: the sun draws its own picture after this one was sorted out; there the hidden ones count again. The lists stay until the picture is done:
+    // what was prepared in this picture (firstDraws.ts) is put back to hidden after it, and has to be shown once more
+    if (shadows) w.scene.traverseVisible((o) => { const l = o as THREE.DirectionalLight; if (!l.isLight || !l.castShadow || l.userData.occlusion) return; l.userData.occlusion = true; const f = l.shadow.updateMatrices.bind(l.shadow); l.shadow.updateMatrices = (q: THREE.Light) => { show(); f(q); }; });
   });
   const prev = w.scene.onAfterRender; w.scene.onAfterRender = function (...a) { back(); prev.apply(this, a); };
   w.scene.userData.occlusion = state; return state;
