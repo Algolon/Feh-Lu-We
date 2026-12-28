@@ -96,7 +96,8 @@ vec3 flwFieldAt(vec3 p) {
   return mix(vec3(1.0), vec3(clamp(t.r * 1.45, 0.0, 1.0), sky, sun), w);
 }
 void flwFieldInit(vec3 p) {
-  flwN = normalize(cross(dFdx(p), dFdy(p))); // geometric normal: sample in front of the surface, never inside the wall
+  vec3 flwC = cross(dFdx(p), dFdy(p)); float flwC2 = dot(flwC, flwC); // geometric normal: sample in front of the surface, never inside the wall
+  if (flwC2 > 1e-24) flwN = flwC * inversesqrt(flwC2); // seen exactly from the side it has none: 0 / 0 spoiled a pixel, and through the room's mirror picture a whole patch
   vec3 l = flwFieldAt(p + flwN * 0.2);
   flwAo = 0.24 + 0.76 * pow(l.x, 1.3); flwSkyW = l.y; flwSun = l.z;
   flwPt = mix(1.0, flwAo, 0.8);
