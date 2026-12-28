@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { HallStudy } from '../core/study';
 import type { World } from '../interactions/world';
+import { PLACED } from './heerdPlus';
 import { artMats, softBox } from '../world/artkit';
 import { type Ctx, floor, wall } from '../world/arch';
 import { artFootprint, registerArt } from '../world/openings';
@@ -42,7 +43,8 @@ export const flagMat = () => { let m = mats.get('flag'); if (!m) mats.set('flag'
 /** Two panes behind each other turned the old glass milky; this one is the same glass with less of itself. */
 export const clearGlass = () => { const g = getKit().M.glass; let m = mats.get(g.uuid); if (!m) { m = g.clone(); m.onBeforeCompile = g.onBeforeCompile; m.customProgramCacheKey = g.customProgramCacheKey; m.opacity = g.opacity * 0.4; mats.set(g.uuid, m); } return m; };
 /** Puts pieces in the batch; every piece keeps two thirds of its own hue, as in the living room. */
-export const lay = (c: Ctx, P: Piece[], m: THREE.Matrix4, chunk = c.chunk, cloth: Fabric = 'wool', shadow = true) => { for (const p of P) { const soft = p.mat === artMats().upholstery && !p.g.userData.fabric, g = soft ? asFabric(p.g, cloth) : p.g; g.userData.hue = 0.78; c.b.add(p.mat, g, m, p.color, chunk, shadow, 0.012); if (g !== p.g) g.dispose(); p.g.dispose(); } };
+let furnishing = false;
+export const lay = (c: Ctx, P: Piece[], m: THREE.Matrix4, chunk = c.chunk, cloth: Fabric = 'wool', _shadow = true) => { /* one batch per material: `shadow` would split each in two, and in here it hardly matters */ if (PLACED.on) PLACED.list.push({ name: (P as { called?: string }).called ?? (furnishing ? 'los' : 'huis'), P: P.map((p) => ({ ...p, g: p.g.clone() })), at: [0, 0, 0, 0], m: m.toArray() } as (typeof PLACED.list)[number]); for (const p of P) { const soft = p.mat === artMats().upholstery && !p.g.userData.fabric, g = soft ? asFabric(p.g, cloth) : p.g; g.userData.hue = 0.78; c.b.add(p.mat, g, m, p.color, chunk === 'mHall' && p.mat === clearGlass() ? 'mHallGlass' : chunk, true, 0.012); if (g !== p.g) g.dispose(); p.g.dispose(); } };
 const oak = (col: string) => (k: number): P_.Make => (g, d) => F.timber(g, F.shadeOf(col, k), d), painted = (col: string) => (k: number): P_.Make => (g) => F.paint(g, F.shadeOf(col, k));
 export const dadoOf = () => (look().dado ? painted(look().dado) : oak(EIK.board));
 const HI = 0.86;
@@ -56,7 +58,7 @@ function stone(c: Ctx) {
   if (id === 'C') { const w = 0.13, box = (x0: number, x1: number, z0: number, z1: number) => (o: number) => [{ x: x0 + o, z: z0 + o }, { x: x1 - o, z: z0 + o }, { x: x1 - o, z: z1 - o }, { x: x0 + o, z: z1 - o }];
     const foot = (o: number) => { const s = step(0), d = 0.3 - o, P = P_.lip(L.x0 - s.off - d, E, L.z0 - s.off - d, L.z1 + s.off + d, s.r + d, 10).filter((q) => q.x < E - 0.001).map(({ x, z }) => ({ x, z })), n = P.length / 2, top = Math.max(...P.map((q) => q.z)); /* from the wall round the south and west side to the stair's own side */ return [{ x: X - 0.002, z: top }, ...P.slice(n), ...P.slice(0, n), { x: 94.86, z: L.z0 - s.off - d }]; };
     P_.bands(A, GF + 0.002, [{ ring: box(85.5, 94.5, 81.0, 83.62), closed: true }, { ring: box(85.56, 91.72, 84.42, 97.55), closed: true }, { ring: foot, closed: false }], w); }
-  c.b.add(M, A.geometry(), new THREE.Matrix4(), tone, c.chunk, false, 0);
+  c.b.add(M, A.geometry(), new THREE.Matrix4(), tone, c.chunk, true, 0);
   // ---- the start of the stair: two steps and a landing, cut from blocks, each lip on the block below it
   const T = new P_.Slabs();
   for (let i = 0; i < 3; i++) { const { off, y, r } = step(i), x0 = L.x0 - off - 0.02, z0 = L.z0 - off - 0.02, z1 = L.z1 + (i < 2 ? off + 0.02 : 0.03), P = P_.lip(x0, E, z0, z1, i < 2 ? r + 0.02 : r + 0.02), o = { edge: 0.058, spread: 0.11, seed: 3 + i, joint: 0.0015, shade: 1.03 };
@@ -116,7 +118,7 @@ function tri(pts: [number, number][], tone: string, wood: boolean): Piece { cons
 function wallSide(c: Ctx) {
   { // two storeys, one wall: the same lime from the panelling to the beam, one sheet without a seam (boxes side by side show their dark sides through it)
     const { g, mat } = tri([[86.26, GF + 0.8], [S.top + 0.8, GF + 0.8], [S.top + 0.8, UCEIL], [84, UCEIL], [84, GF + 2.66], [86.26, GF + 2.66]], '#f3e9d4', false), A = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < A.count; i++) U.setXY(i, A.getX(i) / 2.4, A.getY(i) / 2.4);
-    c.b.add(mat, g, wallAt(E - 0.004, 0, 0, 'w'), '#f3e9d4', c.chunk, false, 0); g.dispose(); }
+    c.b.add(mat, g, wallAt(E - 0.004, 0, 0, 'w'), '#f3e9d4', c.chunk, true, 0); g.dispose(); }
   const D = dadoOf(), w = look().frame, a = L.z0 - 3 * S.going, b = L.z0, d = S.z0 - S.going, t = S.top, runs: [number, number, number][] = [[S.free[0], a, GF], [a, b, GF], [b, d, L.y], [d, t, L.y]];
   runs.forEach(([z0, z1, y0], i) => { const k = i % 2 ? K : 0, m = (z0 + z1) / 2, y = y0 + k * (m - z0); lay(c, P_.dado(z1 - z0, HI, D, { low: i === 0 ? 0.13 : 0.02, base: i === 0 }), wallAt(E, y, m, 'w', k));
     if (i) lay(c, [D(0.88)(F.run([[0.022, -0.2, 1], [0.034, -0.2, 1], [0.034, 0.045, 1], [0.028, 0.055], [0.022, 0.06, 1]], z1 - z0, e), 0)], wallAt(E, y, m, 'w', k)); }); // the board the steps die into
@@ -155,7 +157,7 @@ function gallery(c: Ctx) {
 /** Five main beams across the hall, on wall plates, the chandelier under the middle one; joists between them, lime between those. */
 function ceilings(c: Ctx) {
   const w = look().frame, chunk = 'mHall', top = UCEIL + 0.01, at = [85.6, 87.8, 90, 92.2, 94.4, 97.0];
-  at.forEach((z, i) => { lay(c, V.beamParts(9.84, 0.24, 0.27, w, 40 + i, 0.012, 0.6), planMatrix(90, top, z), chunk); for (const s of [-1, 1]) lay(c, V.solePiece(0.62, 0.2, 0.17, e, w), planMatrix(90 + s * 4.92, top - 0.262, z, s > 0 ? Math.PI : 0), chunk); });
+  at.forEach((z, i) => { lay(c, V.beamParts(9.84, 0.24, 0.27, w, 40 + i, 0.012, 0.6), planMatrix(90, top, z), chunk); for (const s of [-1, 1]) lay(c, V.solePiece(0.62, 0.2, 0.17, e, w).map((q) => (q.color === '#b9ad97' || q.color === '#ab9f8a' ? { ...q, mat: flagMat() } : q)), planMatrix(90 + s * 4.92, top - 0.262, z, s > 0 ? Math.PI : 0), chunk); });
   const zs = [84.08, ...at, 99.6]; for (let i = 0; i < 6; i++) for (let k = 0; k < 15; k++) { const a = zs[i] + (i ? 0.12 : 0), b = zs[i + 1] - 0.12; lay(c, [V.plaster(F.at(softBox(b - a, 0.1, 0.085, 0.004, 1), 0, -0.05, 0), F.shadeOf('#d9ccb2', 0.95 + 0.03 * ((k * 3 + i) % 4)))], planMatrix(85.66 + k * 0.62, top, (a + b) / 2, Math.PI / 2), chunk, 'wool', false); }
   for (const s of [-1, 1]) lay(c, [F.timber(F.at(softBox(97 - 84.08, 0.15, 0.09, 0.006, 1), 0, -0.075, 0), F.shadeOf(w, 0.94), 0)], planMatrix(90 + s * 4.875, top, (84.08 + 97) / 2, Math.PI / 2), chunk);
   // vestibule: four beams that point at the glass doors and the stair behind them
@@ -210,11 +212,12 @@ function panelling(c: Ctx) { const D = dadoOf(); for (const r of RUNS) { const m
 
 export const hallStudy: HallStudy = {
   get wood() { return EIK.piece; },
-  structure(w, _g, c) { w.relocate = offOldStair; stone(c); walkable(c); oakStair(c); gallery(c); passage(w, c); ceilings(c); panelling(c); },
-  room(w, g, c) { furnish(w, g, c); hallAir(w, g); }, leaf, crown, field: hallField,
+  // one set of batches with the furniture (chunk of the room): counted from the garden too, see docs VIS-05B
+  structure(w, _g, c) { w.relocate = offOldStair; const was = c.chunk; c.chunk = 'mHall'; stone(c); walkable(c); oakStair(c); gallery(c); passage(w, c); ceilings(c); panelling(c); c.chunk = was; },
+  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g); }, leaf, crown, field: hallField,
 };
 /** Lamps on the walls keep the places and names of the production hall. */
 export function sconce(c: Ctx, w: World, x: number, y: number, z: number, yaw: number, intensity: number, distance: number) {
-  registerArt(artFootprint(`sconce@${x.toFixed(2)},${z.toFixed(2)}`, x, y - 0.05, z, yaw, 0.2, 0.4)); const { body, cap } = P_.wallLamp(), m = wallAt(x, y, z, yaw > 0 ? 'e' : 'w'); lay(c, body, m);
+  registerArt(artFootprint(`sconce@${x.toFixed(2)},${z.toFixed(2)}`, x, y - 0.05, z, yaw, 0.2, 0.4)); const { body, cap } = P_.wallLamp(), m = wallAt(x, y, z, yaw > 0 ? 'e' : 'w'); lay(c, Object.assign(body, { called: 'wandlamp' }), m);
   c.b.add(getKit().M.glow, cap, m, '#c99a5c', c.chunk, false, 0); cap.dispose(); const f = Math.sin(yaw); w.lamps.push({ id: `fixed.${x.toFixed(2)}.${z.toFixed(2)}`, pos: v3(x + f * 0.4, y + 0.1, z), color: 0xffc77a, intensity, distance, on: () => true });
 }

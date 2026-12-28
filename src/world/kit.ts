@@ -99,8 +99,8 @@ export class Batcher {
     const later = LATER.skip?.(chunk, mat);
     if (later !== undefined) { this.rnd = later; (this.left ??= new Set()).add(chunk); return; } // VIS-02J: this room comes from a file
     let lod = geo.userData.lod as PartLod | undefined;
-    const raw = mat, st = STUDY.part?.(mat, geo, m, color); // review build only (core/study.ts)
-    if (st) { if (lod) lod = { from: lod.from, levels: lod.levels.map((l) => STUDY.part!(mat, l, m, color)?.geo ?? l) }; ({ mat, geo, color } = st); }
+    const raw = mat, st = STUDY.part?.(mat, geo, m, color, chunk); // review build only (core/study.ts)
+    if (st) { if (lod) lod = { from: lod.from, levels: lod.levels.map((l) => STUDY.part!(mat, l, m, color)?.geo ?? l) }; ({ mat, geo, color, shadow = shadow } = st); }
     // tiny deterministic per-part brightness jitter: painterly variation without extra materials
     this.rnd = (this.rnd * 9301 + 0.49297) % 1;
     const k = 1 + (this.rnd - 0.5) * 2 * jitter;

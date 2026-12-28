@@ -103,7 +103,7 @@ void flwFieldInit(vec3 p) {
 #endif
 #ifdef FLW_HALL
   { vec3 a = step(vec3(${f(HALL_AIR.x0)}, 0.0, ${f(-HALL_AIR.z1)}), p) * step(p, vec3(${f(HALL_AIR.x1)}, ${f(HALL_AIR.y1)}, ${f(-HALL_AIR.z0)})); float r = a.x * a.y * a.z, d = flwHallTint.w;
-    flwRoom = mix(flwRoom, flwHall.x * mix(1.0, (flwHall.y + flwHall.z * flwSkyW) * (1.0 + 0.3 * flwN.z), d) * mix(vec3(1.0), flwHallTint.rgb, d), r); flwLime = mix(flwLime, mix(vec3(1.0), mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(1.1, 1.24, 1.7), d), r); flwPt *= mix(1.0, flwHall.w, r); flwLimeK = mix(0.5, 1.0, r);
+    flwRoom = mix(flwRoom, flwHall.x * mix(1.0, (flwHall.y + flwHall.z * flwSkyW) * (1.0 + 0.3 * flwN.z), d) * mix(vec3(1.0), flwHallTint.rgb, d), r); flwLime = mix(flwLime, mix(vec3(1.0), mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(1.22, 1.37, 2.0), d), r); flwPt *= mix(1.0, flwHall.w, r); flwLimeK = mix(0.5, 1.0, r);
     vec3 q = vec3(90.0, 4.72, -90.0) - p; flwCandle *= min(1.0 / (4.0 + dot(q, q)), 0.09);
     q = vec3(90.0, 2.56, -81.2) - p; flwPorch = r * smoothstep(-84.05, -83.95, p.z) * step(p.y, 3.3) / (1.6 + dot(q, q)); }
 #endif

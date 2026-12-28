@@ -7,7 +7,7 @@ import type { ContactShadows } from '../world/artkit';
 import type { Batcher } from '../world/kit';
 import type { LampModel } from '../world/furniture';
 
-export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation }
+export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation; /** in another batch than the generator asked for */ shadow?: boolean }
 export interface HallStudy {
   /** Floor, passage, stair, gallery, joinery. */ structure: (w: World, g: GameApi, c: Ctx) => void;
   /** What stands and hangs there, in place of what the production hall has at the same places. */ room: (w: World, g: GameApi, c: Ctx) => void;
@@ -18,7 +18,7 @@ export interface HallStudy {
 }
 export const STUDY: {
   /** Every part of every asset passes here on its way into a merged batch. */
-  part: ((mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation) => Part | null) | null;
+  part: ((mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, chunk?: string) => Part | null) | null;
   /** Return true when the study built the piece itself. */
   armchair: ((c: Ctx, x: number, z: number, y0: number, yaw: number, width: number, depth: number, color: string) => boolean) | null;
   bookcase: ((c: Ctx, x: number, z: number, y0: number, yaw: number, w: number, h: number, depth: number, palette: string, mix: 'library' | 'living') => boolean) | null;

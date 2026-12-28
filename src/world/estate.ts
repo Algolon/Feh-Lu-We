@@ -18,7 +18,7 @@ import { referenceHedgeModel, referenceHedgeCore, referenceTopiaryModel, woodMat
 
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { World, type GameApi } from '../interactions/world';
-import { LATER } from '../core/study';
+import { LATER, STUDY } from '../core/study';
 import { COMPACT, compactWorld } from './compact';
 import { bindStableLiving, installStableLivingMaterials } from './stableLighting';
 import type { SceneExtras } from '../core/game';
@@ -156,6 +156,7 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   const IN_FAR = 30;
   w.roomRegion(['mIn'], manorRooms, Infinity, IN_FAR);
   w.roomRegion(['mHall'], ['entryExtension', 'vestibule', 'hall', 'living', 'lobby', 'billiard', 'frontGalleryExt', 'frontGallery', 'walkway', 'landing'], Infinity, IN_FAR);
+  if (STUDY.hall) w.roomRegion(['mHallGlass'], ['entryExtension', 'vestibule', 'hall', 'living', 'lobby', 'billiard', 'frontGalleryExt', 'frontGallery', 'walkway', 'landing'], Infinity, 12); // VIS-05B, review build only: clear panes of the passage, nothing to see of them from across the garden
   w.roomRegion(['mLiv'], ['entryExtension', 'vestibule', 'hall', 'living', 'lobby', 'library', 'frontGalleryExt', 'frontGallery', 'walkway', 'landing'], Infinity, 0); // DEV-04B split from mHall: never from outside
   w.roomRegion(['mBil'], ['billiard', 'lobby', 'bstair'], Infinity, IN_FAR); // DEV-04B split from mHall (the stair box overlaps the billiard room's south strip)
   w.roomRegion(['mLib'], ['library', 'libGallery'], Infinity, IN_FAR, ['door.library', 'door.livLib', 'door.libGallery']); // DEV-03: drawn when the library itself is visible (its doors open), not whenever the living room or lobby is; PERF-R02: from another room only while one of its three doorways is seen through (its other openings are windows)

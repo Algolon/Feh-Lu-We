@@ -45,7 +45,7 @@ function grounded(c: Ctx) {
   return g;
 }
 /** plan places: oak posts, pots, furniture with room under it */
-const GROUNDED = { posts: [[86.88, 95.56, 0.17, 0.17], [93.03, 95.56, 0.17, 0.17]], pots: [[91.75, 97.2, 0.17], [94.56, 83.25, 0.12], [94.32, 81.1, 0.19], [87.08, 79.86, 0.14]], low: [[E - 0.245, 88.2, 0.36, 1.28], [85.32, 82.0, 0.36, 1.5]] } as const;
+const GROUNDED = { posts: [[86.88, 95.56, 0.17, 0.17], [93.03, 95.56, 0.17, 0.17]], pots: [[91.75, 97.2, 0.17], [94.56, 83.25, 0.12], [94.32, 81.1, 0.19], [87.17, 79.86, 0.14]], low: [[E - 0.245, 88.2, 0.36, 1.28], [85.32, 82.0, 0.36, 1.5]] } as const;
 export function furnish(w: World, _g: GameApi, c: Ctx) {
   sconce(c, w, 85.08, 2.2, 83.2, Math.PI / 2, 1.8, 5); sconce(c, w, E, 2.25, 88.2, -Math.PI / 2, 2.0, 6); sconce(c, w, 85.08, 2.2, 95.6, Math.PI / 2, 2.4, 6);
   porch(c); entry(c); carpets(c); wallTable(c); seasons(c);
@@ -79,7 +79,7 @@ function carpets(c: Ctx) {
   const X = (HALL.x0 + E) / 2 + 0.02, W = 0.92, L = HALL.landing.y, R = HALL.rise, D = HALL.going;
   for (let i = 0; i < HALL.oak; i++) { const z = HALL.z0 + i * D, y = L + R * (i + 1), last = i === HALL.oak - 1, back = last ? -0.12 : -D - 0.002, t = 0.007;
     const line: F.Pt[] = [[-0.004 + t, -R + 0.006, 1], [0.0 + t, -0.056, 1], [0.03, -0.047, 1], [0.043, -0.036], [0.0455, -0.018], [0.041, -0.002], [0.026, t, 1], [back, t, 1]];
-    for (const [x, wd, col] of [[0, W - 0.15, F.shadeOf(k.rug, 0.98)], [-W / 2 + 0.05, 0.05, k.rand], [W / 2 - 0.05, 0.05, k.rand], [-W / 2 + 0.0125, 0.025, F.shadeOf(k.rug, 0.7)], [W / 2 - 0.0125, 0.025, F.shadeOf(k.rug, 0.7)]] as const) { const g = F.run(line, wd, 1.2e-3).toNonIndexed(); lay(c, [wool(asFabric(V.shade(g, (_x, yy, zz) => (yy < -0.05 ? 0.78 : zz > D * 0.8 ? 0.78 : 1)), 'wool'), col)], wallAt(X - x, y, z, 's'), c.chunk, 'wool', false); }
+    for (const [x, wd, col] of [[0, W - 0.15, F.shadeOf(k.rug, 0.98)], [-W / 2 + 0.05, 0.05, k.rand], [W / 2 - 0.05, 0.05, k.rand], [-W / 2 + 0.0125, 0.025, F.shadeOf(k.rug, 0.7)], [W / 2 - 0.0125, 0.025, F.shadeOf(k.rug, 0.7)]] as const) { const g = F.run(line, wd, 1.2e-3).toNonIndexed(); lay(c, named('loper', [wool(asFabric(V.shade(g, (_x, yy, zz) => (yy < -0.05 ? 0.78 : zz > D * 0.8 ? 0.78 : 1)), 'wool'), col)]), wallAt(X - x, y, z, 's'), c.chunk, 'wool', false); }
     if (i) lay(c, [F.brass(F.at(new THREE.CylinderGeometry(0.0055, 0.0055, W + 0.07, 6).rotateZ(Math.PI / 2), 0, -R + 0.017, -0.01), BRASS), ...[-1, 1].map((s) => F.brass(F.at(new THREE.SphereGeometry(0.011, 7, 5), s * (W / 2 + 0.04), -R + 0.017, -0.01), BRASS))], wallAt(X, y, z, 's'), c.chunk, 'wool', false); }
 }
 
@@ -90,44 +90,44 @@ function coat(len: number, col: string, seed: number): Piece[] {
   const sleeve = (s: number) => patch((u, v, o) => { const a = Math.PI * 2 * u, d = Math.min(1, v / 0.22), R = (0.05 - 0.01 * v) * Math.sqrt(Math.min(1, v * 9 + 0.02)) + 0.004 * Math.sin(v * 14 + a * 2 + ph) * d; o.set(s * (0.1 + 0.095 * Math.pow(d, 0.6) + 0.02 * v) + Math.cos(a) * R, -0.075 - v * 0.62 + Math.cos(a) * s * -0.02 * (1 - d), -0.11 - 0.02 * v - Math.sin(a) * R * 1.1); }, 12, 16, { closeU: true });
   const cl = (g: THREE.BufferGeometry, k: number) => F.cloth(V.shade(g, (_x, y, z) => (0.8 + 0.2 * Math.min(1, (0.2 - z) * 3)) * (y < -len + 0.02 ? 0.85 : 1)), F.shadeOf(col, k)); return [cl(body, 1), cl(sleeve(-1), 0.94), cl(sleeve(1), 1.04), F.cloth(F.at(new THREE.TorusGeometry(0.06, 0.017, 6, 16).rotateX(Math.PI / 2.3), 0, -0.05, -0.085), F.shadeOf(col, 0.8))];
 }
-function pot(c: Ctx, x: number, z: number, h: number, r: number, col: string, plant: Piece[], at: number, yaw = 0) { lay(c, [...B.crock(h, r, col), B.soil(r * 0.88, h - 0.055, 5)], planMatrix(x, GF, z)); lay(c, plant, planMatrix(x, GF + at, z, yaw)); c.col.addBox(x - r, x + r, z - r, z + r, GF, GF + 0.8); }
+function pot(c: Ctx, x: number, z: number, h: number, r: number, col: string, plant: Piece[], at: number, yaw = 0) { lay(c, named('pot', [...B.crock(h, r, col), B.soil(r * 0.88, h - 0.055, 5)]), planMatrix(x, GF, z)); lay(c, named('plant', plant), planMatrix(x, GF + at, z, yaw)); c.col.addBox(x - r, x + r, z - r, z + r, GF, GF + 0.8); }
 /** The pots that stood in hall and gallery already: the same places, plants of VIS-04A that live with little light. The entrance has its own (entry). */
 export function hallPlant(c: Ctx, x: number, z: number, y: number): boolean {
   if (x < 85 || x > 95 || z < 77 || z > 104 || y < GF - 0.1) return false; if (z < 84 && y < 2) return true;
   const up = y > 2, f = up ? 3.35 : GF, k = Math.round(x * 3 + z) % 3, at = (P: Piece[], h: number) => lay(c, P, planMatrix(x, f + h, z, x + z));
-  if (!up) { at([...B.crock(0.3, 0.19, '#6f7a5f'), B.soil(0.167, 0.245, 5)], 0); at(B.aspidistra(0.98, 6), 0.253); }
-  else if (k) { at([...B.crock(0.27, 0.17, '#8f8a76'), B.soil(0.15, 0.215, 7)], 0); at(B.fern(0.9, 20 + k), 0.225); }
-  else { at([...B.crock(0.34, 0.21, '#5f6d70'), B.soil(0.185, 0.285, 9)], 0); at(B.linden(0.98, 14), 0.295); }
+  if (!up) { at(named('pot', [...B.crock(0.3, 0.19, '#6f7a5f'), B.soil(0.167, 0.245, 5)]), 0); at(named('plant', B.aspidistra(0.98, 6)), 0.253); }
+  else if (k) { at(named('pot', [...B.crock(0.27, 0.17, '#8f8a76'), B.soil(0.15, 0.215, 7)]), 0); at(named('plant', B.fern(0.9, 20 + k)), 0.225); }
+  else { at(named('pot', [...B.crock(0.34, 0.21, '#5f6d70'), B.soil(0.185, 0.285, 9)]), 0); at(named('plant', B.linden(0.98, 14)), 0.295); }
   return true;
 }
 /** The lantern over the way in: the same tin one that stands under the wall table, hung on a rod, above every head and every door that swings here. */
 function porch(c: Ctx) {
   const y = 2.42, k = 1.4, m = planMatrix(90, y, 81.2), P = H.lantern().map((q) => ({ ...q, g: q.g.scale(k, k, k) }));
-  P.push(F.brass(F.at(new THREE.CylinderGeometry(0.006, 0.006, 3.116 - y - 0.55, 6), 0, (3.116 - y + 0.55) / 2, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.012, 0, 1], [0.05, 0.02], [0.055, 0.03, 1], [0, 0.03, 1]], e), 0, 3.116 - y - 0.03, 0), BRASS)); lay(c, P, m);
+  P.push(F.brass(F.at(new THREE.CylinderGeometry(0.006, 0.006, 3.116 - y - 0.55, 6), 0, (3.116 - y + 0.55) / 2, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.012, 0, 1], [0.05, 0.02], [0.055, 0.03, 1], [0, 0.03, 1]], e), 0, 3.116 - y - 0.03, 0), BRASS)); lay(c, named('hanglantaarn', P), m);
   const g = new THREE.CylinderGeometry(0.03, 0.03, 0.13, 10); g.translate(0, 0.1, 0); c.b.add(getKit().M.glow, g, m, '#f2c884', c.chunk, false, 0); g.dispose();
 }
 function entry(c: Ctx) {
   const x = 85.08, z = 82.0, wood = EIK.piece;
   lay(c, named('bank', H.bench(1.5, 0.36, 0.45, wood)), planMatrix(x + 0.24, GF, z, Math.PI / 2)); c.col.addBox(x, x + 0.44, z - 0.77, z + 0.77, GF, GF + 0.46);
-  for (const [dz, yaw, col, dx] of [[-0.3, 0.12, '#5a4632', 0.27], [0.22, -0.18, '#3f4438', 0.3]] as const) for (const s of [-1, 1] as const) lay(c, V.boot(s, e, col), planMatrix(x + dx, GF + 0.002, z + dz + s * 0.062, -Math.PI / 2 + yaw));
+  for (const [dz, yaw, col, dx] of [[-0.3, 0.12, '#5a4632', 0.27], [0.22, -0.18, '#3f4438', 0.3]] as const) for (const s of [-1, 1] as const) lay(c, named('laars', V.boot(s, e, col)), planMatrix(x + dx, GF + 0.002, z + dz + s * 0.062, -Math.PI / 2 + yaw));
   // oak board with brass pegs, a hat, a scarf, two coats
-  lay(c, [T(F.run([[0, 0, 1], [0.02, 0, 1], [0.026, 0.008], [0.026, 0.1], [0.02, 0.108, 1], [0, 0.108, 1]], 1.56, e), wood)], wallAt(x, GF + 1.66, z, 'e'));
-  const peg = [-0.62, -0.28, 0.06, 0.38, 0.66]; for (const p of peg) lay(c, [P_.stud(0.085, 0.0075)], wallAt(x + 0.02, GF + 1.71, z + p, 'e'));
-  const hang = (i: number, P: Piece[], out = 0.02) => lay(c, P, wallAt(x + out, GF + 1.715, z + peg[i], 'e')); hang(0, coat(0.98, '#5d6250', 3)); hang(1, coat(0.86, '#59636b', 8)); hang(3, H.scarf(0.62, '#8a5a40'), 0.045); hang(4, H.hatOnHook(), 0.03);
+  lay(c, named('kapstok', [T(F.run([[0, 0, 1], [0.02, 0, 1], [0.026, 0.008], [0.026, 0.1], [0.02, 0.108, 1], [0, 0.108, 1]], 1.56, e), wood)]), wallAt(x, GF + 1.66, z, 'e'));
+  const peg = [-0.62, -0.28, 0.06, 0.38, 0.66]; for (const p of peg) lay(c, named('kapstok', [P_.stud(0.085, 0.0075)]), wallAt(x + 0.02, GF + 1.71, z + p, 'e'));
+  const hang = (i: number, P: Piece[], out = 0.02) => lay(c, P, wallAt(x + out, GF + 1.715, z + peg[i], 'e')); hang(0, named('jas', coat(0.98, '#5d6250', 3)), 0.066); hang(2, named('jas', coat(0.86, '#59636b', 8)), 0.066); hang(3, named('sjaal', H.scarf(0.62, '#8a5a40')), 0.045); hang(4, named('hoed', H.hatOnHook()), 0.03);
   // sticks for the wood in a crock, and what stays green with little light
-  const sx = 94.56, sz = 83.25; lay(c, H.jar(0.46, 0.135, '#8f8a7c'), planMatrix(sx, GF, sz)); for (const [a, t, h, col] of [[0.4, 0.13, 0.94, '#7a5c3c'], [2.3, 0.16, 0.9, '#5c4632'], [4.3, 0.12, 0.98, '#8b6a45']] as const) { const g = F.turned([[0, 0, 1], [0.009, 0, 1], [0.011, 0.02], [0.0115, h * 0.6], [0.013, h - 0.05], [0.021, h - 0.02], [0.019, h + 0.006], [0, h + 0.014, 1]], 2e-3); lay(c, [T(F.at(g, Math.cos(a) * 0.02, 0.015, Math.sin(a) * 0.02, Math.sin(a) * t, 0, -Math.cos(a) * t), col, 1, 1)], planMatrix(sx, GF, sz)); }
+  const sx = 94.56, sz = 83.25; lay(c, named('kruik', H.jar(0.46, 0.135, '#8f8a7c')), planMatrix(sx, GF, sz)); for (const [a, t, h, col] of [[0.4, 0.13, 0.94, '#7a5c3c'], [2.3, 0.16, 0.9, '#5c4632'], [4.3, 0.12, 0.98, '#8b6a45']] as const) { const g = F.turned([[0, 0, 1], [0.009, 0, 1], [0.011, 0.02], [0.0115, h * 0.6], [0.013, h - 0.05], [0.021, h - 0.02], [0.019, h + 0.006], [0, h + 0.014, 1]], 2e-3); lay(c, named('stok', [T(F.at(g, Math.cos(a) * 0.02, 0.015, Math.sin(a) * 0.02, Math.sin(a) * t, 0, -Math.cos(a) * t), col, 1, 1)]), planMatrix(sx, GF, sz)); }
   c.col.addBox(sx - 0.15, sx + 0.15, sz - 0.15, sz + 0.15, GF, GF + 0.6);
-  pot(c, 94.32, 81.1, 0.38, 0.23, '#5f6d70', B.linden(1.12, 9), 0.33, 2.2); pot(c, 87.08, 79.86, 0.27, 0.17, '#8f8a76', B.fern(0.92, 21), 0.235);
+  pot(c, 94.32, 81.1, 0.38, 0.23, '#5f6d70', B.linden(1.12, 9), 0.33, 2.2); pot(c, 87.17, 79.86, 0.27, 0.17, '#8f8a76', B.fern(0.92, 21), 0.235);
 }
 
 // ------------------------------------------------------------------------------------------------ the free wall before the stair
 function wallTable(c: Ctx) {
   const z = 88.2, h = 0.79, d = 0.36, x = E - 0.065 - d / 2, top = GF + h, at = (P: Piece[], dz: number, dx = 0, yaw = 0, y = top) => lay(c, P, planMatrix(x + dx, y, z + dz, yaw));
   lay(c, named('wandtafel', F.tableParts({ w: 1.28, d, h, e, wood: EIK.piece, drawers: 2, shelf: true })), planMatrix(x, GF, z, -Math.PI / 2)); c.col.addBox(x - d / 2, E, z - 0.65, z + 0.65, GF, top);
-  at(H.jar(0.27, 0.105, '#9aa09a'), 0.4, 0.02); at(B.heather(12, 0.36, 8, 0.045), 0.4, 0.02, 0, top + 0.25);
-  at([F.brass(F.turned([[0, 0.004, 1], [0.05, 0.004, 1], [0.052, 0, 1], [0.062, 0.002], [0.1, 0.018], [0.118, 0.034], [0.114, 0.036], [0.095, 0.022], [0.05, 0.009], [0, 0.008, 1]], 1.2e-3), BRASS)], -0.05, -0.03);
-  at(F.bookPile([[0.24, 0.17, 0.03, '#5b666c', 0.1], [0.21, 0.15, 0.024, '#7a4a3c', -0.14]], e), -0.43, 0.02, Math.PI / 2);
-  at(H.lantern(), -0.2, 0.0, 0.5, GF + 0.2);
+  at(named('kruik', H.jar(0.27, 0.105, '#9aa09a')), 0.4, 0.02); at(named('takken', B.heather(12, 0.36, 8, 0.045)), 0.4, 0.02, 0, top + 0.25);
+  at(named('schaal', [F.brass(F.turned([[0, 0.004, 1], [0.05, 0.004, 1], [0.052, 0, 1], [0.062, 0.002], [0.1, 0.018], [0.118, 0.034], [0.114, 0.036], [0.095, 0.022], [0.05, 0.009], [0, 0.008, 1]], 1.2e-3), BRASS)]), -0.05, -0.03);
+  at(named('boeken', F.bookPile([[0.24, 0.17, 0.03, '#5b666c', 0.1], [0.21, 0.15, 0.024, '#7a4a3c', -0.14]], e)), -0.43, 0.02, Math.PI / 2);
+  at(named('lantaarn', H.lantern()), -0.2, 0.0, 0.5, GF + 0.114);
 }
 
 // ------------------------------------------------------------------------------------------------ the wood in four seasons
@@ -136,11 +136,11 @@ const artTex = () => { if (!art) { const t = new THREE.Texture(); t.colorSpace =
 /** FLW-D2-038, cut at its own dividers; fetched before the house is built. */
 export async function loadSeasons() { const m = artTex(), t = m.map!; if (t.image) return; const r = await fetch(new URL('./hal-seizoenen.webp', import.meta.url).href); if (!r.ok) return; t.image = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); t.flipY = false; t.needsUpdate = true; }
 /** One panel per season; spring hangs lowest, winter where the stair ends. Same distance to the hand rail each time. */
-export const SEASONS = { h: 1.56, w: 1.56 * 320 / 976, up: 2.06, z: [91.62, 92.66, 93.7, 94.74] } as const;
+export const SEASONS = { h: 1.56, w: 1.56 * 320 / 976, up: 1.99, z: [91.63, 92.69, 93.75, 94.81] } as const;
 function seasons(c: Ctx) {
   const { h, w, up, z } = SEASONS; z.forEach((at, i) => { const y = slope(at) + up, yaw = -Math.PI / 2; registerArt(artFootprint(`painting@${E.toFixed(2)},${at.toFixed(2)}`, E, y, at, yaw, w + 0.08, h + 0.08));
     const g = new THREE.PlaneGeometry(w, h).rotateY(Math.PI), U = g.attributes.uv; for (let k = 0; k < U.count; k++) U.setX(k, (i + 0.004 + U.getX(k) * 0.992) / 4); c.b.add(artTex(), F.at(g, 0, 0, -0.03), wallAt(E, y, at, 'w'), new THREE.Color(1.7, 1.7, 1.75), c.chunk, false, 0); g.dispose();
-    lay(c, F.framed([[0.0, 0.026, 1], [-0.004, 0.04, 1], [-0.012, 0.045], [-0.022, 0.044, 1], [-0.026, 0.036], [-0.03, 0.034, 1], [-0.032, 0, 1]].map(([a, b, q]) => (q ? [b, a, 1] : [b, a]) as F.Pt).reverse(), w, h, 1e-3).map((q) => T(q, EIK.frame, 0.8)), wallAt(E, y, at, 'w')); });
+    lay(c, named('lijst', F.framed([[0.0, 0.026, 1], [-0.004, 0.04, 1], [-0.012, 0.045], [-0.022, 0.044, 1], [-0.026, 0.036], [-0.03, 0.034, 1], [-0.032, 0, 1]].map(([a, b, q]) => (q ? [b, a, 1] : [b, a]) as F.Pt).reverse(), w, h, 1e-3).map((q) => T(q, EIK.frame, 0.8))), wallAt(E, y, at, 'w')); });
 }
 
 // ------------------------------------------------------------------------------------------------ the crown
@@ -154,10 +154,11 @@ export function crown(w: World, c: Ctx): LampModel {
     P.push(F.brass(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(0.012, y1), at(q.r * 0.3, y1 - 0.06), at(q.r * 0.7, q.y - 0.12), at(q.r * 0.95, q.y - 0.07), at(q.r, q.y)]), 12, 0.0075, 6), BRASS));
     const cup = (g: THREE.BufferGeometry, y: number) => F.at(g, ca * q.r, q.y + y, -sa * q.r);
     P.push(F.brass(cup(F.turned([[0, -0.012, 1], [0.014, -0.008], [0.016, 0, 1], [0.05, 0.006], [0.056, 0.016, 1], [0.052, 0.017, 1], [0.018, 0.009, 1], [0.016, 0.03], [0.019, 0.044, 1], [0, 0.044, 1]], 1.6e-3), 0), BRASS), F.paint(cup(F.turned([[0.0125, 0.03, 1], [0.012, 0.15], [0.009, 0.156], [0, 0.152, 1]], 2.5e-3), 0), '#eee4c8')); }
-  lay(c, P, m); band(c, m);
+  lay(c, named('kroon', P), m); band(c, m);
   const wicks = Array.from({ length: CROWN.n }, (_, i) => { const q = arm(i); return [Math.cos(q.a) * q.r, q.y + 0.155 - 4.6, Math.sin(q.a) * q.r] as [number, number, number]; });
-  const flames = makeFire(w, { kind: 'candles', x: CROWN.x, y: 4.6, z: CROWN.z, wicks, s: 1.05, owner: { region: c.chunk } });
-  return { obj: flames, glow: [], light: v3(CROWN.x, 4.55, CROWN.z), flames };
+  const obj = new THREE.Group(); obj.position.copy(v3(CROWN.x, 4.6, CROWN.z)); w.scene.add(obj); // the flames go with distance, as those of the old chandelier did
+  const flames = makeFire(w, { kind: 'candles', x: CROWN.x, y: 4.6, z: CROWN.z, wicks, s: 1.05, owner: { parent: obj } });
+  return { obj, glow: [], light: v3(CROWN.x, 4.55, CROWN.z), flames };
 }
 /** The band: one plank, sawn straight, bent in steam. Its grain is laid on while it is straight. */
 function band(c: Ctx, m: THREE.Matrix4) {
