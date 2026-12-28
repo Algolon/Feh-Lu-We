@@ -41,8 +41,9 @@ export const HALL_CROWN = { value: new THREE.Vector4(0, 0, 0, 0) }; // rgb: the 
 /** VIS-05F: lamps that hang still need no moving light. Four in the hall: place (three.js world) and strength × fade. Fifth: height of the crown's heart. Without a
  *  place in the pool of three they glow whatever else is lit, and the pool is left for other rooms. */
 export const HALL_FIXED = { value: Array.from({ length: 5 }, () => new THREE.Vector4()) };
-/** VIS-06D: what the lamps of back hall (x) and landing (y) give to their own walls, ceiling and floor, beyond what they shine on: computed beforehand, times how much each is lit. */
-export const BACK_LAMPS = { value: new THREE.Vector2(0, 0) };
+/** VIS-06D: what the lamps of back hall (x) and landing (y) give to their own walls, ceiling and floor, beyond what they shine on: computed beforehand, times how much each is lit.
+ *  z: the garden through the glass door, and the window at the head of the stair. A field of 25 cm boxes says how much sky a place sees, not from which side; without a side a room by day looks lit from everywhere. */
+export const BACK_LAMPS = { value: new THREE.Vector3(0, 0, 0) };
 /** The reading lamp behind the landing: where it stands, how bright it is now. */
 export const READ_LAMP = { value: new THREE.Vector4(0, 0, 0, 0) };
 export const HALL_AIR = { x0: 85.02, x1: 94.98, z0: 76.9, z1: 103.95, y1: 6.25 };
@@ -80,7 +81,7 @@ uniform vec4 flwDay, flwTint;
 uniform vec4 flwHall, flwHallTint; uniform vec4 flwCrown;
 float flwCandle = 0.0, flwPorch = 0.0;
 #if FLW_HALL > 2
-uniform vec2 flwBack; uniform vec4 flwRead; float flwGlow = 0.0;
+uniform vec3 flwBack; uniform vec4 flwRead; float flwGlow = 0.0;
 #define FLW_AIRZ -104.0
 #else
 #define FLW_AIRZ ${f(-HALL_AIR.z1)}
@@ -150,7 +151,11 @@ void flwFieldInit(vec3 p) {
 #if FLW_HALL > 2
     { // the window seat behind the landing: by day bright under the window and calm away from it, in the evening the lamp behind the chair
       vec3 b = step(vec3(90.05, 3.3, -109.75), p) * step(p, vec3(95.02, 6.4, -104.09)); float n = b.x * b.y * b.z; vec3 l = flwRead.xyz - p; float d2 = dot(l, l);
-      flwRoom *= mix(1.0, 0.74 + 1.0 * flwSkyW, n * d); flwLit += vec3(1.0, 0.66, 0.34) * n * flwRead.w * flwPt * clamp(dot(flwN, l) * inversesqrt(d2 + 0.03) * 0.8 + 0.2, 0.0, 1.0) * mix(0.6, 1.35, smoothstep(0.35, 0.9, abs(l.y) * inversesqrt(d2 + 0.03))) / (0.35 + d2); }
+      flwRoom *= mix(vec3(1.0), (0.74 + 1.0 * flwSkyW) * flwHallTint.rgb, n * d); flwLime = mix(flwLime, mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(1.1, 1.2, 1.6), n * d); flwLit += vec3(1.0, 0.66, 0.34) * n * flwRead.w * flwPt * clamp(dot(flwN, l) * inversesqrt(d2 + 0.03) * 0.8 + 0.2, 0.0, 1.0) * mix(0.6, 1.35, smoothstep(0.35, 0.9, abs(l.y) * inversesqrt(d2 + 0.03))) / (0.35 + d2);
+      // daylight from one side: the glass wall below, the window of the seat, and the opening in front of it for the landing
+      float low = step(p.y, 3.2) * step(98.0, -p.z) * r, up = step(3.2, p.y) * step(97.0, -p.z) * r * (1.0 - n);
+      vec3 g = low > 0.0 ? vec3(90.0, 1.35, -104.15) : n > 0.0 ? vec3(92.5, 4.75, -109.75) : vec3(92.7, 4.6, -104.15); g -= p; float g2 = dot(g, g), gi = inversesqrt(g2 + 0.05);
+      flwLit += flwHallTint.rgb * vec3(0.94, 1.0, 1.05) * flwBack.z * (low + 0.55 * n + 0.6 * up) * mix(flwPt, 1.0, 0.3) * max(-g.z * gi, 0.0) * clamp(dot(flwN, g) * gi * 0.82 + 0.18, 0.0, 1.0) / (1.6 + g2); }
 #endif
     q = vec3(90.0, 2.56, -81.2) - p; flwPorch = r * smoothstep(-84.05, -83.95, p.z) * step(p.y, 3.3) / (1.6 + dot(q, q)); }
 #endif
