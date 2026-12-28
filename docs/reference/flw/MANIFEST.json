@@ -2069,14 +2069,15 @@
       "directProductionCandidate": false,
       "notes": [
         "Name is a recovered inventory description; exact original display title was not accessible.",
-        "Explicit owner approval for this exact file was not retrieved. REVIEW_READY identifies one recovered candidate, not production sign-off."
+        "Explicit owner approval for this exact file was not retrieved. REVIEW_READY identifies one recovered candidate, not production sign-off.",
+        "Owner decision 2026-12-28 (VIS-05F): chosen for the stair wall of the hall, on condition that provenance and usage rights are checked. Origin read from the C2PA record inside this exact file: made with OpenAI Media Service, 2026-10-09T17:33:30Z; kept in the owner library since 2026-10-09T17:34:20Z. Signature read, not verified against a trust list. No written licence statement in this repository. Status therefore unchanged."
       ],
       "aspectRatio": "4:3",
       "priority": null,
       "puzzleDependency": null,
       "role": null,
       "sourceConversation": "Master inventory ontwerpen",
-      "approvalEvidence": null,
+      "approvalEvidence": "Conditional owner approval, 2026-12-28, for the hall only",
       "alternatives": [
         {
           "sha256": "2c4c139197eebab7b32550931ad1a8445f6b68204d1747d4871d43416ba81191",
