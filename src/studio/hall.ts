@@ -25,9 +25,10 @@ import * as V from './veluwe';
 import { CHOICE, type Refine } from './variants';
 import { crown, crownAt, furnish } from './hallRoom';
 import { hallAir, hallField } from './hallLight';
+import { backStudy, type BackId } from './back';
 
 const e = 1.4e-3, { wallAt } = P_, S = HALL, X = S.x0, E = S.e, L = S.landing, K = S.rise / S.going;
-export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3; fine?: readonly Refine[] };
+export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3; fine?: readonly Refine[]; /** VIS-06A */ back?: BackId };
 /** Three combinations on the same architecture (VIS-05C). 1: oak all round. 2: panelling in muted pine green, the stair stays oak. 3: panelling in lime grey, light and quiet. */
 export const LOOKS = {
   1: { dado: '', stone: '#bdb09c', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#5e6d74', rand: '#7a4a3c', runner: true },
@@ -178,7 +179,7 @@ const G = S.passage, HEAD = GF + G.leafH, TOPG = GF + G.h, HALF = G.w / 2;
 const muntin = (l: number, up: boolean, col: string, d = 0.034, w = 0.024) => F.timber(softBox(up ? w : l, up ? l : w, d, 0.004, 1), col, up ? 1 : 0);
 const pane = (x0: number, x1: number, y0: number, y1: number): Piece => ({ mat: clearGlass(), color: '#f3ead9', g: new THREE.BoxGeometry(x1 - x0, y1 - y0, 0.006).translate((x0 + x1) / 2, (y0 + y1) / 2, 0) });
 /** A glazed panel with an oak foot, in its own frame, centred on z = 0: the leaves and the fixed lights beside them are the same piece of work. x from 0 to w. */
-function glazed(w: number, h: number, o: { stile: number; cols: number; rows: number; foot: number }): Piece[] {
+export function glazed(w: number, h: number, o: { stile: number; cols: number; rows: number; foot: number }): Piece[] {
   const c = look().door, P: Piece[] = [], t = 0.046, b = (x0: number, x1: number, y0: number, y1: number, d: 0 | 1, s = 1, th = t) => P.push(F.timber(F.at(softBox(x1 - x0, y1 - y0, th, 0.004, 1), (x0 + x1) / 2, (y0 + y1) / 2, 0), F.shadeOf(c, s), d)), s = o.stile;
   b(0, s, 0, h, 1); b(w - s, w, 0, h, 1, 0.97); b(s, w - s, 0, 0.14, 0, 0.94); b(s, w - s, o.foot - 0.06, o.foot + 0.04, 0, 0.99); b(s, w - s, h - 0.1, h, 0, 1.02);
   for (const q of [0, 1]) for (const p of F.panel(w - 2 * s + 0.01, o.foot - 0.2 + 0.01, e, (g, d) => F.timber(g, F.shadeOf(c, 0.95), d), { stile: 0.012, depth: 0.012, raise: 0.05 })) { if (q) F.at(p.g, 0, 0, 0, 0, Math.PI, 0); F.at(p.g, w / 2, (0.14 + o.foot - 0.06) / 2, (q ? 1 : -1) * 0.014); P.push(p); }
@@ -187,8 +188,8 @@ function glazed(w: number, h: number, o: { stile: number; cols: number; rows: nu
 }
 const FOOT = HI, ROWS = 3;
 /** One leaf: hinge at x = 0, handle at the far side, brass where hands and feet touch it. */
-function leaf(b: Batcher) {
-  const w = G.leaf, P = glazed(w - 0.006, G.leafH - 0.012, { stile: 0.115, cols: 2, rows: ROWS, foot: FOOT }), br = '#a98a4c';
+export function leaf(b: Batcher, w: number = G.leaf, h: number = G.leafH) {
+  const P = glazed(w - 0.006, h - 0.012, { stile: 0.115, cols: 2, rows: ROWS, foot: FOOT }), br = '#a98a4c';
   for (const q of [-1, 1]) { const R = q > 0 ? Math.PI : 0, x = w - 0.062, z = q * 0.023; P.push(F.brass(F.at(softBox(0.045, 0.24, 0.005, 0.002, 1), x, 1.04, z), br)); const arm = F.turned([[0, 0, 1], [0.011, 0, 1], [0.009, 0.01], [0.008, 0.034], [0.01, 0.042, 1], [0, 0.043, 1]], 8e-4).rotateX(-Math.PI / 2); P.push(F.brass(F.at(arm, q > 0 ? -x : x, 1.08, -Math.abs(z), 0, 0, 0), br)); if (R) F.at(P[P.length - 1].g, 0, 0, 0, 0, R, 0); P.push(F.brass(F.at(softBox(0.12, 0.018, 0.012, 0.005, 1), x - 0.05, 1.08, z + q * 0.04), br));
     P.push(F.brass(F.at(softBox(w - 0.16, 0.11, 0.002, 0.0008, 1), w / 2, 0.075, z + q * 0.001), F.shadeOf(br, 0.9))); }
   for (const y of [0.24, 1.14, 2.02]) P.push(F.brass(F.at(new THREE.CylinderGeometry(0.0085, 0.0085, 0.1, 8), 0.002, y, 0.03), br));
@@ -221,10 +222,11 @@ function panelling(c: Ctx) { const D = dadoOf(); for (const r of RUNS) { const m
 export const hallStudy: HallStudy = {
   get wood() { return EIK.piece; },
   get crate() { return fine('kratten') ? '#a5463a' : undefined; },
+  get back() { const b = pick().back; return b ? backStudy(b) : null; },
   get fixed() { return fine('licht'); },
   // one set of batches with the furniture (chunk of the room): counted from the garden too, see docs VIS-05B
   structure(w, _g, c) { w.relocate = offOldStair; const was = c.chunk; c.chunk = 'mHall'; stone(c); walkable(c); oakStair(c); gallery(c); passage(w, c); ceilings(c); panelling(c); c.chunk = was; },
-  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g, fine('licht'), crownAt().heart); }, leaf, crown, field: hallField,
+  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g, fine('licht'), crownAt().heart); }, leaf: (b) => leaf(b), crown, field: hallField,
 };
 /** Lamps on the walls keep the places and names of the production hall. */
 export function sconce(c: Ctx, w: World, x: number, y: number, z: number, yaw: number, intensity: number, distance: number) {

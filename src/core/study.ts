@@ -8,6 +8,12 @@ import type { Batcher } from '../world/kit';
 import type { LampModel } from '../world/furniture';
 
 export interface Part { mat: THREE.Material; geo: THREE.BufferGeometry; color: THREE.ColorRepresentation; /** in another batch than the generator asked for */ shadow?: boolean }
+export interface BackStudy {
+  /** Opening between landing and rear nook, and where the painting beside it hangs. */ nook: { at: number; w: number; h: number }; art: number;
+  /** Opening to the billiard room; the door in it keeps its id, place and width. */ billiard: { at: number; w: number; h: number; leaf?: (b: Batcher) => void };
+  /** Bench, wall lamp, rug and the landing's lamp are placed by `room`; gets the landing's lamp back, same switch and name. */
+  room: (w: World, g: GameApi, c: Ctx) => void; landing: (w: World, g: GameApi, c: Ctx) => { x: number; z: number };
+}
 export interface HallStudy {
   /** Floor, passage, stair, gallery, joinery. */ structure: (w: World, g: GameApi, c: Ctx) => void;
   /** What stands and hangs there, in place of what the production hall has at the same places. */ room: (w: World, g: GameApi, c: Ctx) => void;
@@ -17,6 +23,7 @@ export interface HallStudy {
   /** Its part of the light field, computed with this hall standing there. */ field: (data: Uint8Array, box: { x0: number; z0: number; nx: number; nz: number }) => Promise<void>;
   /** The hall's chandelier; same switch, same name. */ crown: (w: World, c: Ctx) => LampModel;
   /** Commode and other pieces that stay: their wood. */ wood: string;
+  /** VIS-06A, studies only: back hall and landing in one of three directions. null = both rooms as they are. */ back?: BackStudy | null;
 }
 export const STUDY: {
   /** Every part of every asset passes here on its way into a merged batch. */

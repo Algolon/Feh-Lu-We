@@ -24,7 +24,7 @@ import * as V from './veluwe';
 
 const e = 1.4e-3, { wallAt } = P_, E = HALL.e, BRASS = '#a08449';
 const T = (g: THREE.BufferGeometry, tone: string, s = 1, d: 0 | 1 | 2 = 0) => F.timber(g, F.shadeOf(tone, s), d);
-const named = (called: string, P: Piece[]) => Object.assign(P, { called });
+export const named = (called: string, P: Piece[]) => Object.assign(P, { called });
 
 /** Where stone, posts and furniture meet the floor: one mesh of soft shade, thickest in the corner itself. Drawn over the flags, so nothing in their pattern changes. */
 let shadeMat: THREE.MeshBasicMaterial | null = null;
@@ -62,7 +62,7 @@ function flat(w: number, l: number, kind: Fabric, y = 0, along = 0): THREE.Buffe
 }
 const wool = (g: THREE.BufferGeometry, color: THREE.ColorRepresentation): Piece => ({ mat: artMats().upholstery, color, g });
 /** Hall rug: heavy wool, a woven border of fern and heather between two plain bands, bound at the edge. */
-function rugParts(w: number, l: number, field: string, band: string): Piece[] {
+export function rugParts(w: number, l: number, field: string, band: string): Piece[] {
   const P: Piece[] = [], b = 0.15, o = 0.2, y = 0.011, ring = (d: number, k: (x: number, z: number, wd: number, ln: number, yaw: number) => void, t: number) => { for (const s of [-1, 1]) { k(s * (w / 2 - d - t / 2), 0, t, l - 2 * d - (0), s > 0 ? 0 : Math.PI); k(0, s * (l / 2 - d - t / 2), t, w - 2 * d - 2 * t, s > 0 ? -Math.PI / 2 : Math.PI / 2); } };
   P.push(wool(F.at(flat(w - 2 * (o + b), l - 2 * (o + b), 'wool', y)), field));
   ring(0, (x, z, wd, ln, yaw) => P.push(wool(F.at(flat(wd, ln, 'wool', y), x, 0, z, 0, yaw, 0), F.shadeOf(field, 0.72))), o);
@@ -86,7 +86,7 @@ function carpets(c: Ctx) {
 
 // ------------------------------------------------------------------------------------------------ vestibule
 /** A coat on a peg: hangs from one point, shoulders fallen, folds that open downwards, one sleeve in front. */
-function coat(len: number, col: string, seed: number): Piece[] {
+export function coat(len: number, col: string, seed: number): Piece[] {
   const r = V.rng(seed), ph = r() * 6, ph2 = r() * 6, body = patch((u, v, o) => { const a = Math.PI * 2 * u, d = Math.min(1, v / 0.2), half = 0.06 + 0.15 * Math.pow(d, 0.7) + 0.045 * v, fold = 0.018 * v * (Math.sin(a * 5 + ph) + 0.6 * Math.sin(a * 8 + ph2)), deep = 0.045 + 0.05 * d + fold; o.set(Math.cos(a) * (half + fold * 0.5), -0.02 - v * len - 0.05 * d * Math.abs(Math.cos(a)) * (v < 0.3 ? 1 : 0.6), -0.09 - Math.sin(a) * deep); }, 40, 16, { closeU: true });
   const sleeve = (s: number) => patch((u, v, o) => { const a = Math.PI * 2 * u, d = Math.min(1, v / 0.22), R = (0.05 - 0.01 * v) * Math.sqrt(Math.min(1, v * 9 + 0.02)) + 0.004 * Math.sin(v * 14 + a * 2 + ph) * d; o.set(s * (0.1 + 0.095 * Math.pow(d, 0.6) + 0.02 * v) + Math.cos(a) * R, -0.075 - v * 0.62 + Math.cos(a) * s * -0.02 * (1 - d), -0.11 - 0.02 * v - Math.sin(a) * R * 1.1); }, 12, 16, { closeU: true });
   const cl = (g: THREE.BufferGeometry, k: number) => F.cloth(V.shade(g, (_x, y, z) => (0.8 + 0.2 * Math.min(1, (0.2 - z) * 3)) * (y < -len + 0.02 ? 0.85 : 1)), F.shadeOf(col, k)); return [cl(body, 1), cl(sleeve(-1), 0.94), cl(sleeve(1), 1.04), F.cloth(F.at(new THREE.TorusGeometry(0.06, 0.017, 6, 16).rotateX(Math.PI / 2.3), 0, -0.05, -0.085), F.shadeOf(col, 0.8))];
@@ -102,8 +102,8 @@ export function hallPlant(c: Ctx, x: number, z: number, y: number): boolean {
   return true;
 }
 /** The lantern over the way in: the same tin one that stands under the wall table, hung on a rod, above every head and every door that swings here. */
-function porch(c: Ctx) {
-  const y = 2.42, k = 1.4, m = planMatrix(90, y, 81.2), P = H.lantern().slice(1).map((q) => ({ ...q, g: q.g.scale(k, k, k) })); // without its solid foot: from below that was a black plate over your head
+export function porch(c: Ctx, px = 90, pz = 81.2) {
+  const y = 2.42, k = 1.4, m = planMatrix(px, y, pz), P = H.lantern().slice(1).map((q) => ({ ...q, g: q.g.scale(k, k, k) })); // without its solid foot: from below that was a black plate over your head
   for (const s of [-1, 1]) { P.push(F.brass(F.at(new THREE.BoxGeometry(0.2, 0.02, 0.022), 0, 0.012, s * 0.089), BRASS), F.brass(F.at(new THREE.BoxGeometry(0.022, 0.02, 0.156), s * 0.089, 0.012, 0), BRASS)); } P.push(F.brass(F.at(new THREE.BoxGeometry(0.156, 0.012, 0.016), 0, 0.012, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.03, 0.004], [0.044, 0.018], [0.04, 0.02, 1], [0, 0.02, 1]], e), 0, 0.014, 0), BRASS));
   P.push(F.brass(F.at(new THREE.CylinderGeometry(0.006, 0.006, 3.116 - y - 0.55, 6), 0, (3.116 - y + 0.55) / 2, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.012, 0, 1], [0.05, 0.02], [0.055, 0.03, 1], [0, 0.03, 1]], e), 0, 3.116 - y - 0.03, 0), BRASS)); lay(c, named('hanglantaarn', P), m);
   const g = new THREE.CylinderGeometry(0.03, 0.03, 0.13, 10); g.translate(0, 0.1, 0); c.b.add(getKit().M.glow, g, m, '#f2c884', c.chunk, false, 0); g.dispose();

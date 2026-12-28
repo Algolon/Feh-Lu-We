@@ -1,12 +1,12 @@
 // VIS-05F: the whole puzzle chain, first lock to last letter, in the house with the new hall. The steps are those of `walkthrough` in scripts/e2e.mjs, read from that file so the two
 // cannot drift apart; only the way over the stair differs, since the stair stands elsewhere, and the tutorial at home is left out (another scene, the hall is not in it).
-//   REVIEW_URL=… node scripts/vis-05-hal-doorloop.mjs [HV|HD|A]
+//   REVIEW_URL=… node scripts/vis-05-hal-doorloop.mjs [HV|HD|V6A…V6M|A]
 import { chromium } from 'playwright-core'; import { readFileSync } from 'node:fs';
 const cfg = process.argv[2] ?? 'HV', read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), src = read('./e2e.mjs'), helpers = read('./e2e-helpers.js');
 const cut = (a, b, from = 0) => { const i = src.indexOf(a, from), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`e2e.mjs changed: ${a}`); return src.slice(i, j); };
 const swap = (t, a, b) => { if (t.split(a).length !== 2) throw new Error(`e2e.mjs changed: ${a}`); return t.replace(a, b); };
 const UP = '[90, 86], [91.6, 88.8], [93.2, 90.1], [94, 91.4], [94.0, 96.3]', DOWN = '[94.0, 96.3], [94, 91.4], [93.2, 90.1], [91.6, 88.8], [90, 86]';
-let steps = cut('    // --- arrival', "    const st = await E(page"); if (/^H/.test(cfg)) { steps = swap(steps, '[90, 92], [94.0, 85.6], [94.0, 96.3]', UP); steps = swap(steps, '[94.0, 96.3], [94.0, 85.6]', DOWN); }
+let steps = cut('    // --- arrival', "    const st = await E(page"); if (/^[HV]/.test(cfg)) { steps = swap(steps, '[90, 92], [94.0, 85.6], [94.0, 96.3]', UP); steps = swap(steps, '[94.0, 96.3], [94.0, 85.6]', DOWN); }
 // (stepping back from the lock takes 0.4 s by the clock, and the steps run faster than the clock)
 steps = swap(steps, "await step('D: down the stair under", "await page.waitForTimeout(1500); await step('D: down the stair under");
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: 640, height: 360 } }), bad = [];

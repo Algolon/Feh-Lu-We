@@ -27,6 +27,7 @@ import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
 import type { HallPick } from '../studio/hall';
 import { loadSeasons } from '../studio/hallRoom';
+import { loadBirches } from '../studio/back';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study; /** VIS-05F: the measures of world/tight.ts */ tight?: boolean };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
@@ -68,6 +69,11 @@ export const CONFIGS = {
   HD: { ...PILOT, name: 'Definitieve hal (VIS-05)', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // VIS-05F: the same hall refined, beside the approved one, which stays as it is. HDT: the approved hall with only the technical savings, to compare picture and count
   HV: { ...PILOT, tight: true, name: 'Verfijnde hal (VIS-05F)', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED } } },
+  // VIS-06A: studies for the back hall and the landing on the hall of VIS-05F: three directions and the advised mix. Representative, not final
+  V6A: { ...PILOT, tight: true, name: 'Achterhal en overloop A: continuïteit', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'A' } } },
+  V6B: { ...PILOT, tight: true, name: 'Achterhal en overloop B: bewoond', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'B' } } },
+  V6C: { ...PILOT, tight: true, name: 'Achterhal en overloop C: doorkijk', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'C' } } },
+  V6M: { ...PILOT, tight: true, name: 'Achterhal en overloop, voorkeur', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'M' } } },
   HK: { ...PILOT, tight: true, name: 'Verfijnde hal, woonkamer als in het spel', study: { hall: { floor: 'C', mat: 2, fine: REFINED }, q: 0.4 } }, // what the hall costs by itself
   HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // studies for the start of the stair, each with only that change
@@ -142,7 +148,7 @@ export function select(c: Cfg) {
   applyChoice();
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
-export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low, s.curtain === 'B' ? 'rand' : null), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.curtain && !late(c) && loadCurtains(), s.hall && loadSeasons(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low, s.curtain === 'B' ? 'rand' : null), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.curtain && !late(c) && loadCurtains(), s.hall && loadSeasons(), s.hall?.back && loadBirches(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);

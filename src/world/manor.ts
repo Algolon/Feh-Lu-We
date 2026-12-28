@@ -413,7 +413,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   wall(c, 'x', 98, 85, 92, GF, CEIL, { ...P, ...own(-1), openings: [{ at: 88.5, w: 4.2, h: 2.7 }] }); // hall | lobby
   wall(c, 'z', 85, 94, 109.6, GF, CEIL, { ...P, openings: [{ at: 101, w: 1.0, h: 2.3 }] }); // library | lobby/billiard
   wall(c, 'x', 94, 72.4, 85, GF, CEIL, { ...P, openings: [{ at: 79, w: 1.6, h: 2.4 }] }); // living | library
-  wall(c, 'x', 104, 85, 92, GF, CEIL, { ...P, openings: [{ at: 86.5, w: 0.9, h: 2.25 }, { at: 90, w: 1.0, h: 2.3 }] }); // lobby | guest WC, billiard
+  wall(c, 'x', 104, 85, 92, GF, CEIL, { ...P, openings: [{ at: 86.5, w: 0.9, h: 2.25 }, H?.back?.billiard ?? { at: 90, w: 1.0, h: 2.3 }] }); // lobby | guest WC, billiard
   wall(c, 'z', 88, 104, 107, GF, CEIL, P); // guest WC | billiard (v0.2 guestWC X 85–88 / Z 104–107)
   wall(c, 'x', 107, 85, 88, GF, CEIL, P);
   // PORTAL-R01: a walkable hal → keuken shortcut just north of the main stair (stair ends at Z95.5).
@@ -453,7 +453,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   wall(c, 'x', 96, 95, 107.6, CEIL, UCEIL, { ...U, openings: [{ at: 98.2, w: 0.95, h: 2.3 }, { at: 104.5, w: 0.95, h: 2.3 }] });
   wall(c, 'z', 101.3, 80.4, 96, CEIL, UCEIL, U); // study | botanic
   wall(c, 'x', 98.6, 95, 107.6, CEIL, UCEIL, { ...U, openings: [{ at: 97, w: 1.2, h: 2.3 }, { at: 101, w: 0.95, h: 2.3 }] }); // ucorr | attic stair, north guest room
-  wall(c, 'x', 104, 85, 95, CEIL, UCEIL, { ...U, openings: [{ at: 87.5, w: 0.9, h: 2.3 }, { at: 92, w: 1.2, h: 2.4 }] }); // landing | bath, rear nook
+  wall(c, 'x', 104, 85, 95, CEIL, UCEIL, { ...U, openings: [{ at: 87.5, w: 0.9, h: 2.3 }, H?.back?.nook ?? { at: 92, w: 1.2, h: 2.4 }] }); // landing | bath, rear nook
   wall(c, 'z', 90, 104, 109.6, CEIL, UCEIL, U); // bath | rear nook
   wall(c, 'z', 99, 98.6, 109.6, CEIL, UCEIL, { ...U, openings: [{ at: 108, w: 1.0, h: 2.2 }] }); // attic stair + rear nook east | guest room, linen
   wall(c, 'x', 106.6, 99, 107.6, CEIL, UCEIL, U); // north guest room | linen
@@ -493,7 +493,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
     ...(H ? { leaf: H.leaf, open: HALL.passage.open, height: HALL.passage.leafH } : {}), // same id, hinges, width and saved state
   });
   makeDoor(w, g, { id: 'door.library', x: 85, z: 100.5, dir: 'z+', width: 1.0, height: 2.25, y0: GF, swing: -1, color: '#5a3520' });
-  makeDoor(w, g, { id: 'door.billiard', x: 89.5, z: 104, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: 1 }); // v0.2: moved east for the WC (same id/state)
+  makeDoor(w, g, { id: 'door.billiard', x: 89.5, z: 104, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: 1, ...(H?.back?.billiard.leaf ? { leaf: H.back.billiard.leaf } : {}) }); // v0.2: moved east for the WC (same id/state)
   makeDoor(w, g, { id: 'door.guestWC', x: 86.05, z: 104, dir: 'x+', width: 0.9, height: 2.2, y0: GF, swing: 1, color: '#efe6d6' });
   makeDoor(w, g, { id: 'door.utility', x: 113.9, z: 104, dir: 'x+', width: 1.1, height: 2.25, y0: GF, swing: 1, style: 'plank', color: '#7a5a3a' });
   makeDoor(w, g, { id: 'door.livLib', x: 78.2, z: 94, dir: 'x+', width: 1.6, height: 2.35, y0: GF, swing: 1, color: '#5a3520' });
@@ -724,8 +724,10 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
 
   // ---------------------------------------------------------------- back lobby
   // DEV-04B: no rug in the passage (it only filled floor); the bench is the joinery bench
+  if (H?.back) H.back.room(w, g, c); else { // VIS-06A, review build only
   slatBench(c, 85.4, 102.8, GF, Math.PI / 2, 1.2, '#6b4426');
   staticSconce(c, w, 91.9, 2.2, 101.6, -Math.PI / 2, 3, 6);
+  }
 
   c.chunk = 'mBil'; // DEV-04B: the billiard room is its own batch (it is not seen from the hall or the forecourt)
   billiard(w, g, c);
@@ -1334,10 +1336,11 @@ function upperRooms(w: World, g: GameApi, c: Ctx) {
   const base = c.chunk;
   c.chunk = 'mUp';
   // gallery + landing
-  rug(c, 90, 99.7, UF + 0.01, 4.0, 2.6, 0, '#ffffff', 'kilim', true);
+  const BK = STUDY.hall?.back, lamp = BK?.landing(w, g, c); // VIS-06A, review build only
+  if (!BK) rug(c, 90, 99.7, UF + 0.01, 4.0, 2.6, 0, '#ffffff', 'kilim', true);
   plant(c, 85.6, 103.3, UF, 1.0);
-  flwPainting(c, 'FLW-D2-028', 90, UF + 1.65, 103.92, Math.PI); // DEV-04D D1-R: the upstairs anchor on the hall axis, 1.6 m; top on the door-head line
-  const ls = wallSconce(w, 93.7, UF + 1.9, 103.9, Math.PI); // DEV-04A: it hung in the rear-nook arch (x 91.4–92.6)
+  flwPainting(c, 'FLW-D2-028', BK?.art ?? 90, UF + 1.65, 103.92, Math.PI); // DEV-04D D1-R: the upstairs anchor on the hall axis, 1.6 m; top on the door-head line
+  const ls = wallSconce(w, lamp?.x ?? 93.7, UF + 1.9, lamp?.z ?? 103.9, Math.PI); // DEV-04A: it hung in the rear-nook arch (x 91.4–92.6)
   makeLamp(w, g, { id: 'lamp.landing', ...ls, name: 'wandlamp', defaultOn: true, intensity: 4, distance: 7, hit: [0.4, 0.5, 0.4], patch: { y: UF + 0.03, r: 1.3 } });
   // DEV-04D D1-R: the walkway's procedural placeholder (atlas #5, z 93) is retired; the bay right of the Sterrenkamer door
   // stays empty until a later deliberate choice (owner decision D-1)
