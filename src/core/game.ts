@@ -147,7 +147,8 @@ export class Game implements GameApi {
   async start(fresh: boolean) {
     if (this.started) return; // one input subscription set, one RAF loop
     this.started = true;
-    await this.audio.unlock();
+    // Sound never holds up the game: without a tap in this page (after a reload, in a frame) a browser leaves resume() unanswered for good.
+    await Promise.race([this.audio.unlock(), new Promise((r) => setTimeout(r, 1200))]);
     this.audio.setMuted(this.settings.muted);
     if (fresh) {
       this.stashSave();
