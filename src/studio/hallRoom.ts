@@ -114,7 +114,7 @@ function plaid(): Piece[] {
   const run = (w: number, x: number, col: string, up = 0) => { const g = F.run(line.map(([a, b, h]) => [a + up, b + (b > 0.02 ? up : 0), h] as F.Pt), w, 1e-3).toNonIndexed(); V.shade(g, (_x, y, z) => (z > d / 2 - 0.02 ? 0.72 + 0.28 * Math.abs(Math.sin(y / t * Math.PI)) : 1)); return wool(asFabric(F.at(g, x, 0, 0), 'blanket'), col); };
   return [run(0.52, 0, '#8d8a76'), run(0.03, -0.17, '#6b4a48', 0.0008), run(0.012, -0.135, '#6b4a48', 0.0008), run(0.03, 0.17, '#6b4a48', 0.0008), run(0.012, 0.135, '#6b4a48', 0.0008)];
 }
-/** VIS-05F: a rolled umbrella, point down. */
+/** VIS-05F: a rolled umbrella, point down; stands in the gap between the sticks and leans no further than the neck of the crock allows (68 mm). */
 function umbrella(): Piece[] {
   const h = 0.88, cloth = patch((u, v, o) => { const a = u * Math.PI * 2, r = (0.007 + 0.021 * Math.pow(Math.sin(Math.min(1, v * 1.08) * Math.PI * 0.62), 0.8)) * (1 + 0.16 * Math.sin(a * 8 + v * 5)); o.set(Math.cos(a) * r, 0.09 + v * 0.55, Math.sin(a) * r); }, 40, 10);
   const hook = new THREE.CatmullRomCurve3([[0, h - 0.13], [0, h - 0.05], [0.012, h - 0.008], [0.045, h + 0.008], [0.076, h - 0.012], [0.082, h - 0.045]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
@@ -123,7 +123,7 @@ function umbrella(): Piece[] {
 function entry(c: Ctx) {
   const x = 85.08, z = 82.0, wood = EIK.piece;
   lay(c, named('bank', H.bench(1.5, 0.36, 0.45, wood)), planMatrix(x + 0.24, GF, z, Math.PI / 2)); c.col.addBox(x, x + 0.44, z - 0.77, z + 0.77, GF, GF + 0.46);
-  for (const [dz, yaw, col, dx] of [[-0.3, 0.12, '#5a4632', 0.27], [0.22, -0.18, '#3f4438', 0.3]] as const) for (const s of [-1, 1] as const) { const m = planMatrix(x + dx, GF + 0.002, z + dz + s * 0.062, -Math.PI / 2 + yaw); if (fine('gebruik') && dz > 0 && s > 0) m.copy(planMatrix(x + dx + 0.05, GF + 0.052, z + dz + 0.17, -Math.PI / 2 + yaw - 0.5)).multiply(new THREE.Matrix4().makeRotationZ(-1.5)); /* the one that fell over when it was pulled off */ lay(c, named('laars', V.boot(s, e, col)), m); }
+  for (const [dz, yaw, col, dx] of [[-0.3, 0.12, '#5a4632', 0.27], [0.22, -0.18, '#3f4438', 0.3]] as const) for (const s of [-1, 1] as const) { const used = fine('gebruik') && dz > 0, m = planMatrix(x + dx, GF + 0.002, z + (used ? 0.08 : dz) + s * 0.062, -Math.PI / 2 + yaw); if (used && s > 0) m.copy(planMatrix(x + 0.31, GF + 0.052, z + 0.18, -Math.PI / 2 - 0.05)).multiply(new THREE.Matrix4().makeRotationZ(-1.5)); /* the one that fell over when it was pulled off */ lay(c, named('laars', V.boot(s, e, col)), m); }
   if (fine('gebruik')) { lay(c, named('plaid', plaid()), planMatrix(x + 0.235, GF + 0.452, z - 0.46, Math.PI / 2 + 0.09)); }
   // oak board with brass pegs, a hat, a scarf, two coats
   lay(c, named('kapstok', [T(F.run([[0, 0, 1], [0.02, 0, 1], [0.026, 0.008], [0.026, 0.1], [0.02, 0.108, 1], [0, 0.108, 1]], 1.56, e), wood)]), wallAt(x, GF + 1.66, z, 'e'));
@@ -131,7 +131,7 @@ function entry(c: Ctx) {
   const hang = (i: number, P: Piece[], out = 0.02) => lay(c, P, wallAt(x + out, GF + 1.715, z + peg[i], 'e')); hang(0, named('jas', coat(0.98, '#5d6250', 3)), 0.066); hang(2, named('jas', coat(0.86, '#59636b', 8)), 0.066); hang(3, named('sjaal', H.scarf(0.62, '#8a5a40')), 0.045); hang(4, named('hoed', H.hatOnHook()), 0.03);
   // sticks for the wood in a crock, and what stays green with little light
   const sx = 94.56, sz = 83.25; lay(c, named('kruik', H.jar(0.46, 0.135, '#8f8a7c')), planMatrix(sx, GF, sz)); for (const [a, t, h, col] of [[0.4, 0.13, 0.94, '#7a5c3c'], [2.3, 0.16, 0.9, '#5c4632'], [4.3, 0.12, 0.98, '#8b6a45']] as const) { const g = F.turned([[0, 0, 1], [0.009, 0, 1], [0.011, 0.02], [0.0115, h * 0.6], [0.013, h - 0.05], [0.021, h - 0.02], [0.019, h + 0.006], [0, h + 0.014, 1]], 2e-3); lay(c, named('stok', [T(F.at(g, Math.cos(a) * 0.02, 0.015, Math.sin(a) * 0.02, Math.sin(a) * t, 0, -Math.cos(a) * t), col, 1, 1)]), planMatrix(sx, GF, sz)); }
-  if (fine('gebruik')) lay(c, named('paraplu', umbrella()), planMatrix(sx, GF + 0.015, sz).multiply(new THREE.Matrix4().makeRotationZ(0.11)).multiply(new THREE.Matrix4().makeRotationX(0.1)));
+  if (fine('gebruik')) lay(c, named('paraplu', umbrella()), planMatrix(sx, GF + 0.015, sz).multiply(new THREE.Matrix4().makeRotationZ(-0.062)).multiply(new THREE.Matrix4().makeRotationX(-0.062)));
   c.col.addBox(sx - 0.15, sx + 0.15, sz - 0.15, sz + 0.15, GF, GF + 0.6);
   pot(c, 94.32, 81.1, 0.38, 0.23, '#5f6d70', B.linden(1.12, 9), 0.33, 2.2); pot(c, 87.17, 79.86, 0.27, 0.17, '#8f8a76', B.fern(0.92, 21), 0.235);
 }

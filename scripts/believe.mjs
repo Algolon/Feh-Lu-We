@@ -8,7 +8,7 @@ export const JOINTS = [
   [/^(linde|aspidistra|varen)$/, /^pot$/, 0.06, 'steel in de aarde'], [/^(droogboeket|los)$/, /^(kruik|los)$/, 0.08, 'takken in de hals van een kruik'],
   [/^zacht/, /^(zacht.*|sofaL|chair|nook)$/, 0.022, 'vulling en bekleding geven mee'], [/^(chair|sofaL|stool|low|side)$/, /^kleed$/, 0.016, 'poot in de pool van het kleed'], [/^los$/, /^side$/, 0.026, 'oor van de beker over de rand'],
   // VIS-05: the hall
-  [/^plant$/, /^pot$/, 0.06, 'steel in de aarde'], [/^(takken|stok)$/, /^(kruik|stok)$/, 0.135, 'in de hals van een kruik, die als vol telt'], [/^kapstok$/, /^hoed$/, 0.085, 'hoed over de knop'], [/^loper$/, /^huis$/, 0.06, 'loper om de neus van de trede'], [/^kroon$/, /^huis$/, 0.05, 'stang in de balk'], [/^(jas|sjaal|hoed)$/, /^(kapstok|jas|sjaal)$/, 0.05, 'lus om de haak, stof tegen stof'], [/^(bank|wandtafel|kapstok|wandlamp|lijst|kroon|hanglantaarn)$/, /^huis$/, 0.03, 'tegen of in de wand, aan de balk'],
+  [/^plant$/, /^pot$/, 0.06, 'steel in de aarde'], [/^(takken|stok|paraplu)$/, /^(kruik|stok)$/, 0.135, 'in de hals van een kruik, die als vol telt'], [/^kapstok$/, /^hoed$/, 0.085, 'hoed over de knop'], [/^loper$/, /^huis$/, 0.06, 'loper om de neus van de trede'], [/^kroon$/, /^huis$/, 0.05, 'stang in de balk'], [/^(jas|sjaal|hoed)$/, /^(kapstok|jas|sjaal)$/, 0.05, 'lus om de haak, stof tegen stof'], [/^(bank|wandtafel|kapstok|wandlamp|lijst|kroon|hanglantaarn)$/, /^huis$/, 0.03, 'tegen of in de wand, aan de balk'],
   [/^gordijn$/, /^roede$/, 0.05, 'haak in de plooiband'], // VIS-04B: curtains are objects like any other
 ];
 /** What the house is made of: these meet by design and nothing has to carry them. */
