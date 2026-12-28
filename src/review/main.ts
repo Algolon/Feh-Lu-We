@@ -13,6 +13,7 @@ import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
 import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, room, SAVE, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, ROOM_SPOTS, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
 import { pageScreen, undisturbed, Watch } from './watch';
+import { advice, ORDER, PACE, phoneRound, STEPS, WALK, type PhoneRound } from './phone';
 import { placed } from '../studio/variants';
 import { pack, REC } from '../studio/pack';
 import { record } from '../studio/roomBake';
@@ -26,10 +27,10 @@ import { FIRST } from '../world/firstDraws';
 import { COMPACT } from '../world/compact';
 import { OCCLUSION } from '../world/occlusion';
 
-type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; /** anti-aliasing and pixels per screen point, apart from the game's own two qualities; undefined = as the game does */ aa?: boolean; dpr?: number; sweep?: { cfg: CfgId; stage: number; rows: Row[]; at: number }; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
-const memo: Memo = { quality: 'low', cfg: 'B' };
+type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; /** anti-aliasing and pixels per screen point, apart from the game's own two qualities; undefined = as the game does */ aa?: boolean; dpr?: number; sweep?: { cfg: CfgId; stage: number; rows: Row[]; at: number }; /** VIS-05F: the phone test, between two pages */ phone?: { step: number; rows: PhoneRound[]; bad: object[]; at: number; was: CfgId }; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
+const memo: Memo = { quality: 'low', cfg: 'HV' };
 try { Object.assign(memo, JSON.parse(window.name || '{}')); } catch { /* a fresh tab */ }
-if (!(memo.cfg in CONFIGS)) memo.cfg = 'B';
+if (!(memo.cfg in CONFIGS)) memo.cfg = 'HV';
 { const q = new URLSearchParams(location.search), v = q.get('v'); if (v && v in CONFIGS) memo.cfg = v as CfgId; if (q.get('rooms') === 'later') memo.later = true; if (q.get('q') === 'high') memo.quality = 'high'; if (q.has('aa')) memo.aa = q.get('aa') === '1'; if (q.has('dpr')) memo.dpr = +q.get('dpr')! || undefined; }
 quality.low = memo.quality === 'low'; LATE.on = !!memo.later;
 const remember = () => { window.name = JSON.stringify(memo); };
@@ -49,7 +50,7 @@ s.inventory = ['invitation', 'torch', 'matches', 'notebook', 'frontKey'];
 s.unlocked = ['lock.door.front']; s.open = { 'door.front': true, 'door.entranceHall': true };
 s.player.estate = memo.pose ?? { x: 90, y: 0, z: 62, yaw: 0, pitch: 0 };
 (window as unknown as { __game: Game }).__game = game; // checked by scripts/review-build-check.mjs
-(window as unknown as { __bench: object }).__bench = { BUILD, SPOTS: [...SPOTS, ...ROOM_SPOTS], hall: (d: Direction) => hallStudy(game.world!.scene, d), STAIRS, stair: (d: STAIRS.StairId, tones?: Tones) => stairStudy(game.world!.scene, game.world!.col, d, tones), arrival: (d: STAIRS.PassageId, into?: boolean) => arrival(game.world!, d, into), light: (d: STAIRS.StairId) => studyLight(game.world!.scene, d), field: () => fieldOf(game.world!.scene), PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
+(window as unknown as { __bench: object }).__bench = { BUILD, PACE, SPOTS: [...SPOTS, ...ROOM_SPOTS], hall: (d: Direction) => hallStudy(game.world!.scene, d), STAIRS, stair: (d: STAIRS.StairId, tones?: Tones) => stairStudy(game.world!.scene, game.world!.col, d, tones), arrival: (d: STAIRS.PassageId, into?: boolean) => arrival(game.world!, d, into), light: (d: STAIRS.StairId) => studyLight(game.world!.scene, d), field: () => fieldOf(game.world!.scene), PLACED, runLong, runWalls, THREE, FIRST, OCCLUSION, COMPACT, SAVE, record, walkIn, probe: () => probeFile(game.renderer), LATE, REC, pack, makeWood, drawPrints, drawRug, drawHeerd, bakeDay: () => bakeDay(game.world!.scene), ROOM_LOOK, ROOM_LOOK_PLUS, bake: () => bakeLamps(game.world!.scene), placed, apply: (c: Cfg) => apply(game, c), goTo: (at: [number, number, number], look: [number, number, number]) => { goTo(game, { name: '', at, look }); draw(game); }, CONFIGS, room: () => room(game), dusk: (v: number) => dusk(game, v), count: (v: Parameters<typeof count>[1]) => count(game, v), memory: () => memory(game), cost: (at: [number, number, number], look: [number, number, number]) => cost(game, { name: '', at, look }) }; // scripts/study-rooms.mjs
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const app = document.getElementById('app')!;
@@ -59,10 +60,10 @@ let busy = false;
 // ---------------------------------------------------------------- start card
 const start = document.getElementById('start')!;
 const card = el('div', 'card');
-card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: de woonkamer in de versies A, B+, D en E'));
+card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: de hal in vijf uitvoeringen, de woonkamer in alle versies'));
 const go = el('button', 'btn primary', 'Meting starten'), play = el('button', 'btn', 'Eerst rondlopen');
 const row = el('div', 'row'); row.append(go, play);
-card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing uit en laat dit scherm open. De meting duurt een paar minuten; je hoeft niets te doen.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
+card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing uit en laat dit scherm open. De meting duurt ongeveer 12 minuten en laadt zichzelf twee keer opnieuw; je hoeft niets te doen.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
 start.append(card);
 const begin = async (measure: boolean) => {
   if (busy) return;
@@ -74,10 +75,10 @@ const begin = async (measure: boolean) => {
     void game.audio.unlock().catch(() => {});
     await game.start(false);
     mount(); busy = false;
-    if (memo.sweep) await sweep(); else if (measure) await run('room');
+    if (memo.phone) await phone(); else if (memo.sweep) await sweep(); else if (measure) startPhone();
   } catch (e) { busy = false; fail(e); }
 };
-go.onclick = () => begin(true); if (memo.sweep) queueMicrotask(() => void begin(false)); // the quality test goes on after a reload
+go.onclick = () => begin(true); if (memo.sweep || memo.phone) queueMicrotask(() => void begin(false)); // the quality test goes on after a reload
  play.onclick = () => begin(false);
 const fail = (e: unknown) => { console.error(e); say(`Er ging iets mis: ${e instanceof Error ? e.message : e}`); };
 
@@ -105,7 +106,7 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HV', 'HK', 'HS2', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E, E+ en E+ Assets)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
@@ -127,7 +128,7 @@ function mount() {
   for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws', () => void run('room')), btn('Meting: hal nu en definitief', () => void run('hall')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
+  tests.append(btn('Telefoonmeting VIS-05F: alle hallen, drie scherptes (12 minuten)', () => startPhone()), btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws', () => void run('room')), btn('Meting: hal definitief en verfijnd', () => void run('hall')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Aankomst en trap: kies een trap, je kunt erop lopen'), five, head('Glazen doorgang bij die trap'), pass, tone, head('Eerste trapstudies (VIS-05A, neutrale kleuren)'), steps, head('Oudere schetsen van de hal (alleen kijken)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
@@ -162,7 +163,7 @@ const PLANS: Record<Kind, CfgId[]> = {
   parts: ['A', 'F', 'R', 'S', 'J', 'B', 'B0', 'A'],
   study: ['B', 'MB', 'MC', 'GB', 'GC', 'N', 'B'],
   room: ['A', 'LD', 'LEP', 'LEA', 'LGB', 'LGB', 'LEA', 'LEP', 'LD', 'A'], // VIS-05: D was missing here since VIS-03D, and the chosen curtain (LGB) was never in it
-  hall: ['LGB', 'HD', 'HD', 'LGB'],
+  hall: ['HD', 'HV', 'HV', 'HD'],
 };
 /** Keeps the screen on, and asks again after it was away: the browser lets go of the lock each time. */
 function awake() {
@@ -240,6 +241,30 @@ async function sweep() {
   } catch (e) { memo.sweep = undefined; remember(); fail(e); } finally { cover.classList.remove('thin'); w.end(); sleep(); busy = false; label(); }
 }
 
+/** VIS-05F: every version at three sharpnesses, everything kept apart per round. Three pages, since soft edges need a new drawing surface; what was measured travels along in window.name. */
+function startPhone() { memo.phone = { step: 0, rows: [], bad: [], at: Date.now(), was: subject() }; Object.assign(memo, STEPS[0], { quality: 'low', cfg: ORDER[0], sweep: undefined, pose: undefined }); remember(); location.reload(); }
+async function phone() {
+  busy = true; const P = memo.phone!, st = STEPS[P.step], sleep = awake(), w = watching(), steps = STEPS.filter((s) => s.dpr <= Math.max(1, devicePixelRatio)), n = (x: number) => x.toLocaleString('nl');
+  try {
+    cover.hidden = false; cover.classList.add('thin'); table.replaceChildren(); acts.replaceChildren();
+    for (const [i, id] of ORDER.entries()) {
+      msg.textContent = `Deel ${P.step + 1} van ${steps.length}, ronde ${i + 1} van ${ORDER.length}: ${CONFIGS[id].name.toLowerCase()}, scherpte ${n(st.dpr)}`;
+      const { good, spoiled } = await undisturbed(w, () => phoneRound(game, CONFIGS[id], id, P.at, (t) => { sub.textContent = t; }, () => w.look()), away); current = { ...CONFIGS[id] };
+      for (const s of spoiled) P.bad.push({ deel: P.step + 1, ronde: i + 1, cfg: id, reden: s.reason });
+      if (!good) throw new Error(`ronde ${i + 1} is drie keer gestoord (${spoiled.at(-1)!.reason}); er is geen uitslag gemaakt`);
+      P.rows.push(good);
+    }
+    if (P.step < steps.length - 1) { P.step++; Object.assign(memo, STEPS[P.step], { cfg: ORDER[0] }); remember(); location.reload(); return; }
+    const rows = P.rows, drift = steps.map((_, k) => { const a = rows[k * ORDER.length].spots, b = rows[(k + 1) * ORDER.length - 1].spots, t = (q: Cost[]) => q.reduce((x, y) => x + y.ms, 0); return +(t(b) / t(a) - 1).toFixed(3); });
+    const result = { soort: 'telefoon', datum: new Date().toISOString(), build: BUILD, seconden: Math.round((Date.now() - P.at) / 1000), probleem: '', toestel: device(game), verloopPerDeel: drift, route: { meter: Math.round(WALK.slice(1).reduce((t, b, i) => t + Math.hypot(b[0] - WALK[i][0], b[1] - WALK[i][1]), 0)), snelheid: PACE.speed }, gestoord: P.bad, rondes: rows };
+    memo.phone = undefined; memo.dpr = memo.aa = undefined; memo.cfg = P.was; remember();
+    (window as unknown as { __result: object }).__result = result; msg.textContent = 'Klaar: alle hallen bij drie scherptes'; sub.textContent = `${advice(rows)} Verloop per deel: ${drift.map((d) => `${Math.round(d * 100)}%`).join(', ')}${drift.some((d) => Math.abs(d) > 0.15) ? '; de telefoon werd warm, dus meet later nog eens' : ''}.${P.bad.length ? ` ${P.bad.length} gestoorde rondes zijn overgedaan.` : ''}`;
+    const t = el('table'), h = el('tr'); h.append(...['Versie', 'Scherpte', 'Beeldpunten', 'FPS', 'P50', 'P95', 'P99', 'Haperingen', 'Hal (ms)', 'Wonen (ms)', 'Opbouwen (s)'].map((x) => el('th', '', x))); t.append(h);
+    for (const r of rows) { const q = el('tr'); q.append(...[CONFIGS[r.cfg].name, `${n(r.dpr)}${r.aa ? ' zacht' : ''}`, r.resolution, f1(r.walk.fps), f1(r.walk.median), f1(r.walk.p95), f1(r.walk.p99), String(r.walk.hitches), f1(r.spots[0].ms), f1(r.spots[1].ms), f1(r.build / 1000)].map((x) => el('td', '', x))); t.append(q); } table.replaceChildren(t);
+    const send = btn('Bewaar voor Claude', () => void save(result, send)); acts.replaceChildren(send, btn('Kopieer', () => void copy(JSON.stringify(result))), btn('Verder rondlopen', () => { cover.hidden = true; resume(game); log.reset(); }));
+  } catch (e) { memo.phone = undefined; memo.dpr = memo.aa = undefined; remember(); fail(e); } finally { cover.classList.remove('thin'); w.end(); sleep(); busy = false; label(); }
+}
+
 /** VIS-03G: one measurement with a cover, the screen kept on, and a check that nothing disturbed it. */
 async function quiet(work: (undisturbed: () => boolean) => Promise<{ result: object; title: string; text: string; rows: string[][] }>) {
   if (busy) return; busy = true; panel.classList.remove('open'); bar.textContent = 'Meten'; bar.setAttribute('aria-expanded', 'false');
@@ -261,9 +286,9 @@ function runWalls() { return quiet(async () => {
 }); }
 /** Heat: the same walk for ten minutes, and the cost of one spot at the start and the end. `memo`-free: nothing changes but the time. */
 function runLong(minutes = 10) { return quiet(async (undisturbed) => {
-  const t0 = performance.now(), laps: { minuut: number; fps: number; median: number; p95: number; slow: number }[] = [], first = await cost(game, SPOTS[3]);
-  while (performance.now() - t0 < minutes * 60000 && undisturbed()) { const at = (performance.now() - t0) / 60000; msg.textContent = `Duurtest: minuut ${Math.floor(at) + 1} van ${minutes}`; sub.textContent = 'Vaste route, steeds opnieuw'; const r = await route(game, log); laps.push({ minuut: +at.toFixed(2), fps: +r.fps.toFixed(1), median: +r.median.toFixed(2), p95: +r.p95.toFixed(2), slow: r.slow }); }
-  const end = await cost(game, SPOTS[3]), rows: string[][] = [['Minuut', 'FPS', 'Mediaan (ms)', 'P95 (ms)']]; for (let k = 0; k < minutes; k += 2) { const v = laps.filter((l) => l.minuut >= k && l.minuut < k + 2), a = (f: (l: (typeof laps)[0]) => number) => (v.length ? f1(v.reduce((n, l) => n + f(l), 0) / v.length) : '–'); rows.push([`${k + 1}–${Math.min(minutes, k + 2)}`, a((l) => l.fps), a((l) => l.median), a((l) => l.p95)]); }
+  const t0 = performance.now(), laps: { minuut: number; fps: number; median: number; p95: number; p99: number; hitches: number; slow: number }[] = [], first = await cost(game, SPOTS[3]);
+  while (performance.now() - t0 < minutes * 60000 && undisturbed()) { const at = (performance.now() - t0) / 60000; msg.textContent = `Duurtest: minuut ${Math.floor(at) + 1} van ${minutes}`; sub.textContent = 'Vaste route, steeds opnieuw'; const r = await route(game, log); laps.push({ minuut: +at.toFixed(2), fps: +r.fps.toFixed(1), median: +r.median.toFixed(2), p95: +r.p95.toFixed(2), p99: +(r.p99 ?? 0).toFixed(2), hitches: r.hitches ?? 0, slow: r.slow }); }
+  const end = await cost(game, SPOTS[3]), rows: string[][] = [['Minuut', 'FPS', 'Mediaan (ms)', 'P95 (ms)', 'P99 (ms)']]; for (let k = 0; k < minutes; k += 2) { const v = laps.filter((l) => l.minuut >= k && l.minuut < k + 2), a = (f: (l: (typeof laps)[0]) => number) => (v.length ? f1(v.reduce((n, l) => n + f(l), 0) / v.length) : '–'); rows.push([`${k + 1}–${Math.min(minutes, k + 2)}`, a((l) => l.fps), a((l) => l.median), a((l) => l.p95), a((l) => l.p99)]); }
   return { result: { soort: 'duurtest', minuten: minutes, rondes: laps, begin: first, eind: end }, title: `Klaar: ${minutes} minuten lopen in ${current.name}`, text: `Woonkamer aan het begin ${f1(first.ms)} ms per beeld, aan het eind ${f1(end.ms)} ms. Loopt dat op, dan wordt de telefoon warm.`, rows };
 }); }
 
@@ -273,7 +298,7 @@ function report(kind: string, runs: Run[], bad: object[], seconds: number) {
   const ids = [...new Set(runs.map((r) => r.cfg))];
   const mean = (id: CfgId, k: number) => { const m = runs.filter((r) => r.cfg === id).map((r) => r.costs[k].ms); return m.reduce((a, b) => a + b, 0) / m.length; };
   const total = (id: CfgId) => SPOTS.reduce((t, _, k) => t + mean(id, k), 0) / SPOTS.length;
-  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LGB' : kind === 'hall' ? 'HD' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
+  const base = runs[0].cfg, to: CfgId = kind === 'room' ? 'LGB' : kind === 'hall' ? 'HV' : kind === 'study' ? 'N' : 'B', as = runs.filter((r) => r.cfg === base), sum = (r: Run) => r.costs.reduce((t, c) => t + c.ms, 0);
   const drift = sum(as[as.length - 1]) / sum(as[0]) - 1; // the same version, first and last: heat and noise
   const result = { soort: kind, datum: new Date().toISOString(), build: BUILD, seconden: seconds, probleem: problem, verloop: +drift.toFixed(3), toestel: device(game), /** not part of any average */ gestoord: bad, rondes: runs.map((r) => ({ versie: r.cfg, naam: CONFIGS[r.cfg].name, stand: r.stand, route: r.route, plekken: r.costs.map((c) => ({ ...c, ms: +c.ms.toFixed(2), min: +c.min.toFixed(2), submit: +c.submit.toFixed(2) })) })) };
   (window as unknown as { __result: object }).__result = result;
@@ -283,7 +308,7 @@ function report(kind: string, runs: Run[], bad: object[], seconds: number) {
   const t = el('table'), head = el('tr'); head.append(el('th', '', 'ms per beeld'), ...ids.map((i) => el('th', '', CONFIGS[i].name))); t.append(head);
   SPOTS.forEach((p, k) => { const tr = el('tr'); tr.append(el('td', '', p.name), ...ids.map((i) => el('td', '', f1(mean(i, k))))); t.append(tr); });
   const routes = (id: CfgId) => runs.filter((r) => r.cfg === id && r.route).map((r) => r.route!);
-  if (kind === 'quick' || kind === 'room' || kind === 'hall') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95]] as const) {
+  if (kind === 'quick' || kind === 'room' || kind === 'hall') for (const [n, g] of [['FPS op de route', (r: Frames) => r.fps], ['P95 op de route (ms)', (r: Frames) => r.p95], ['P99 op de route (ms)', (r: Frames) => r.p99 ?? 0], ['Haperingen boven 50 ms', (r: Frames) => r.hitches ?? 0]] as const) {
     const tr = el('tr'); tr.append(el('td', '', n), ...ids.map((i) => el('td', '', f1(routes(i).reduce((a, r) => a + g(r), 0) / routes(i).length)))); t.append(tr);
   }
   table.replaceChildren(t);

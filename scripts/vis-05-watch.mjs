@@ -1,10 +1,10 @@
-// VIS-05: does a phone measurement really guard itself? Runs "hal nu en definitief" as a phone would and disturbs it: round 1 by turning the screen, round 2 by leaving
+// VIS-05: does a phone measurement really guard itself? Runs "hal definitief en verfijnd" as a phone would and disturbs it: round 1 by turning the screen, round 2 by leaving
 // the page for a moment. Both must be done again, named with their reason, and kept out of the averages; the doors must be back as they were. (review build; REVIEW_URL)
 import { chromium } from 'playwright-core';
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await (await b.newContext({ viewport: { width: 360, height: 621 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 })).newPage(); let bad = 0; const check = (ok, t, d = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', t, d); };
 p.on('pageerror', (e) => check(false, 'page error', e.message)); await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=low&dpr=1`); await p.getByRole('button', { name: 'Eerst rondlopen' }).click(); await p.waitForSelector('.rv-tab', { timeout: 120000 });
-const doors = await p.evaluate(() => JSON.stringify(__game.state.open)); await p.click('.rv-tab'); await p.getByRole('button', { name: 'Meting: hal nu en definitief' }).click();
+const doors = await p.evaluate(() => JSON.stringify(__game.state.open)); await p.click('.rv-tab'); await p.getByRole('button', { name: 'Meting: hal definitief en verfijnd' }).click();
 const at = (n) => p.waitForFunction((n) => { const c = document.querySelector('.rv-cover')?.textContent ?? ''; return c.includes(`Ronde ${n} van`) && !/opbouwen/i.test(c) && !/wacht/i.test(c); }, n, { timeout: 200000, polling: 200 });
 await at(1); await p.setViewportSize({ width: 621, height: 360 }); await p.waitForTimeout(3000); await p.setViewportSize({ width: 360, height: 621 }); console.log('gedraaid in ronde 1');
 await at(2); const hide = (on) => p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, on); await hide(true); await p.waitForTimeout(2000); await hide(false); console.log('weg geweest in ronde 2');

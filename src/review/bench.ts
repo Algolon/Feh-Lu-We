@@ -68,6 +68,7 @@ export const CONFIGS = {
   HD: { ...PILOT, name: 'Definitieve hal (VIS-05)', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // VIS-05F: the same hall refined, beside the approved one, which stays as it is. HDT: the approved hall with only the technical savings, to compare picture and count
   HV: { ...PILOT, tight: true, name: 'Verfijnde hal (VIS-05F)', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED } } },
+  HK: { ...PILOT, tight: true, name: 'Verfijnde hal, woonkamer als in het spel', study: { hall: { floor: 'C', mat: 2, fine: REFINED }, q: 0.4 } }, // what the hall costs by itself
   HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // studies for the start of the stair, each with only that change
   HS1: { ...PILOT, tight: true, name: 'Trapaanzet 1: materiaal en schaduw', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: ['steen'] } } },
@@ -99,7 +100,7 @@ const ROUTE: [number, number, number, number, number, number][] = [ // x, z, fee
 ];
 export const ROUTE_S = 16;
 
-const priv = (g: Game) => g as unknown as {
+export const priv = (g: Game) => g as unknown as {
   running: boolean; last: number; frame: (t: number) => void; tick(dt: number): void; indoor: number; time: number;
   mushroomVision: { render(...a: unknown[]): void }; camera: THREE.PerspectiveCamera; dusk: number;
   player: { x: number; y: number; z: number; yaw: number; pitch: number; setPose(p: object): void; pose(): { x: number; y: number; z: number; yaw: number; pitch: number } };
@@ -215,11 +216,11 @@ export class FrameLog {
   reset() { this.n = 0; }
   get(k = 4096) { const m = Math.min(this.n, 4096, k); return Array.from({ length: m }, (_, i) => this.buf[(this.n - 1 - i) % 4096]); }
 }
-export interface Frames { fps: number; median: number; p95: number; slow: number; frames: number }
+export interface Frames { fps: number; median: number; p95: number; slow: number; frames: number; /** VIS-05F */ p99?: number; worst?: number; hitches?: number }
 export const summary = (a: number[]): Frames => {
   if (!a.length) return { fps: 0, median: 0, p95: 0, slow: 0, frames: 0 };
   const mean = a.reduce((x, y) => x + y, 0) / a.length;
-  return { fps: 1000 / mean, median: median(a), p95: quantile(a, 0.95), slow: a.filter((x) => x > 34).length / a.length, frames: a.length };
+  return { fps: 1000 / mean, median: median(a), p95: quantile(a, 0.95), slow: a.filter((x) => x > 34).length / a.length, frames: a.length, p99: quantile(a, 0.99), worst: Math.max(...a), hitches: a.filter((x) => x > 50).length };
 };
 
 export async function route(g: Game, log: FrameLog): Promise<Frames> {

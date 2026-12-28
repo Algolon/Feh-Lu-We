@@ -13,9 +13,9 @@ const check = (ok, t, d = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FA
 p.on('pageerror', (e) => check(false, 'page error', e.message));
 p.on('console', (m) => { if (m.type() === 'error' || /Shader Error|not available/.test(m.text())) check(false, 'console', m.text().slice(0, 500)); });
 if (quality === 'high') await p.addInitScript(() => { window.name ||= JSON.stringify({ quality: 'high', cfg: 'B' }); });
-await p.goto(url);
+await p.goto(url + (quality === 'high' ? '' : '?v=B')); // the pilot; the page itself opens with the newest hall since VIS-05F
 await p.screenshot({ path: `${out}/start.png` });
-await p.getByRole('button', { name: mode === 'quick' ? 'Meting starten' : 'Eerst rondlopen' }).click();
+await p.getByRole('button', { name: 'Eerst rondlopen' }).click();
 if (mode === 'toggle') {
   await p.waitForSelector('.rv-tab', { timeout: 120000 });
   await p.waitForFunction(() => window.__game.world.scene.userData.lightField === 'ready', null, { timeout: 60000 });
@@ -38,7 +38,7 @@ if (mode === 'toggle') {
   const again = await state(); check(JSON.stringify(again.d) === JSON.stringify(first.d), 'pilot comes back complete', JSON.stringify(again));
   check(again.geo <= first.geo * 1.1, 'rebuilding does not pile up memory', `${first.geo} → ${again.geo} geometries, ${first.tex} → ${again.tex} textures`);
 } else {
-  if (mode !== 'quick') { await p.waitForSelector('.rv-tab', { timeout: 120000 }); await p.click('.rv-tab'); await p.getByRole('button', { name: mode === 'room' ? 'Meting: woonkamer A, B+ en D' : 'Meting: per onderdeel' }).click(); }
+  { await p.waitForSelector('.rv-tab', { timeout: 120000 }); await p.click('.rv-tab'); await p.getByRole('button', { name: mode === 'quick' ? 'Meting: oud en nieuw' : mode === 'room' ? 'Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws' : 'Meting: per onderdeel' }).click(); }
   await p.waitForFunction(() => window.__result, null, { timeout: 1500000, polling: 1000 });
   const r = await p.evaluate(() => window.__result);
   writeFileSync(`${out}/result-${mode}-${quality}.json`, JSON.stringify(r, null, 1));
