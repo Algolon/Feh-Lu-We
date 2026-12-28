@@ -22,6 +22,7 @@ import { firstDraws } from '../world/firstDraws';
 import { COMPACT } from '../world/compact';
 import { OCCLUSION, occlusion } from '../world/occlusion';
 import { TIGHT } from '../world/tight';
+import { NearFirst } from '../core/nearFirst';
 import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
@@ -29,7 +30,7 @@ import type { HallPick } from '../studio/hall';
 import { loadSeasons } from '../studio/hallRoom';
 import { loadBirches } from '../studio/back';
 
-export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study; /** VIS-05F: the measures of world/tight.ts */ tight?: boolean };
+export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study; /** VIS-05F: the measures of world/tight.ts */ tight?: boolean; /** VIS-05G: opaque parts from near to far (core/nearFirst.ts); goes along with `tight` unless said */ near?: boolean };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
 export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number; /** VIS-05B…E: the definitive hall */ hall: HallPick | null }>;
 const HOUSE: Study = { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'B', q: 0.4 };
@@ -149,6 +150,8 @@ export function select(c: Cfg) {
 }
 /** Everything a version needs that was made beforehand (scripts/assets/): fetched together, before the world is built. */
 export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.values(s).some((v) => v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'E+')) await Promise.all([loadForged(), loadPack(late(c)), s.material === 'C' && loadWood(quality.low), /^[DE]/.test(s.living ?? '') && !late(c) && loadPrints(), s.living?.[0] === 'E' && !late(c) && loadHeerd(), s.living?.[0] === 'E' && loadDay(s.living), s.assets?.includes('fabric') && !s.ceiling && loadFabric(quality.low, s.curtain === 'B' ? 'rand' : null), s.assets?.includes('soft') && !late(c) && loadSoft(s.ceiling), s.curtain && !late(c) && loadCurtains(), s.hall && loadSeasons(), s.hall?.back && loadBirches(), s.lamps && loadLamps(s.living === 'D' ? 'D' : 'B')]); };
+let order: NearFirst | null = null;
+export const near = (g: Game, on: boolean) => (order ??= new NearFirst(g.renderer, () => priv(g).camera)).set(on);
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);
@@ -157,7 +160,7 @@ export async function apply(g: Game, c: Cfg) {
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();
-  TIGHT.house = !!c.tight; OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
+  near(g, !!(c.near ?? c.tight)); TIGHT.house = !!c.tight; OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
   await g.loadScene('estate');
   if (OCCLUSION.house && !late(c)) occlusion(g.world!, g.world!.scene.userData.openings); // with rooms from a file roomFiles.ts does this
   if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g, true); // with rooms from a file roomFiles.ts does this
