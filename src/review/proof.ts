@@ -32,6 +32,11 @@ export function surface(g: Game): Surface {
   return { canvas: [c.width, c.height], buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], expected: [Math.floor(innerWidth * dpr), Math.floor(innerHeight * dpr)], samples, askedAA: !!gl.getContextAttributes()?.antialias };
 }
 
+/** With shadows the sun draws the house once more, but only now and then: that is work, so it counts for the load, and it is not in the picture, so it does not count for whether the house was all there. */
+export function sunPass(renderer: Game['renderer']): { tris: number; undo(): void } {
+  const m = renderer.shadowMap, paint = m.render, i = renderer.info.render, sun = { tris: 0, undo: () => { m.render = paint; } }; m.render = (...a) => { const n = i.triangles; paint.apply(m, a); sun.tris += i.triangles - n; }; return sun;
+}
+
 /** Stands between the game and its renderer for as long as it is on. `skip`: draws only one in so many turns, the control that the count has to catch. `after`: more work for the card. */
 export class Proof {
   static skip = 1; static after: (() => void) | null = null; /** where on the way the camera is, set by whoever moves it; what was drawn there */ mark = 0; readonly seen: { at: number; tris: number }[] = [];
@@ -39,11 +44,11 @@ export class Proof {
   private fences: Fences; private clock: GpuClock;
   constructor(private g: Game) { const gl = g.renderer.getContext() as GL; this.fences = new Fences(gl); this.clock = new GpuClock(gl); }
   start() {
-    const g = this.g, p = priv(g), m = p.mushroomVision, paint = m.render, turn = p.frame, info = g.renderer.info.render, cam = p.camera.matrixWorld.elements; this.on = true;
-    m.render = (...a) => { if (this.k++ % Proof.skip) return; const n = info.frame; this.clock.begin(); paint.apply(m, a); Proof.after?.(); this.clock.end(); if (info.frame === n || !info.calls) return; // three counts for itself: a picture that was not drawn is not counted
-      this.pictures++; this.fences.add(); this.tris.push(info.triangles); this.seen.push({ at: this.mark, tris: info.triangles }); this.calls.push(info.calls); const at = `${cam[12].toFixed(3)} ${cam[13].toFixed(3)} ${cam[14].toFixed(3)} ${cam[8].toFixed(4)} ${cam[10].toFixed(4)}`; if (at !== this.last) this.poses++; this.last = at; };
+    const g = this.g, p = priv(g), m = p.mushroomVision, paint = m.render, turn = p.frame, info = g.renderer.info.render, cam = p.camera.matrixWorld.elements; const sun = sunPass(g.renderer); this.on = true;
+    m.render = (...a) => { if (this.k++ % Proof.skip) return; const n = info.frame; sun.tris = 0; this.clock.begin(); paint.apply(m, a); Proof.after?.(); this.clock.end(); if (info.frame === n || !info.calls) return; // three counts for itself: a picture that was not drawn is not counted
+      this.pictures++; this.fences.add(); this.tris.push(info.triangles); this.seen.push({ at: this.mark, tris: info.triangles - sun.tris }); this.calls.push(info.calls); const at = `${cam[12].toFixed(3)} ${cam[13].toFixed(3)} ${cam[14].toFixed(3)} ${cam[8].toFixed(4)} ${cam[10].toFixed(4)}`; if (at !== this.last) this.poses++; this.last = at; };
     p.frame = (t) => { const u = performance.now(); turn(t); this.cpu.push(performance.now() - u); };
-    this.undo = [() => { m.render = paint; }, () => { p.frame = turn; }]; this.t0 = performance.now();
+    this.undo = [sun.undo, () => { m.render = paint; }, () => { p.frame = turn; }]; this.t0 = performance.now();
     const ask = () => { if (!this.on) return; this.callbacks++; this.fences.look(); this.clock.look(); requestAnimationFrame(ask); }; requestAnimationFrame(ask);
   }
   /** Gives the card at most two seconds for what is still waiting; that time does not count. */
