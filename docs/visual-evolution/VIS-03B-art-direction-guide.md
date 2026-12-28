@@ -165,6 +165,8 @@ Het kunstwerk, zijn asset-ID en zijn betekenis, een drager van hout, blijven zoa
 | Woonkamer E+, kapitelen aan de vier stijlen (twee per stijl) | 8 | VIS-03F | `leafConsole` in `src/studio/heerdPlusParts.ts`, geplaatst in `heerdPlus.ts` |
 | Woonkamer E+, zuidmuur, onder de twee balkkoppen | 2 | VIS-03F | idem |
 
+Hal (VIS-05): bewust niet gebruikt, omdat de woonkamer op dezelfde verdieping ligt. De balken rusten daar op gladde stenen consoles.
+
 Nergens anders: niet in D, E, het huidige spel of een andere kamer. De ingelijste prent met eikentak in E en E+ is eigen werk uit VIS-03C en hoort niet bij dit motief.
 
 **Grenzen**

@@ -193,6 +193,13 @@ Strengere laadcontroles (`rooms-check.mjs` met `PROVE=1`) horen bij kamers los l
 
 **Geschat werk:** 2 tot 4 dagen per kamer als de families bestaan; de hal eerder 5 tot 8, omdat de trap het spel raakt.
 
+**Bijgesteld na de hal (VIS-05B t/m E), de tweede kamer**
+- **Stap 3 hoort ook: één verzameling per materiaal voor de hele kamer.** Dat scheelde in de hal 6 tekenopdrachten in het zwaarste beeld zonder dat er iets uit beeld ging. Achteraf doen kost een extra ronde controles.
+- **Stap 4: twee materiaalstudies, niet drie.** Op beeld valt de keuze snel.
+- **Stap 6: bereken het licht pas als de meubels vaststaan,** en neem vaste lampen mee. Het spel laat maar drie lampen tegelijk echt schijnen.
+- **Raakt de kamer een looproute of trap, plan dan eerst het verhuizen van opgeslagen posities.** Voorbeeld: `src/world/hallPlan.ts`, met de looptest in `scripts/vis-05-hal-loop.mjs`.
+- Eerlijke beelden: laat de camera eerst binnenkomen en ga dan pas naar de plek. Anders branden per versie andere lampen.
+
 **Valkuilen die al een keer tijd kostten**
 - Kamerbestanden en pakketten horen bij de broncode. Wijzig je iets in `src/world` of `src/studio`, maak ze dan opnieuw, met de volledige lijst varianten.
 - Het eerste beeld na een sprong telt voorbereiding mee. Neem het tweede.
