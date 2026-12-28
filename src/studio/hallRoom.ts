@@ -8,7 +8,7 @@ import { artMats, softBox } from '../world/artkit';
 import type { Ctx } from '../world/arch';
 import { makeFire } from '../world/fire';
 import { getKit, planMatrix, v3 } from '../world/kit';
-import { HALL, slope } from '../world/hallPlan';
+import { HALL, slope, step } from '../world/hallPlan';
 import { GF, UCEIL } from '../world/layout';
 import { artFootprint, registerArt } from '../world/openings';
 import { surface } from '../world/surfaces';
@@ -26,9 +26,30 @@ const e = 1.4e-3, { wallAt } = P_, E = HALL.e, BRASS = '#a08449';
 const T = (g: THREE.BufferGeometry, tone: string, s = 1, d: 0 | 1 | 2 = 0) => F.timber(g, F.shadeOf(tone, s), d);
 const named = (called: string, P: Piece[]) => Object.assign(P, { called });
 
+/** Where stone, posts and furniture meet the floor: one mesh of soft shade, thickest in the corner itself. Drawn over the flags, so nothing in their pattern changes. */
+let shadeMat: THREE.MeshBasicMaterial | null = null;
+function grounded(c: Ctx) {
+  const pos: number[] = [], col: number[] = []; const q = (a: number[], b: number[], u: number[], v: number[]) => { for (const p of [a, b, v, a, v, u]) { pos.push(p[0], p[1], -p[2]); col.push(0.05, 0.045, 0.04, p[3]); } };
+  /** a line of points with their way out; `rows`: distance, strength */
+  const ring = (P: { x: number; z: number; nx: number; nz: number }[], y: number, rows: [number, number][], closed = false) => { for (let i = 0; i + (closed ? 0 : 1) < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; for (let k = 0; k + 1 < rows.length; k++) { const at = (p: typeof a, r: [number, number]) => [p.x + p.nx * r[0], y, p.z + p.nz * r[0], r[1]]; q(at(a, rows[k]), at(b, rows[k]), at(a, rows[k + 1]), at(b, rows[k + 1])); } } };
+  const wrap: [number, number][] = [[-0.05, 0.62], [0.0, 0.5], [0.035, 0.3], [0.09, 0.13], [0.2, 0]];
+  // the stone start: round the first step on the floor, and round every step on the one below it
+  for (let i = 0; i < 3; i++) { const t = step(i), x0 = HALL.landing.x0 - t.off, z0 = HALL.landing.z0 - t.off, z1 = HALL.landing.z1 + (i < 2 ? t.off : 0), r = t.r, P: { x: number; z: number; nx: number; nz: number }[] = [{ x: E, z: z0, nx: 0, nz: -1 }];
+    for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 - k / 10 * Math.PI / 2; P.push({ x: x0 + r + Math.cos(a) * r, z: z0 + r + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) }); } if (i < 2) { for (let k = 0; k <= 10; k++) { const a = Math.PI - k / 10 * Math.PI / 2; P.push({ x: x0 + r + Math.cos(a) * r, z: z1 - r + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) }); } P.push({ x: HALL.x0 + 0.02, z: z1, nx: 0, nz: 1 }); } else P.push({ x: x0, z: z1 - 0.12, nx: -1, nz: 0 });
+    ring(P, (i ? step(i - 1).y : GF) + 0.0035, i ? wrap.map(([d, k]) => [d * 0.75, k * 0.75]) : wrap); }
+  const box = (x: number, z: number, w: number, d: number, k: number, far = 0.12) => { const P: { x: number; z: number; nx: number; nz: number }[] = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let j = 0; j <= 3; j++) { const a = (a0 + j / 3) * Math.PI / 2; P.push({ x: x + sx * w / 2, z: z + sz * d / 2, nx: Math.cos(a), nz: Math.sin(a) }); } const y = GF + 0.0035; ring(P, y, [[0, k], [far * 0.35, k * 0.42], [far, 0]], true); const m = P.map((p) => [p.x, y, p.z, k]); for (let i = 1; i + 1 < m.length; i++) for (const p of [m[0], m[i], m[i + 1]]) { pos.push(p[0], p[1], -p[2]); col.push(0.05, 0.045, 0.04, p[3]); } };
+  const disc = (x: number, z: number, r: number, k: number) => box(x, z, r * 1.1, r * 1.1, k, r * 0.9);
+  for (const [x, z, w, d] of GROUNDED.posts) box(x, z, w, d, 0.5); for (const [x, z, r] of GROUNDED.pots) disc(x, z, r, 0.45); for (const [x, z, w, d] of GROUNDED.low) box(x, z, w, d, 0.24, 0.3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  shadeMat ??= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return g;
+}
+/** plan places: oak posts, pots, furniture with room under it */
+const GROUNDED = { posts: [[86.88, 95.56, 0.17, 0.17], [93.03, 95.56, 0.17, 0.17]], pots: [[91.75, 97.2, 0.17], [94.56, 83.25, 0.12], [94.32, 81.1, 0.19], [87.08, 79.86, 0.14]], low: [[E - 0.245, 88.2, 0.36, 1.28], [85.32, 82.0, 0.36, 1.5]] } as const;
 export function furnish(w: World, _g: GameApi, c: Ctx) {
   sconce(c, w, 85.08, 2.2, 83.2, Math.PI / 2, 1.8, 5); sconce(c, w, E, 2.25, 88.2, -Math.PI / 2, 2.0, 6); sconce(c, w, 85.08, 2.2, 95.6, Math.PI / 2, 2.4, 6);
   porch(c); entry(c); carpets(c); wallTable(c); seasons(c);
+  { const g = grounded(c), m = new THREE.Mesh(g, shadeMat!); m.renderOrder = 0.5; m.userData.region = c.chunk; m.userData.contactShadows = true; m.name = 'hallGround'; w.scene.add(m); }
   pot(c, 91.75, 97.2, 0.34, 0.2, '#6f7a5f', B.aspidistra(1.0, 4), 0.3);
 }
 
