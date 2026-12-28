@@ -2,11 +2,13 @@
 
 De ontwerpstandaard voor kamers, gebouwen en buitengebied. Alle voorbeelden komen uit het draaiende spel, niet uit concepttekeningen.
 
-| Onderdeel | Stand (27 december 2026) |
+| Onderdeel | Stand (28 december 2026) |
 |---|---|
 | Architectonische identiteit (hoofdstuk 1) | **Goedgekeurd door de eigenaar:** richting B met een subtiele C |
 | Visuele kwaliteitsnorm | Woonkamer E+ is de voorkeurskandidaat. Definitief pas na de eigen beoordeling en telefoonmetingen van de eigenaar |
 | Eikenbladmotief (hoofdstuk 12) | Mag voorlopig blijven, met de grenzen die daar staan |
+| Hoofdemotie per kamer (hoofdstuk 14) | **Vastgesteld door de eigenaar** op 28 december 2026 |
+| De rest van de kamerpaspoorten (hoofdstuk 14) | Voorstel, getoetst aan de verhaalbron. Alleen achterhal en overloop zijn hiermee gebouwd |
 | Overige regels | Voorstel, bijgewerkt naar de goedgekeurde identiteit |
 
 ![Palet, licht en vormen](img/23-guide-bord.jpg)
@@ -208,3 +210,204 @@ Vastgesteld 28 december 2026, na de woonkamer (E+ Assets met gordijn B) en de ha
 - Slaapkamers: linnengoed en een bed zijn nooit gemaakt.
 - Of iemand anders dan de eigenaar de kamers als één huis ervaart.
 - Buiten: het voorplein en het bos halen dit niveau niet.
+
+## 14. Kamerpaspoorten
+
+De hoofdemotie per kamer komt van de eigenaar. De andere velden zijn een voorstel, getoetst aan de [verhaalbron](../design/v0.2/ENVIRONMENT_STORY.md) (hoofdstuk 5) en de [kameraudit](../dev04d/DEV04D_ROOM_AUDIT.md). Een paspoort is geen bouwopdracht: per kamer volgt eerst een studie en een akkoord.
+
+**Wat het huis bij elkaar houdt**, en dus overal gelijk blijft: kalkwanden, dezelfde deurhoogte en kozijnbreedte, licht met een aanwijsbare bron, slijtage alleen op looproute, greep, onderkant en bij vuur.
+
+**Wat per kamer wisselt:** dominant materiaal, accentkleur, plafond en lichtkarakter. Twee aangrenzende kamers delen er hoogstens twee van de vier.
+
+| Terugkerend onderdeel | Waar wel | Waar niet |
+|---|---|---|
+| Zichtbare eiken balken | Vestibule, hoofdhal, woonkamer, één op de overloop | Achterhal (gekalkt), slaapkamers, serre, biljartkamer |
+| Betimmering in kleur | Dennengroen in de hal, salie in de achterhal, linnen op de overloop | Een derde kamer in dennengroen |
+| Groot kleed | Hoofdhal en woonkamer | Achterhal, keuken, kelder |
+| Leesplek | Woonkamer, overloop, bibliotheek | Elke andere kamer |
+| Kunst aan de wand | Eén blikvanger per zichtlijn | Waar een puzzelteken in de buurt hangt |
+| Plant | Waar een raam binnen drie meter is | Als vulling van een lege hoek |
+
+### Vestibule: eerste kennismaking
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Gebouwd |
+| Architectonische identiteit | Lage, donkere tussenruimte met glas naar de hal; hier wordt het huis nog niet gezien, wel vermoed |
+| Belangrijkste zichtlijn | Door de glazen deuren naar de trap |
+| Dominant materiaal | Donker eiken en blauwgrijze steen |
+| Accentkleur | Geen eigen accent: het groen van de hal schemert door |
+| Lichtkarakter | Gedempt; het licht komt uit de hal erachter |
+| Onderscheidend element | Kapstok met jassen, laarzen en paraplu's: de enige plek waar natte spullen horen |
+| Verhouding tot de buren | Lager en donkerder dan de hal, zodat die groot aanvoelt |
+| Vermijden | Uitzicht al in één keer weggeven; koffermuur |
+
+### Hoofdhal: grandeur en ontdekking
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Gebouwd |
+| Architectonische identiteit | Dubbele hoogte, gevouwen trap langs de oostmuur, galerij rondom, eiken balken op consoles |
+| Belangrijkste zichtlijn | Van de voordeur over het kleed naar de glazen achterdeur en de tuin |
+| Dominant materiaal | Eiken en Belgische hardsteen |
+| Accentkleur | Dennengroen op de betimmering |
+| Lichtkarakter | Hoog zijlicht op de trap; 's avonds de kroon |
+| Onderscheidend element | De kroonluchter boven de open vloer |
+| Verhouding tot de buren | Alle kamers beginnen hier; hij is de enige met hoogte én steen |
+| Vermijden | Meubels op de loopas; kunst die met de trap wedijvert; het eikenblad |
+
+### Woonkamer: warmte en verbondenheid
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Gebouwd (E+ Assets, gordijn B) |
+| Architectonische identiteit | Twee hoofdbalken op stijlen delen de kamer in vuur, tafel en leeshoek |
+| Belangrijkste zichtlijn | Van de haldeur naar de haard |
+| Dominant materiaal | Eiken planken en wol |
+| Accentkleur | Oker en wijnrood rond het vuur |
+| Lichtkarakter | Overdag zonnevlekken, 's avonds vuur |
+| Onderscheidend element | De haard met landgoedtegels |
+| Verhouding tot de buren | Neemt het eiken van de hal over en laat het steen achter |
+| Vermijden | Meer meubels; een tweede blikpunt naast het vuur |
+
+### Achterhal: verbinding met buiten
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Gebouwd (VIS-06B) |
+| Architectonische identiteit | Laag en licht; één balkrichting, en die wijst naar buiten; de noordmuur is van glas |
+| Belangrijkste zichtlijn | Vanuit de hal door de glazen deur naar het gras |
+| Dominant materiaal | Gebakken plavuizen |
+| Accentkleur | Verweerd salie op de betimmering |
+| Lichtkarakter | Overdag het lichtst van het huis, met koel tuinlicht; 's avonds twee kleine wandlampen |
+| Onderscheidend element | De glazen wand met slanke roeden |
+| Verhouding tot de buren | Eiken houdt op waar de hal ophoudt; wit houtwerk begint hier en loopt door in de kamers aan de tuin |
+| Vermijden | Groene lambrisering, hardsteen en kapstok van de hal; spullen bij de verzegelde deur; extra verzamelobjecten (bron G07) |
+
+### Overloop: rust en nieuwsgierigheid
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Gebouwd (VIS-06C) |
+| Architectonische identiteit | Eén eiken balk boven gekalkte balkjes; een brede opening naar een nis met raam |
+| Belangrijkste zichtlijn | Van de laatste trede over de loper naar het raam |
+| Dominant materiaal | Lang eiken vloerhout |
+| Accentkleur | Heidepaars in loper en kleed |
+| Lichtkarakter | Beschut; één herkenbare lichtvlek bij het raam; 's avonds de leeslamp |
+| Onderscheidend element | De ene leesstoel bij het raam, met een open boek |
+| Verhouding tot de buren | Lager en stiller dan de galerij; elke deur is vanaf de loper te zien |
+| Vermijden | Een tweede woonkamer; meubels tussen trapkop en deuren; codes in de kunst (bron U01) |
+
+### Bibliotheek: kennis en geheimen
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Dubbele hoogte met een houten galerij; boeken ín de wand, niet ervoor |
+| Belangrijkste zichtlijn | Van de haldeur naar de leestafel onder de galerij |
+| Dominant materiaal | Donker eiken en leer |
+| Accentkleur | Leisteenblauw |
+| Lichtkarakter | Smalle bundels van hoge ramen; per leesplek één lamp |
+| Onderscheidend element | De ladder en de galerij |
+| Verhouding tot de buren | De donkerste kamer naast de lichte achterhal: de drempel moet voelbaar zijn |
+| Vermijden | Groene betimmering; een open haard erbij; iets nieuws rond catalogustafel, plattegrond en lessenaar |
+
+### Eetkamer: samenzijn en traditie
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Eén lange tafel in de lengteas; dressoir en deur naar de keuken op één lijn |
+| Belangrijkste zichtlijn | Van de haldeur over de tafel naar het raam |
+| Dominant materiaal | Gewreven notenhout of donker eiken |
+| Accentkleur | Diep aardewerkrood |
+| Lichtkarakter | Breed, warm licht laag boven de tafel; de wanden lager |
+| Onderscheidend element | Het gezamenlijke bordspel dat nog op tafel ligt |
+| Verhouding tot de buren | Netter dan de keuken, losser dan de hal |
+| Vermijden | Stoelen in het gelid; het spel op het dressoir met de aanwijzing |
+
+### Keuken: bedrijvigheid en huiselijkheid
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Een werkkeuken: aanrecht rondom, schouw, werkblad in het midden |
+| Belangrijkste zichtlijn | Van de eetkamer langs het werkblad naar de tuindeur |
+| Dominant materiaal | Wit geglazuurde tegel en geschuurd grenen |
+| Accentkleur | Koper |
+| Lichtkarakter | Helder werklicht, het hele jaar door gelijk |
+| Onderscheidend element | Het werkblad waarop nu iets wordt klaargemaakt |
+| Verhouding tot de buren | De enige kamer waar het nooit stil is; doorloop naar de dienstgang |
+| Vermijden | Lege tegelvlakte; landelijke winkelstijl; iets bij het dienstplan of het luik |
+
+### Studeerkamer: persoonlijkheid en concentratie
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Lang en smal; kasten maken er twee vertrekken van |
+| Belangrijkste zichtlijn | Van de deur naar het bureau in tegenlicht |
+| Dominant materiaal | Leer en papier |
+| Accentkleur | Aubergine |
+| Lichtkarakter | Eén bureaulamp; de rest blijft in halfduister |
+| Onderscheidend element | Een kaartwerkblad waar iemand aan bezig is |
+| Verhouding tot de buren | Even donker als de bibliotheek, maar van één persoon |
+| Vermijden | Een kleine bibliotheek nadoen; iets nieuws rond de routekaart of het bureauslot; een naam op een brief |
+
+### Slaapkamers: intimiteit en individualiteit
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Sober: geen balken, laag licht, één bed als gebouwd meubel |
+| Belangrijkste zichtlijn | Van de deur naar het raam, het bed ernaast |
+| Dominant materiaal | Linnen en geschilderd hout |
+| Accentkleur | Per kamer één: Reiskamer estrikrood, Sterrenkamer nachtblauw, Noordgastenkamer mosgroen |
+| Lichtkarakter | Zacht zijlicht; 's avonds één bedlamp |
+| Onderscheidend element | Wat de gast bij zich had: koffer, telescoop, spellen |
+| Verhouding tot de buren | Wit houtwerk van de overloop loopt naar binnen door, het eiken niet |
+| Vermijden | Drie keer dezelfde kamer; hoteluitstraling; nieuwe tekens die op puzzelemblemen lijken |
+
+### Serre: licht en natuur
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | IJzer en glas over een zwembad; hier geen baksteen en geen balk |
+| Belangrijkste zichtlijn | Van de dienstgang over het water naar de tuin |
+| Dominant materiaal | Glas en tegel |
+| Accentkleur | Bladgroen; rood alleen op het bord aan de bar |
+| Lichtkarakter | Veel daglicht van boven; 's avonds weerschijn van het water |
+| Onderscheidend element | Het zwembad met de bar in de hoek |
+| Verhouding tot de buren | Klimaatsprong na de donkere dienstgang |
+| Vermijden | Tropisch decor overal; planten voor de vier tekens in het bad |
+
+### Biljartkamer: ontspanning en karakter
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Lage tuinkamer achter de glazen deur; vlak plafond |
+| Belangrijkste zichtlijn | Vanaf de achterhal langs de tafel naar de tuindeur |
+| Dominant materiaal | Laken en donker hout |
+| Accentkleur | Biljartgroen, en verder nergens groen |
+| Lichtkarakter | Eén lange lamp laag boven de tafel; overdag het tuinlicht ernaast |
+| Onderscheidend element | De tafel, met rondom vrije loopruimte |
+| Verhouding tot de buren | Is het decor achter het glas van de achterhal: wat hier staat, staat ook dáár in beeld |
+| Vermijden | Kasten of gordijnen in de zichtlijn naar buiten; groene wanden; een andere ligging van de ballen (bron G08) |
+
+### Kelder: ouderdom en mysterie
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Nog productie |
+| Architectonische identiteit | Ouder dan het huis: gewelf of zware balken op metselwerk |
+| Belangrijkste zichtlijn | Van de trap naar de eerste lichtplek |
+| Dominant materiaal | Baksteen en veldkei |
+| Accentkleur | Roest en kaarslicht |
+| Lichtkarakter | Weinig bronnen, met echt donker ertussen |
+| Onderscheidend element | De naad waar ouder metselwerk onder het nieuwere zit |
+| Verhouding tot de buren | Alles wat boven netjes is, is hier de achterkant |
+| Vermijden | Uitleg, jaartallen, kerkers; nieuwe lijnen naast de leidingen die een puzzel zijn |
+
+**Waar de eigenaar en de bron elkaar raken.** De bron noemt de achterhal "distributie, terugkeer, afgesloten kelder" en vraagt er geen verzamelobject. De opdracht "verbinding met buiten" past daarbij: de tuin was in de bron al het tweede blikpunt. De bron geeft de kelder geen verhaal; "ouderdom" blijft daarom iets wat je aan het metselwerk ziet, zonder jaartal of verklaring.

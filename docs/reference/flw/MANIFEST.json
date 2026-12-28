@@ -1231,14 +1231,15 @@
       "directProductionCandidate": false,
       "notes": [
         "Name is a recovered inventory description; exact original display title was not accessible.",
-        "Explicit owner approval for this exact file was not retrieved. REVIEW_READY identifies one recovered candidate, not production sign-off."
+        "Explicit owner approval for this exact file was not retrieved. REVIEW_READY identifies one recovered candidate, not production sign-off.",
+        "Owner decision 2026-12-28 (VIS-06B): artistic approval for the back hall. Provenance and usage rights are recorded apart in ownerDecisions and stay open; status therefore unchanged."
       ],
       "aspectRatio": "1:2",
       "priority": null,
       "puzzleDependency": null,
       "role": null,
       "sourceConversation": "Master inventory ontwerpen",
-      "approvalEvidence": null,
+      "approvalEvidence": "Artistic owner approval, 2026-12-28; see ownerDecisions",
       "alternatives": [
         {
           "sha256": "399bce62dd513e976ca1e2ce1baaca9d260e62dee21805f674caee898c1611e1",
@@ -1261,7 +1262,23 @@
       "sourceFormat": "PNG",
       "sourceSizeBytes": 3350980,
       "approvalStatus": "NOT_VERIFIED",
-      "assignmentEvidence": "Existing stable-ID filename/archive or recovered inventory subject match; see source aliases and approvalEvidence. Exact generation-to-message attachment IDs were not available."
+      "assignmentEvidence": "Existing stable-ID filename/archive or recovered inventory subject match; see source aliases and approvalEvidence. Exact generation-to-message attachment IDs were not available.",
+      "ownerDecisions": {
+        "artistic": {
+          "status": "APPROVED_BY_OWNER",
+          "date": "2026-12-28",
+          "evidence": "Owner brief of VIS-06B: \"Berkenstudie FLW-D2-021 artistically approved\""
+        },
+        "provenance": {
+          "status": "RECORD_READ_NOT_VERIFIED",
+          "evidence": "C2PA record inside this exact file: made with OpenAI Media Service, 2026-10-09T19:50:42Z, digital source type trainedAlgorithmicMedia. Signature not verified against a trust list."
+        },
+        "usageRights": {
+          "status": "OPEN",
+          "evidence": "No written statement in this repository. Not a legal opinion."
+        },
+        "approvedPlace": "Back hall, pier between the guest WC and the glass door (VIS-06B)"
+      }
     },
     {
       "id": "FLW-D2-022",
@@ -2070,14 +2087,15 @@
       "notes": [
         "Name is a recovered inventory description; exact original display title was not accessible.",
         "Explicit owner approval for this exact file was not retrieved. REVIEW_READY identifies one recovered candidate, not production sign-off.",
-        "Owner decision 2026-12-28 (VIS-05F): chosen for the stair wall of the hall, on condition that provenance and usage rights are checked. Origin read from the C2PA record inside this exact file: made with OpenAI Media Service, 2026-10-09T17:33:30Z; kept in the owner library since 2026-10-09T17:34:20Z. Signature read, not verified against a trust list. No written licence statement in this repository. Status therefore unchanged."
+        "Owner decision 2026-12-28 (VIS-05F): chosen for the stair wall of the hall, on condition that provenance and usage rights are checked. Origin read from the C2PA record inside this exact file: made with OpenAI Media Service, 2026-10-09T17:33:30Z; kept in the owner library since 2026-10-09T17:34:20Z. Signature read, not verified against a trust list. No written licence statement in this repository. Status therefore unchanged.",
+        "Owner decision 2026-12-28 (VIS-05G, repeated in VIS-06B): artistic approval stands. Provenance and usage rights are recorded apart in ownerDecisions and stay open; status therefore unchanged."
       ],
       "aspectRatio": "4:3",
       "priority": null,
       "puzzleDependency": null,
       "role": null,
       "sourceConversation": "Master inventory ontwerpen",
-      "approvalEvidence": "Conditional owner approval, 2026-12-28, for the hall only",
+      "approvalEvidence": "Artistic owner approval, 2026-12-28; see ownerDecisions",
       "alternatives": [
         {
           "sha256": "2c4c139197eebab7b32550931ad1a8445f6b68204d1747d4871d43416ba81191",
@@ -2100,7 +2118,23 @@
       "sourceFormat": "PNG",
       "sourceSizeBytes": 3285431,
       "approvalStatus": "NOT_VERIFIED",
-      "assignmentEvidence": "Existing stable-ID filename/archive or recovered inventory subject match; see source aliases and approvalEvidence. Exact generation-to-message attachment IDs were not available."
+      "assignmentEvidence": "Existing stable-ID filename/archive or recovered inventory subject match; see source aliases and approvalEvidence. Exact generation-to-message attachment IDs were not available.",
+      "ownerDecisions": {
+        "artistic": {
+          "status": "APPROVED_BY_OWNER",
+          "date": "2026-12-28",
+          "evidence": "Owner briefs of VIS-05G and VIS-06B"
+        },
+        "provenance": {
+          "status": "RECORD_READ_NOT_VERIFIED",
+          "evidence": "C2PA record inside this exact file: made with OpenAI Media Service, 2026-10-09T17:33:30Z. Signature not verified against a trust list."
+        },
+        "usageRights": {
+          "status": "OPEN",
+          "evidence": "No written statement in this repository. Not a legal opinion."
+        },
+        "approvedPlace": "Hall, wall along the stair (VIS-05F)"
+      }
     },
     {
       "id": "FLW-D2-039",
