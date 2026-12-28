@@ -38,6 +38,9 @@ export const HALL_DAY = { value: new THREE.Vector4(1, 1, 0, 1) };
 export const HALL_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 /** The chandelier's light on everything in the hall: colour × strength. A pooled light would have to compete with every lamp in the house. */
 export const HALL_CROWN = { value: new THREE.Vector4(0, 0, 0, 0) }; // rgb: the candles of the crown; w: the lantern in the vestibule, in the same colour as the eye sees them
+/** VIS-05F: lamps that hang still need no moving light. Four in the hall: place (three.js world) and strength × fade. Fifth: height of the crown's heart. Without a
+ *  place in the pool of three they glow whatever else is lit, and the pool is left for other rooms. */
+export const HALL_FIXED = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, -99, 0, 0)) };
 export const HALL_AIR = { x0: 85.02, x1: 94.98, z0: 76.9, z1: 103.95, y1: 6.25 };
 export const FIELD_SUN = { elevation: 47, /** 0 = 47°, 1 = 24° and lower */ low: 0 };
 
@@ -53,6 +56,7 @@ const U = {
   flwHall: HALL_DAY,
   flwHallTint: HALL_TINT,
   flwCrown: HALL_CROWN,
+  flwFix: HALL_FIXED,
 };
 
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
@@ -69,6 +73,9 @@ uniform vec4 flwDay, flwTint;
 #ifdef FLW_HALL
 uniform vec4 flwHall, flwHallTint; uniform vec4 flwCrown;
 float flwCandle = 0.0, flwPorch = 0.0;
+#if FLW_HALL > 1
+uniform vec4 flwFix[5]; vec3 flwLit = vec3(0.0); float flwNear = 0.0, flwIn = 0.0, flwCeil = 0.0;
+#endif
 #endif
 vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwLimeK = 0.5, flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
@@ -109,7 +116,20 @@ void flwFieldInit(vec3 p) {
 #ifdef FLW_HALL
   { vec3 a = step(vec3(${f(HALL_AIR.x0)}, 0.0, ${f(-HALL_AIR.z1)}), p) * step(p, vec3(${f(HALL_AIR.x1)}, ${f(HALL_AIR.y1)}, ${f(-HALL_AIR.z0)})); float r = a.x * a.y * a.z, d = flwHallTint.w;
     flwRoom = mix(flwRoom, flwHall.x * mix(1.0, (flwHall.y + flwHall.z * flwSkyW) * (1.0 + 0.3 * flwN.z), d) * mix(vec3(1.0), flwHallTint.rgb, d), r); flwLime = mix(flwLime, mix(vec3(1.0), mix(vec3(1.0), flwHallTint.rgb, 0.5) * vec3(1.22, 1.37, 2.0), d), r); flwPt *= mix(1.0, flwHall.w, r); flwLimeK = mix(0.5, 1.0, r);
+    
+#if FLW_HALL > 1
+    flwIn = r; flwCandle = mix(flwCandle, max(flwCandle, 0.8 * r * flwFieldK.x * step(p.z, -84.0)), smoothstep(5.6, 5.8, p.y)); // between the joists the baked boxes are coarser than the wood
+    vec3 q = vec3(90.0, flwFix[4].x, -90.0) - p; float q2 = dot(q, q); flwNear = r * smoothstep(1.55, 1.1, sqrt(q2)); flwCandle *= min(1.0 / (1.6 + 1.2 * q2), 0.15);
+    flwCeil = d * r;
+    if (r > 0.0) for (int i = 0; i < 4; i++) { // each lamp: a soft source behind a shade, most of it up and down, on its own side of the glass and under its own floor
+      vec3 v = flwFix[i].xyz - p; float d2 = dot(v, v), far = clamp(1.0 - d2 * d2 / 1800.0, 0.0, 1.0); vec3 n = v / sqrt(d2 + 0.03);
+      float side = step(0.0, (p.z + 84.0) * (flwFix[i].z + 84.0)), under = flwFix[i].x < 87.0 ? 1.0 - smoothstep(3.0, 3.3, p.y) : 1.0;
+      flwLit += vec3(1.0, 0.6, 0.27) * (flwFix[i].w * side * under * far * far * clamp(dot(flwN, n) * 0.85 + 0.15, 0.0, 1.0) * mix(0.62, 1.5, smoothstep(0.35, 0.9, abs(n.y))) / (0.1 + d2)); }
+    flwLit *= flwPt;
+#else
     vec3 q = vec3(90.0, 4.72, -90.0) - p; flwCandle *= min(1.0 / (4.0 + dot(q, q)), 0.09);
+#endif
+
     q = vec3(90.0, 2.56, -81.2) - p; flwPorch = r * smoothstep(-84.05, -83.95, p.z) * step(p.y, 3.3) / (1.6 + dot(q, q)); }
 #endif
 #ifdef USE_SHADOWMAP
@@ -137,14 +157,23 @@ function installChunks(box: FieldBox) {
   const on = (code: string) => `\n#ifdef FLW_FIELD\n${code}\n#endif\n`;
   C.lights_pars_begin = fieldGlsl(box) + C.lights_pars_begin;
   C.normal_fragment_maps += on('flwFieldInit(vFlwP);');
-  patch('lights_fragment_begin', 'getPointLightInfo( pointLight, geometryPosition, directLight );', on('directLight.color *= flwPt;'));
+  patch('lights_fragment_begin', 'getPointLightInfo( pointLight, geometryPosition, directLight );', on(`directLight.color *= flwPt;
+#if defined(FLW_HALL) && FLW_HALL > 1
+{ vec3 flwAt = transpose(mat3(viewMatrix)) * pointLight.position + cameraPosition; vec3 flwB = step(vec3(${f(HALL_AIR.x0)}, 0.0, ${f(-HALL_AIR.z1)}), flwAt) * step(flwAt, vec3(${f(HALL_AIR.x1)}, ${f(HALL_AIR.y1)}, ${f(-HALL_AIR.z0)})); directLight.color *= mix(1.0, flwB.x * flwB.y * flwB.z, flwIn); } // a lamp in the next room does not shine through its wall
+#endif`));
   patch('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', on('directLight.color *= flwSun;'));
   patch('lights_fragment_begin', 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );',
     on(`float flwUp = 0.5 * dot(geometryNormal, hemisphereLights[ i ].direction) + 0.5;
 // a ceiling near an open door sees the lit floor below it, not the dark soil outside: it leaves the indoor light last
 irradiance = flwAo * flwRoom * mix(flwLime, vec3(1.0), smoothstep(0.0, flwLimeK, flwUp)) * mix(mix(flwInGround, flwInSky, flwUp), irradiance, mix(flwSkyW * flwSkyW * flwSkyW * flwSkyW, flwSkyW, flwUp));
 #ifdef FLW_HALL
+#if FLW_HALL > 1
+irradiance *= mix(vec3(1.0), vec3(1.04, 1.12, 1.32), flwCeil * (1.0 - smoothstep(0.05, 0.4, flwUp))); // lime between dark beams stays white by day
+irradiance += flwCrown.rgb * flwCandle * mix(1.0, flwAo, 0.6) * mix(clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, flwFix[4].x, -90.0, 1.0)).xyz + vViewPosition)) * 0.62 + 0.38, 0.0, 1.0), 0.5 + 0.3 * dot(geometryNormal, hemisphereLights[ i ].direction), flwNear); // the crown itself: lit by its own twelve candles, from all round and a little from above
+irradiance += flwLit;
+#else
 irradiance += flwCrown.rgb * flwCandle * mix(1.0, flwAo, 0.6) * clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, 4.72, -90.0, 1.0)).xyz + vViewPosition)) * 0.8 + 0.2, 0.0, 1.0);
+#endif
 irradiance += vec3(1.0, 0.78, 0.5) * flwCrown.w * flwPorch * mix(1.0, flwAo, 0.6) * clamp(dot(geometryNormal, normalize((viewMatrix * vec4(90.0, 2.56, -81.2, 1.0)).xyz + vViewPosition)) * 0.75 + 0.25, 0.0, 1.0);
 #endif`));
 }
@@ -156,7 +185,7 @@ function attach(m: THREE.Material, foyer: boolean) {
   const mm = m as THREE.Material & { defines?: Record<string, unknown> };
   if (mm.defines?.FLW_FIELD) return;
   const old = mm.defines, before = m.onBeforeCompile, beforeKey = m.customProgramCacheKey, key = beforeKey.call(m);
-  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}), ...(STUDY.day ? { FLW_DAY: 1 } : {}), ...(STUDY.hall ? { FLW_HALL: 1 } : {}) };
+  mm.defines = { ...(mm.defines ?? {}), FLW_FIELD: 1, ...(foyer ? { FLW_FOYER: 1 } : {}), ...(LEAN.pos ? { FLW_LEANPOS: 1 } : {}), ...(STUDY.day ? { FLW_DAY: 1 } : {}), ...(STUDY.hall ? { FLW_HALL: STUDY.hall.fixed ? 2 : 1 } : {}) };
   // some materials outlive the world: hand them back as they were, so a rebuilt world decides for itself
   undo.push(() => { mm.defines = old; m.onBeforeCompile = before; m.customProgramCacheKey = beforeKey; m.needsUpdate = true; });
   m.onBeforeCompile = (sh, r) => { before.call(m, sh, r); Object.assign(sh.uniforms, U); };

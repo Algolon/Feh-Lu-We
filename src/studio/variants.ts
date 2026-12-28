@@ -32,8 +32,8 @@ export const FAMILIES: readonly Family[] = ['soft', 'fabric', 'plants', 'detail'
 /** VIS-04B, three curtains beside the ones of E+ Assets: plain heavy wool, the same with a woven border of fern and heather, block damask. */
 export type Curtain = 'A' | 'B' | 'C';
 /** VIS-05F: what is refined in the definitive hall, each by itself, so that every change can be judged alone. Empty = the hall as approved. */
-export type Refine = 'steen' | 'licht' | 'kroon' | 'gebruik' | 'kratten' | 'bundel' | /** studies, not advised */ 'vorm' | 'loper';
-export const REFINED: readonly Refine[] = ['steen', 'licht', 'kroon', 'gebruik', 'kratten', 'bundel'];
+export type Refine = 'steen' | 'licht' | 'kroon' | 'gebruik' | 'kratten' | 'loper' | /** a study, not advised */ 'vorm';
+export const REFINED: readonly Refine[] = ['steen', 'loper', 'licht', 'kroon', 'gebruik', 'kratten'];
 export const CHOICE = { /** VIS-05B: the definitive hall, with one of three floors and one of three combinations of materials. null = the hall of production */ hall: null as { floor: 'A' | 'B' | 'C'; mat: 1 | 2 | 3; fine?: readonly Refine[] } | null, assets: null as readonly Family[] | null, curtain: null as Curtain | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, /** points per repeat of the fabrics, for the comparison of resolutions */ sheet: 0, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });

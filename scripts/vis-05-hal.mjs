@@ -2,7 +2,7 @@
 //   node scripts/vis-05-hal.mjs OUT CONFIG[,CONFIG…] dag|goud|schemer|avond[,…] [place,place…|alle] [klei]      SIZE=1280x720 DPR=1.5 Q=low|high STAIR=D:G34b
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const F = 0.15, UP = 3.35, [out, cfgs, phases = 'dag', only = 'alle', clay = ''] = process.argv.slice(2), PH = { dag: 0, goud: 0.33, schemer: 0.66, avond: 1 }; mkdirSync(out, { recursive: true });
+const F = 0.15, UP = 3.35, [out, cfgs, phases = 'dag', only = 'alle', clay = ''] = process.argv.slice(2), PH = { dag: 0, goud: 0.33, schemer: 0.66, avond: 1 };
 /** [stand x, z, height of the feet], [look at x, height, z], doors open? (default yes) */
 export const VIEWS = {
   voorplein: [[90, 71.9, 0], [90, 2.0, 84]], voordeur: [[90, 77.3, F], [90.5, 1.9, 94]], vestibule: [[90, 80.2, F], [90.7, 1.95, 94]], vestibulewest: [[92.6, 78.4, F], [86.2, 1.3, 83.4]], vestibuleoost: [[87.4, 78.4, F], [94, 1.3, 83.2]],
@@ -14,6 +14,7 @@ export const VIEWS = {
 };
 const [W, H] = (process.env.SIZE ?? '960x540').split('x').map(Number), q = process.env.Q ?? 'low';
 if (process.argv[1].endsWith('vis-05-hal.mjs')) {
+mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H } });
 let bad = 0; const err = (t) => { if (bad++ < 4) console.log('ERR', t.slice(0, 500)); }; p.on('pageerror', (e) => err(e.message)); p.on('console', (m) => (m.type() === 'error' || /INVALID/.test(m.text())) && err(m.text()));
 await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=${q}&aa=1&dpr=${process.env.DPR ?? 1}`); await p.waitForFunction(() => window.__bench, null, { timeout: 60000 }); await p.addStyleTag({ content: '#app > *:not(canvas), #start { visibility: hidden !important }' }); await p.evaluate(() => __game.start(false));

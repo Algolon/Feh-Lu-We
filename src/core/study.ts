@@ -12,6 +12,8 @@ export interface HallStudy {
   /** Floor, passage, stair, gallery, joinery. */ structure: (w: World, g: GameApi, c: Ctx) => void;
   /** What stands and hangs there, in place of what the production hall has at the same places. */ room: (w: World, g: GameApi, c: Ctx) => void;
   /** One leaf of the foyer door, hinge at x = 0. */ leaf: (b: Batcher) => void;
+  /** VIS-05F: the red of the shopping crates in the hall. */ crate?: string;
+  /** VIS-05F: its lamps are drawn by the hall itself, each with its own switch. */ fixed?: boolean;
   /** Its part of the light field, computed with this hall standing there. */ field: (data: Uint8Array, box: { x0: number; z0: number; nx: number; nz: number }) => Promise<void>;
   /** The hall's chandelier; same switch, same name. */ crown: (w: World, c: Ctx) => LampModel;
   /** Commode and other pieces that stay: their wood. */ wood: string;

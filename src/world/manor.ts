@@ -674,7 +674,7 @@ function groundRooms(w: World, g: GameApi, c: Ctx) {
   if (SLICE) sliceHall(w, g, c); // DEV-01 DS01 A: the folded note at the south end of the maquette table
   // four red shopping crates (ES.hallCrates): stacked against the west wall, off console, mantel arch and stair
   // DEV-04B: the top crates carry the shopping (the lower ones are covered by them)
-  for (const [z, y, load] of [[96.25, 0, undefined], [96.95, 0, undefined], [96.25, 0.3, 'veg'], [96.95, 0.3, 'bread']] as const) redCrate(c, 85.55, z, GF + y, Math.PI / 2, load);
+  for (const [z, y, load] of [[96.25, 0, undefined], [96.95, 0, undefined], [96.25, 0.3, 'veg'], [96.95, 0.3, 'bread']] as const) redCrate(c, 85.55, z, GF + y, Math.PI / 2 + (STUDY.hall?.crate && load === 'bread' ? 0.07 : 0), load, STUDY.hall?.crate);
   c.col.addBox(85.15, 85.95, 95.9, 97.3, 0, GF + 0.62);
 
   // ---------------------------------------------------------------- living room (west, front)
@@ -1202,8 +1202,8 @@ function kitchen(w: World, g: GameApi, c: Ctx) {
  * Red plastic shopping crate (0.6 × 0.4 × 0.3), long side along `yaw`. Visual only; callers add one collider per stack.
  * DEV-03 open crate; DEV-04B: the propkit crate, and a crate on top of a stack carries its shopping (`load`).
  */
-function redCrate(c: Ctx, x: number, z: number, y0: number, yaw: number, load?: CrateLoad) {
-  addShoppingCrate(new Asm(c.b, c.chunk, x, y0, z, yaw + Math.PI / 2), 0, 0, 0, { load, seed: Math.floor(x * 31 + z * 17 + y0 * 7) });
+function redCrate(c: Ctx, x: number, z: number, y0: number, yaw: number, load?: CrateLoad, color?: string) {
+  addShoppingCrate(new Asm(c.b, c.chunk, x, y0, z, yaw + Math.PI / 2), 0, 0, 0, { load, color, seed: Math.floor(x * 31 + z * 17 + y0 * 7) });
 }
 /**
  * A crate of beer (0.42 × 0.3 × 0.29). DEV-04B: an open crate with its dividers and 24 brown bottles with crown caps

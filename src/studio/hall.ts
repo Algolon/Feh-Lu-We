@@ -23,7 +23,7 @@ import { define } from './response';
 import type { Piece } from './sculpt';
 import * as V from './veluwe';
 import { CHOICE, type Refine } from './variants';
-import { crown, furnish } from './hallRoom';
+import { crown, crownAt, furnish } from './hallRoom';
 import { hallAir, hallField } from './hallLight';
 
 const e = 1.4e-3, { wallAt } = P_, S = HALL, X = S.x0, E = S.e, L = S.landing, K = S.rise / S.going;
@@ -52,18 +52,24 @@ const HI = 0.86;
 
 // ================================================================================================ floor and stone
 const ROOMS = [[ENTRANCE_R02.x0, ENTRANCE_R02.x1, ENTRANCE_R02.faceZ, 80.4], [85, 95, 80.4, 98], [85, 92, 98, 104]] as const;
+/** VIS-05F, the corners of the stone start: as approved, or (study 'vorm') hewn nearly square. The shape that carries was a box already. */
+export const block = (i: number) => { const s = step(i); return fine('vorm') ? { ...s, r: 0.09 + 0.02 * (2 - i) } : s; };
+/** Where feet go: straight on from the front door to the oak flight, and round from the living room. 1 = worn bright, 0 = never trodden, where the dirt stays. */
+const trodden = (x: number, z: number) => { const g = (d: number, s: number) => Math.exp(-d * d / (2 * s * s)), mid = (X + E) / 2, south = (fine('loper') ? 0.7 : 1) * g(x - mid + 0.06, 0.3) * (z < L.z1 ? 1 : 0.4), west = 0.8 * g(z - (L.z0 + 0.5), 0.3) * (x < mid ? 1 : g(x - mid, 0.35)); return Math.min(1, Math.max(south, west)); };
+const wear = (x: number, z: number) => 0.85 + 0.22 * trodden(x, z) + 0.03 * Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1);
 function stone(c: Ctx) {
   const M = flagMat(), A = new P_.Slabs(), id = pick().floor, tone = look().stone;
   for (const [x0, x1, z0, z1] of ROOMS) floor(c, x0, x1, z0, z1, GF - 0.007, M, '#857a68', 0.193, false, 1.6); // the bed: seen as the joint
   P_.flags(A, id, ROOMS, GF);
   if (id === 'C') { const w = 0.13, box = (x0: number, x1: number, z0: number, z1: number) => (o: number) => [{ x: x0 + o, z: z0 + o }, { x: x1 - o, z: z0 + o }, { x: x1 - o, z: z1 - o }, { x: x0 + o, z: z1 - o }];
-    const foot = (o: number) => { const s = step(0), d = 0.3 - o, P = P_.lip(L.x0 - s.off - d, E, L.z0 - s.off - d, L.z1 + s.off + d, s.r + d, 10).filter((q) => q.x < E - 0.001).map(({ x, z }) => ({ x, z })), n = P.length / 2, top = Math.max(...P.map((q) => q.z)); /* from the wall round the south and west side to the stair's own side */ return [{ x: X - 0.002, z: top }, ...P.slice(n), ...P.slice(0, n), { x: 94.86, z: L.z0 - s.off - d }]; };
+    const foot = (o: number) => { const s = block(0), d = 0.3 - o, P = P_.lip(L.x0 - s.off - d, E, L.z0 - s.off - d, L.z1 + s.off + d, s.r + d, 10).filter((q) => q.x < E - 0.001).map(({ x, z }) => ({ x, z })), n = P.length / 2, top = Math.max(...P.map((q) => q.z)); /* from the wall round the south and west side to the stair's own side */ return [{ x: X - 0.002, z: top }, ...P.slice(n), ...P.slice(0, n), { x: 94.86, z: L.z0 - s.off - d }]; };
     P_.bands(A, GF + 0.002, [{ ring: box(85.5, 94.5, 81.0, 83.62), closed: true }, { ring: box(85.56, 91.72, 84.42, 97.55), closed: true }, { ring: foot, closed: false }], w); }
   c.b.add(M, A.geometry(), new THREE.Matrix4(), tone, c.chunk, true, 0);
   // ---- the start of the stair: two steps and a landing, cut from blocks, each lip on the block below it
   const T = new P_.Slabs();
-  for (let i = 0; i < 3; i++) { const { off, y, r } = step(i), x0 = L.x0 - off - 0.02, z0 = L.z0 - off - 0.02, z1 = L.z1 + (i < 2 ? off + 0.02 : 0.03), P = P_.lip(x0, E, z0, z1, i < 2 ? r + 0.02 : r + 0.02), o = { edge: 0.058, spread: 0.11, seed: 3 + i, joint: 0.0015, shade: 1.03 };
-    T.riser(P, y - S.rise, y - 0.056, 0.024, 0.95, i < 2 ? { x: X + 0.04, z: L.z1 } : { x: X + 0.04, z: L.z1 - 0.1 });
+  for (let i = 0; i < 3; i++) { const { off, y, r } = block(i), x0 = L.x0 - off - 0.02, z0 = L.z0 - off - 0.02, z1 = L.z1 + (i < 2 ? off + 0.02 : 0.03), P = P_.lip(x0, E, z0, z1, i < 2 ? r + 0.02 : r + 0.02), cutStone = fine('steen'), o = cutStone ? { edge: 0.046, spread: 0.34, seed: 3 + i, joint: 0.0036, shade: 1.04, worn: wear } : { edge: 0.058, spread: 0.11, seed: 3 + i, joint: 0.0015, shade: 1.03 };
+    T.riser(P, y - S.rise, y - (cutStone ? 0.044 : 0.056), cutStone ? 0.034 : 0.024, 0.95, i < 2 ? { x: X + 0.04, z: L.z1 } : { x: X + 0.04, z: L.z1 - 0.1 }, cutStone ? 0.84 : 1, cutStone ? 0.2 : 0);
+    if (cutStone) { const Q = P.map((q) => ({ ...q, out: false })); T.add(Q, y - 0.012, { shade: 0.16, spread: 0, joint: 0.03 }); } // what is seen between two blocks
     if (i < 2) { const d = S.going + 0.05, b = 0.62 + 0.08 * i, nx = X + 0.02 - (x0 + b) < 0.25 ? X + 0.02 : x0 + b, corner = (P1: P_.Poly) => T.add(P1, y, o); // a block on each corner, straight ones between, all as deep as they need to be
       corner(P_.within(P, x0 - 1, x0 + b, z0 - 1, z0 + b)); corner(P_.within(P, x0 - 1, nx, z1 - b, z1 + 1)); if (nx < X) corner(P_.within(P, nx, X + 0.02, z1 - d, z1 + 1));
       const n = 2, xs = Array.from({ length: n + 1 }, (_, k) => x0 + b + (E - x0 - b) * (k / n + (k === 1 ? 0.05 - 0.09 * i : 0))); for (let k = 0; k < n; k++) corner(P_.within(P, xs[k], xs[k + 1], z0 - 1, z0 + d));
@@ -104,7 +110,8 @@ function oakStair(c: Ctx) {
   // ---- under the flight: the hall's dado runs on, lime above it, a door for coats and boots where there is height for it
   const D = dadoOf(), zd = Math.max(L.z1 + 0.58, zOf(DADO_AT)), [c0, c1] = S.cupboard, spans: [number, number][] = [[zd, c0 - 0.05], [c1 + 0.05, S.top]];
   for (const [a, b] of spans) if (b - a > 0.05) lay(c, P_.dado(b - a, HI, D, { wide: 0.86 }), wallAt(X + 0.02, GF, (a + b) / 2, 'w'));
-  lay(c, [tri([[zd - 0.45, GF], [zd + 0.02, GF], [zd + 0.02, DADO_AT], [zd - 0.45, soffit(zd - 0.45) + 0.02]], look().dado || w, !look().dado)], wallAt(X + 0.012, 0, 0, 'w'));
+  { const za = fine('steen') ? L.z1 - 0.1 : zd - 0.45; // as far as the stone: a gap here showed the hollow under the stair
+    lay(c, [tri([[za, GF], [zd + 0.02, GF], [zd + 0.02, DADO_AT], [za, soffit(za) + 0.02]], look().dado || w, !look().dado)], wallAt(X + 0.012, 0, 0, 'w')); }
   { const top = CEIL - 0.3, zt = zOf(top); lay(c, [tri([[zd, DADO_AT - 0.05], [S.top, DADO_AT - 0.05], [S.top, top], [zt, top], [zd, soffit(zd) + 0.03]], '#ece4d2', false)], wallAt(X + 0.016, 0, 0, 'w')); }
   { const h = 1.98, m = (c0 + c1) / 2, wd = c1 - c0, P: Piece[] = [T(F.at(softBox(wd, h, 0.02, 0.003, 1), 0, h / 2, 0.012), w, 0.7, 1)]; for (const [y0, y1] of [[0.02, HI - 0.03], [HI - 0.03, h - 0.02]]) for (const p of F.panel(wd - 0.012, y1 - y0, e, (g, d) => D(1)(g, d), { stile: 0.095, depth: 0.012, raise: 0.05 })) { F.at(p.g, 0, (y0 + y1) / 2, -0.006); P.push(p); }
     P.push(...V.architrave(wd, h, e, (g, d) => T(g, w, 1, d))); const kn = F.knob(e); kn.scale(1.5, 1.5, 1.5); P.push(F.brass(F.at(kn, -wd / 2 + 0.05, 1.02, -0.006), '#a98a4c')); lay(c, P, wallAt(X + 0.012, GF, m, 'w')); }
@@ -213,9 +220,11 @@ function panelling(c: Ctx) { const D = dadoOf(); for (const r of RUNS) { const m
 
 export const hallStudy: HallStudy = {
   get wood() { return EIK.piece; },
+  get crate() { return fine('kratten') ? '#a5463a' : undefined; },
+  get fixed() { return fine('licht'); },
   // one set of batches with the furniture (chunk of the room): counted from the garden too, see docs VIS-05B
   structure(w, _g, c) { w.relocate = offOldStair; const was = c.chunk; c.chunk = 'mHall'; stone(c); walkable(c); oakStair(c); gallery(c); passage(w, c); ceilings(c); panelling(c); c.chunk = was; },
-  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g); }, leaf, crown, field: hallField,
+  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g, fine('licht'), crownAt().heart); }, leaf, crown, field: hallField,
 };
 /** Lamps on the walls keep the places and names of the production hall. */
 export function sconce(c: Ctx, w: World, x: number, y: number, z: number, yaw: number, intensity: number, distance: number) {

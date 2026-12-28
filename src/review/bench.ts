@@ -69,6 +69,10 @@ export const CONFIGS = {
   // VIS-05F: the same hall refined, beside the approved one, which stays as it is. HDT: the approved hall with only the technical savings, to compare picture and count
   HV: { ...PILOT, tight: true, name: 'Verfijnde hal (VIS-05F)', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED } } },
   HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
+  // studies for the start of the stair, each with only that change
+  HS1: { ...PILOT, tight: true, name: 'Trapaanzet 1: materiaal en schaduw', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: ['steen'] } } },
+  HS2: { ...PILOT, tight: true, name: 'Trapaanzet 2: plus strakke hoeken', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: ['steen', 'vorm'] } } },
+  HS3: { ...PILOT, tight: true, name: 'Trapaanzet 3: plus loper over de steen', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: ['steen', 'loper'] } } },
   HFA: { ...PILOT, name: 'Hal, vloer A: rustige platen', study: { ...HOUSE, hall: { floor: 'A', mat: 2 } } },
   HFB: { ...PILOT, name: 'Hal, vloer B: achthoeken', study: { ...HOUSE, hall: { floor: 'B', mat: 2 } } },
   HM1: { ...PILOT, name: 'Hal, materialen 1: eiken', study: { ...HOUSE, hall: { floor: 'C', mat: 1 } } },

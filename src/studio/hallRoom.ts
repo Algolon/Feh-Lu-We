@@ -8,14 +8,14 @@ import { artMats, softBox } from '../world/artkit';
 import type { Ctx } from '../world/arch';
 import { makeFire } from '../world/fire';
 import { getKit, planMatrix, v3 } from '../world/kit';
-import { HALL, slope, step } from '../world/hallPlan';
+import { HALL, slope } from '../world/hallPlan';
 import { GF, UCEIL } from '../world/layout';
 import { artFootprint, registerArt } from '../world/openings';
 import { surface } from '../world/surfaces';
 import * as B from './botany';
 import { asFabric, type Fabric } from './fabric';
 import * as F from './families';
-import { lay, look, sconce } from './hall';
+import { block, fine, lay, look, sconce } from './hall';
 import * as P_ from './hallParts';
 import * as H from './heerdParts';
 import { EIK } from './heerdPlusParts';
@@ -34,9 +34,9 @@ function grounded(c: Ctx) {
   const ring = (P: { x: number; z: number; nx: number; nz: number }[], y: number, rows: [number, number][], closed = false) => { for (let i = 0; i + (closed ? 0 : 1) < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; for (let k = 0; k + 1 < rows.length; k++) { const at = (p: typeof a, r: [number, number]) => [p.x + p.nx * r[0], y, p.z + p.nz * r[0], r[1]]; q(at(a, rows[k]), at(b, rows[k]), at(a, rows[k + 1]), at(b, rows[k + 1])); } } };
   const wrap: [number, number][] = [[-0.05, 0.62], [0.0, 0.5], [0.035, 0.3], [0.09, 0.13], [0.2, 0]];
   // the stone start: round the first step on the floor, and round every step on the one below it
-  for (let i = 0; i < 3; i++) { const t = step(i), x0 = HALL.landing.x0 - t.off, z0 = HALL.landing.z0 - t.off, z1 = HALL.landing.z1 + (i < 2 ? t.off : 0), r = t.r, P: { x: number; z: number; nx: number; nz: number }[] = [{ x: E, z: z0, nx: 0, nz: -1 }];
+  for (let i = 0; i < 3; i++) { const t = block(i), x0 = HALL.landing.x0 - t.off, z0 = HALL.landing.z0 - t.off, z1 = HALL.landing.z1 + (i < 2 ? t.off : 0), r = t.r, P: { x: number; z: number; nx: number; nz: number }[] = [{ x: E, z: z0, nx: 0, nz: -1 }];
     for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 - k / 10 * Math.PI / 2; P.push({ x: x0 + r + Math.cos(a) * r, z: z0 + r + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) }); } if (i < 2) { for (let k = 0; k <= 10; k++) { const a = Math.PI - k / 10 * Math.PI / 2; P.push({ x: x0 + r + Math.cos(a) * r, z: z1 - r + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) }); } P.push({ x: HALL.x0 + 0.02, z: z1, nx: 0, nz: 1 }); } else P.push({ x: x0, z: z1 - 0.12, nx: -1, nz: 0 });
-    ring(P, (i ? step(i - 1).y : GF) + 0.0035, i ? wrap.map(([d, k]) => [d * 0.75, k * 0.75]) : wrap); }
+    ring(P, (i ? block(i - 1).y : GF) + 0.0035, fine('steen') ? wrap.map(([d, k]) => [d * (i ? 1.05 : 1.25), Math.min(0.75, k * 1.2)]) : i ? wrap.map(([d, k]) => [d * 0.75, k * 0.75]) : wrap); }
   const box = (x: number, z: number, w: number, d: number, k: number, far = 0.12) => { const P: { x: number; z: number; nx: number; nz: number }[] = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let j = 0; j <= 3; j++) { const a = (a0 + j / 3) * Math.PI / 2; P.push({ x: x + sx * w / 2, z: z + sz * d / 2, nx: Math.cos(a), nz: Math.sin(a) }); } const y = GF + 0.0035; ring(P, y, [[0, k], [far * 0.35, k * 0.42], [far, 0]], true); const m = P.map((p) => [p.x, y, p.z, k]); for (let i = 1; i + 1 < m.length; i++) for (const p of [m[0], m[i], m[i + 1]]) { pos.push(p[0], p[1], -p[2]); col.push(0.05, 0.045, 0.04, p[3]); } };
   const disc = (x: number, z: number, r: number, k: number) => box(x, z, r * 1.1, r * 1.1, k, r * 0.9);
   for (const [x, z, w, d] of GROUNDED.posts) box(x, z, w, d, 0.5); for (const [x, z, r] of GROUNDED.pots) disc(x, z, r, 0.45); for (const [x, z, w, d] of GROUNDED.low) box(x, z, w, d, 0.24, 0.3);
@@ -77,10 +77,11 @@ function carpets(c: Ctx) {
   if (!k.runner) return;
   // the runner: over nose and riser of every oak tread, on brass rods
   const X = (HALL.x0 + E) / 2 + 0.02, W = 0.92, L = HALL.landing.y, R = HALL.rise, D = HALL.going;
-  for (let i = 0; i < HALL.oak; i++) { const z = HALL.z0 + i * D, y = L + R * (i + 1), last = i === HALL.oak - 1, back = last ? -0.12 : -D - 0.002, t = 0.007;
+  const from = fine('loper') ? -HALL.stone : 0; // VIS-05F, study: down over the stone as well, straight on from the front door
+  for (let i = from; i < HALL.oak; i++) { const z = i < 0 ? HALL.landing.z0 - block(i + HALL.stone).off - 0.03 : HALL.z0 + i * D, y = L + R * (i + 1), last = i === HALL.oak - 1, back = last ? -0.12 : i === -1 ? -(HALL.z0 - z) - 0.002 : -D - 0.002, t = 0.007;
     const line: F.Pt[] = [[-0.004 + t, -R + 0.006, 1], [0.0 + t, -0.056, 1], [0.03, -0.047, 1], [0.043, -0.036], [0.0455, -0.018], [0.041, -0.002], [0.026, t, 1], [back, t, 1]];
     for (const [x, wd, col] of [[0, W - 0.15, F.shadeOf(k.rug, 0.98)], [-W / 2 + 0.05, 0.05, k.rand], [W / 2 - 0.05, 0.05, k.rand], [-W / 2 + 0.0125, 0.025, F.shadeOf(k.rug, 0.7)], [W / 2 - 0.0125, 0.025, F.shadeOf(k.rug, 0.7)]] as const) { const g = F.run(line, wd, 1.2e-3).toNonIndexed(); lay(c, named('loper', [wool(asFabric(V.shade(g, (_x, yy, zz) => (yy < -0.05 ? 0.78 : zz > D * 0.8 ? 0.78 : 1)), 'wool'), col)]), wallAt(X - x, y, z, 's'), c.chunk, 'wool', false); }
-    if (i) lay(c, [F.brass(F.at(new THREE.CylinderGeometry(0.0055, 0.0055, W + 0.07, 6).rotateZ(Math.PI / 2), 0, -R + 0.017, -0.01), BRASS), ...[-1, 1].map((s) => F.brass(F.at(new THREE.SphereGeometry(0.011, 7, 5), s * (W / 2 + 0.04), -R + 0.017, -0.01), BRASS))], wallAt(X, y, z, 's'), c.chunk, 'wool', false); }
+    if (i > from) lay(c, [F.brass(F.at(new THREE.CylinderGeometry(0.0055, 0.0055, W + 0.07, 6).rotateZ(Math.PI / 2), 0, -R + 0.017, -0.01), BRASS), ...[-1, 1].map((s) => F.brass(F.at(new THREE.SphereGeometry(0.011, 7, 5), s * (W / 2 + 0.04), -R + 0.017, -0.01), BRASS))], wallAt(X, y, z, 's'), c.chunk, 'wool', false); }
 }
 
 // ------------------------------------------------------------------------------------------------ vestibule
@@ -107,16 +108,30 @@ function porch(c: Ctx) {
   P.push(F.brass(F.at(new THREE.CylinderGeometry(0.006, 0.006, 3.116 - y - 0.55, 6), 0, (3.116 - y + 0.55) / 2, 0), BRASS), F.brass(F.at(F.turned([[0, 0, 1], [0.012, 0, 1], [0.05, 0.02], [0.055, 0.03, 1], [0, 0.03, 1]], e), 0, 3.116 - y - 0.03, 0), BRASS)); lay(c, named('hanglantaarn', P), m);
   const g = new THREE.CylinderGeometry(0.03, 0.03, 0.13, 10); g.translate(0, 0.1, 0); c.b.add(getKit().M.glow, g, m, '#f2c884', c.chunk, false, 0); g.dispose();
 }
+/** VIS-05F: a wool blanket folded in three, for whoever waits here for the others; the layers show at the front. x along the bench. */
+function plaid(): Piece[] {
+  const n = 3, t = 0.03, d = 0.32, line: F.Pt[] = [[-d / 2, 0, 1]]; for (let k = 0; k < n; k++) { const y = k * t, out = d / 2 - 0.006 * k; line.push([out - 0.013, y + 0.0015, 1], [out - 0.003, y + 0.006], [out, y + t / 2], [out - 0.003, y + t - 0.006], [out - 0.013, y + t - 0.0015, 1]); } line.push([-d / 2, n * t - 0.004, 1]);
+  const run = (w: number, x: number, col: string, up = 0) => { const g = F.run(line.map(([a, b, h]) => [a + up, b + (b > 0.02 ? up : 0), h] as F.Pt), w, 1e-3).toNonIndexed(); V.shade(g, (_x, y, z) => (z > d / 2 - 0.02 ? 0.72 + 0.28 * Math.abs(Math.sin(y / t * Math.PI)) : 1)); return wool(asFabric(F.at(g, x, 0, 0), 'blanket'), col); };
+  return [run(0.52, 0, '#8d8a76'), run(0.03, -0.17, '#6b4a48', 0.0008), run(0.012, -0.135, '#6b4a48', 0.0008), run(0.03, 0.17, '#6b4a48', 0.0008), run(0.012, 0.135, '#6b4a48', 0.0008)];
+}
+/** VIS-05F: a rolled umbrella, point down. */
+function umbrella(): Piece[] {
+  const h = 0.88, cloth = patch((u, v, o) => { const a = u * Math.PI * 2, r = (0.007 + 0.021 * Math.pow(Math.sin(Math.min(1, v * 1.08) * Math.PI * 0.62), 0.8)) * (1 + 0.16 * Math.sin(a * 8 + v * 5)); o.set(Math.cos(a) * r, 0.09 + v * 0.55, Math.sin(a) * r); }, 40, 10);
+  const hook = new THREE.CatmullRomCurve3([[0, h - 0.13], [0, h - 0.05], [0.012, h - 0.008], [0.045, h + 0.008], [0.076, h - 0.012], [0.082, h - 0.045]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+  return [wool(asFabric(cloth, 'linen'), '#2f3b36'), F.brass(F.turned([[0, 0, 1], [0.003, 0, 1], [0.005, 0.03], [0.006, 0.1, 1], [0, 0.1, 1]], 2e-3), BRASS), F.brass(F.at(new THREE.CylinderGeometry(0.0045, 0.0045, 0.16, 6), 0, 0.7, 0), '#6d6f70'), F.brass(F.at(new THREE.CylinderGeometry(0.0115, 0.0115, 0.018, 10), 0, h - 0.13, 0), BRASS), T(new THREE.TubeGeometry(hook, 14, 0.0095, 8), '#7a5230', 1, 1)];
+}
 function entry(c: Ctx) {
   const x = 85.08, z = 82.0, wood = EIK.piece;
   lay(c, named('bank', H.bench(1.5, 0.36, 0.45, wood)), planMatrix(x + 0.24, GF, z, Math.PI / 2)); c.col.addBox(x, x + 0.44, z - 0.77, z + 0.77, GF, GF + 0.46);
-  for (const [dz, yaw, col, dx] of [[-0.3, 0.12, '#5a4632', 0.27], [0.22, -0.18, '#3f4438', 0.3]] as const) for (const s of [-1, 1] as const) lay(c, named('laars', V.boot(s, e, col)), planMatrix(x + dx, GF + 0.002, z + dz + s * 0.062, -Math.PI / 2 + yaw));
+  for (const [dz, yaw, col, dx] of [[-0.3, 0.12, '#5a4632', 0.27], [0.22, -0.18, '#3f4438', 0.3]] as const) for (const s of [-1, 1] as const) { const m = planMatrix(x + dx, GF + 0.002, z + dz + s * 0.062, -Math.PI / 2 + yaw); if (fine('gebruik') && dz > 0 && s > 0) m.copy(planMatrix(x + dx + 0.05, GF + 0.052, z + dz + 0.17, -Math.PI / 2 + yaw - 0.5)).multiply(new THREE.Matrix4().makeRotationZ(-1.5)); /* the one that fell over when it was pulled off */ lay(c, named('laars', V.boot(s, e, col)), m); }
+  if (fine('gebruik')) { lay(c, named('plaid', plaid()), planMatrix(x + 0.235, GF + 0.452, z - 0.46, Math.PI / 2 + 0.09)); }
   // oak board with brass pegs, a hat, a scarf, two coats
   lay(c, named('kapstok', [T(F.run([[0, 0, 1], [0.02, 0, 1], [0.026, 0.008], [0.026, 0.1], [0.02, 0.108, 1], [0, 0.108, 1]], 1.56, e), wood)]), wallAt(x, GF + 1.66, z, 'e'));
   const peg = [-0.62, -0.28, 0.06, 0.38, 0.66]; for (const p of peg) lay(c, named('kapstok', [P_.stud(0.085, 0.0075)]), wallAt(x + 0.02, GF + 1.71, z + p, 'e'));
   const hang = (i: number, P: Piece[], out = 0.02) => lay(c, P, wallAt(x + out, GF + 1.715, z + peg[i], 'e')); hang(0, named('jas', coat(0.98, '#5d6250', 3)), 0.066); hang(2, named('jas', coat(0.86, '#59636b', 8)), 0.066); hang(3, named('sjaal', H.scarf(0.62, '#8a5a40')), 0.045); hang(4, named('hoed', H.hatOnHook()), 0.03);
   // sticks for the wood in a crock, and what stays green with little light
   const sx = 94.56, sz = 83.25; lay(c, named('kruik', H.jar(0.46, 0.135, '#8f8a7c')), planMatrix(sx, GF, sz)); for (const [a, t, h, col] of [[0.4, 0.13, 0.94, '#7a5c3c'], [2.3, 0.16, 0.9, '#5c4632'], [4.3, 0.12, 0.98, '#8b6a45']] as const) { const g = F.turned([[0, 0, 1], [0.009, 0, 1], [0.011, 0.02], [0.0115, h * 0.6], [0.013, h - 0.05], [0.021, h - 0.02], [0.019, h + 0.006], [0, h + 0.014, 1]], 2e-3); lay(c, named('stok', [T(F.at(g, Math.cos(a) * 0.02, 0.015, Math.sin(a) * 0.02, Math.sin(a) * t, 0, -Math.cos(a) * t), col, 1, 1)]), planMatrix(sx, GF, sz)); }
+  if (fine('gebruik')) lay(c, named('paraplu', umbrella()), planMatrix(sx, GF + 0.015, sz).multiply(new THREE.Matrix4().makeRotationZ(0.11)).multiply(new THREE.Matrix4().makeRotationX(0.1)));
   c.col.addBox(sx - 0.15, sx + 0.15, sz - 0.15, sz + 0.15, GF, GF + 0.6);
   pot(c, 94.32, 81.1, 0.38, 0.23, '#5f6d70', B.linden(1.12, 9), 0.33, 2.2); pot(c, 87.17, 79.86, 0.27, 0.17, '#8f8a76', B.fern(0.92, 21), 0.235);
 }
@@ -146,26 +161,28 @@ function seasons(c: Ctx) {
 
 // ------------------------------------------------------------------------------------------------ the crown
 export const CROWN = { x: 90, z: 90, n: 12, /** degrees from one arm to the next */ step: 50, r: [1.02, 0.52] as const, y: [4.18, 5.16] as const, top: UCEIL - 0.255 } as const;
-const arm = (i: number) => { const t = i / (CROWN.n - 1), a = (200 + i * CROWN.step) * Math.PI / 180; return { a, r: CROWN.r[0] + (CROWN.r[1] - CROWN.r[0]) * t, y: CROWN.y[0] + (CROWN.y[1] - CROWN.y[0]) * t }; };
+/** VIS-05F ('kroon'): hung 30 cm lower, so that its first turn shows through the glass over the passage, with candles as thick as a thumb. Still 3.4 m clear. */
+export const crownAt = () => { const low = fine('kroon') ? 0.3 : 0; return { low, heart: 4.72 - low, wax: low ? 1.35 : 1, flame: low ? 1.3 : 1.05 }; };
+const arm = (i: number) => { const t = i / (CROWN.n - 1), a = (200 + i * CROWN.step) * Math.PI / 180; return { a, r: CROWN.r[0] + (CROWN.r[1] - CROWN.r[0]) * t, y: CROWN.y[0] - crownAt().low + (CROWN.y[1] - CROWN.y[0]) * t }; };
 /** Twelve candles on twelve arms that climb round a post, held by one band of bent oak: the stair once more, in the air. Stands in the hall's batch; only the flames are apart. */
 export function crown(w: World, c: Ctx): LampModel {
-  const m = planMatrix(CROWN.x, 0, CROWN.z), P: Piece[] = [], y0 = CROWN.y[0] - 0.5;
-  P.push(F.brass(F.turned([[0, y0 - 0.1, 1], [0.012, y0 - 0.095], [0.03, y0 - 0.06], [0.02, y0 - 0.02, 1], [0.034, y0, 1], [0.045, y0 + 0.05], [0.026, y0 + 0.14], [0.017, y0 + 0.2, 1], [0.024, y0 + 0.21], [0.017, y0 + 0.22, 1], [0.015, 4.72, 1], [0.025, 4.735], [0.015, 4.75, 1], [0.014, 5.2, 1], [0.03, 5.22], [0.02, 5.28, 1], [0.009, 5.3, 1], [0.009, CROWN.top - 0.05, 1], [0.05, CROWN.top - 0.03, 1], [0.06, CROWN.top, 1]], 1.6e-3), BRASS));
-  for (let i = 0; i < CROWN.n; i++) { const q = arm(i), ca = Math.cos(q.a), sa = Math.sin(q.a), at = (r: number, y: number) => new THREE.Vector3(ca * r, y, -sa * r), y1 = y0 + 0.12 + (5.1 - y0 - 0.12) * (i / CROWN.n);
+  const m = planMatrix(CROWN.x, 0, CROWN.z), P: Piece[] = [], low = crownAt().low, wax = crownAt().wax, y0 = CROWN.y[0] - low - 0.5;
+  P.push(F.brass(F.turned([[0, y0 - 0.1, 1], [0.012, y0 - 0.095], [0.03, y0 - 0.06], [0.02, y0 - 0.02, 1], [0.034, y0, 1], [0.045, y0 + 0.05], [0.026, y0 + 0.14], [0.017, y0 + 0.2, 1], [0.024, y0 + 0.21], [0.017, y0 + 0.22, 1], [0.015, 4.72 - low, 1], [0.025, 4.735 - low], [0.015, 4.75 - low, 1], [0.014, 5.2 - low, 1], [0.03, 5.22 - low], [0.02, 5.28 - low, 1], [0.009, 5.3 - low, 1], [0.009, CROWN.top - 0.05, 1], [0.05, CROWN.top - 0.03, 1], [0.06, CROWN.top, 1]], 1.6e-3), BRASS));
+  for (let i = 0; i < CROWN.n; i++) { const q = arm(i), ca = Math.cos(q.a), sa = Math.sin(q.a), at = (r: number, y: number) => new THREE.Vector3(ca * r, y, -sa * r), y1 = y0 + 0.12 + (5.1 - low - y0 - 0.12) * (i / CROWN.n);
     P.push(F.brass(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(0.012, y1), at(q.r * 0.3, y1 - 0.06), at(q.r * 0.7, q.y - 0.12), at(q.r * 0.95, q.y - 0.07), at(q.r, q.y)]), 12, 0.0075, 6), BRASS));
     const cup = (g: THREE.BufferGeometry, y: number) => F.at(g, ca * q.r, q.y + y, -sa * q.r);
-    P.push(F.brass(cup(F.turned([[0, -0.012, 1], [0.014, -0.008], [0.016, 0, 1], [0.05, 0.006], [0.056, 0.016, 1], [0.052, 0.017, 1], [0.018, 0.009, 1], [0.016, 0.03], [0.019, 0.044, 1], [0, 0.044, 1]], 1.6e-3), 0), BRASS), F.paint(cup(F.turned([[0.0125, 0.03, 1], [0.012, 0.15], [0.009, 0.156], [0, 0.152, 1]], 2.5e-3), 0), '#eee4c8')); }
+    P.push(F.brass(cup(F.turned([[0, -0.012, 1], [0.014, -0.008], [0.016, 0, 1], [0.05, 0.006], [0.056, 0.016, 1], [0.052, 0.017, 1], [0.018, 0.009, 1], [0.016, 0.03], [0.019, 0.044, 1], [0, 0.044, 1]], 1.6e-3), 0), BRASS), F.paint(cup(F.turned([[0.0125 * wax, 0.03, 1], [0.012 * wax, 0.15], [0.009 * wax, 0.156], [0, 0.152, 1]], 2.5e-3), 0), '#eee4c8')); }
   lay(c, named('kroon', P), m); band(c, m);
-  const wicks = Array.from({ length: CROWN.n }, (_, i) => { const q = arm(i); return [Math.cos(q.a) * q.r, q.y + 0.155 - 4.6, Math.sin(q.a) * q.r] as [number, number, number]; });
-  const obj = new THREE.Group(); obj.position.copy(v3(CROWN.x, 4.6, CROWN.z)); w.scene.add(obj); // the flames go with distance, as those of the old chandelier did
-  const flames = makeFire(w, { kind: 'candles', x: CROWN.x, y: 4.6, z: CROWN.z, wicks, s: 1.05, owner: { parent: obj } });
-  return { obj, glow: [], light: v3(CROWN.x, 4.55, CROWN.z), flames };
+  const wicks = Array.from({ length: CROWN.n }, (_, i) => { const q = arm(i); return [Math.cos(q.a) * q.r, q.y + 0.155 - 4.6 + low, Math.sin(q.a) * q.r] as [number, number, number]; });
+  const obj = new THREE.Group(); obj.position.copy(v3(CROWN.x, 4.6 - low, CROWN.z)); w.scene.add(obj); // the flames go with distance, as those of the old chandelier did
+  const flames = makeFire(w, { kind: 'candles', x: CROWN.x, y: 4.6 - low, z: CROWN.z, wicks, s: crownAt().flame, owner: { parent: obj } });
+  return { obj, glow: [], light: v3(CROWN.x, 4.55 - low, CROWN.z), flames };
 }
 /** The band: one plank, sawn straight, bent in steam. Its grain is laid on while it is straight. */
 function band(c: Ctx, m: THREE.Matrix4) {
   const from = -0.35, to = CROWN.n - 1 + 0.35, N = 88, L = 8.2, sec: [number, number][] = [[-0.011, -0.04], [0.011, -0.04], [0.014, -0.036], [0.014, 0.036], [0.011, 0.04], [-0.011, 0.04], [-0.014, 0.036], [-0.014, -0.036]], pos: number[] = [], ix: number[] = [];
   for (let i = 0; i <= N; i++) for (const [d, h] of sec) pos.push((i / N - 0.5) * L, h, d); for (let i = 0; i < N; i++) for (let k = 0; k < 8; k++) { const a = i * 8 + k, b = i * 8 + (k + 1) % 8; ix.push(a, a + 8, b, b, a + 8, b + 8); } for (let k = 1; k < 7; k++) { ix.push(0, k, k + 1); const o = N * 8; ix.push(o, o + k + 1, o + k); }
-  const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setIndex(ix); const g = g0.toNonIndexed(); g.computeVertexNormals(); const piece = F.timber(g, F.shadeOf(look().tread, 1), 0); piece.g.userData.hue = 0.78;
+  const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setIndex(ix); const g = g0.toNonIndexed(); g.computeVertexNormals(); const piece = F.timber(g, F.shadeOf(look().tread, fine('kroon') ? 1.12 : 1), 0); piece.g.userData.hue = 0.78;
   const q = STUDY.part?.(piece.mat, piece.g, new THREE.Matrix4(), piece.color) ?? { mat: piece.mat, geo: piece.g, color: new THREE.Color(piece.color) }, A = q.geo.attributes.position; // cut from its board here, then bent
   for (let i = 0; i < A.count; i++) { const t = from + (A.getX(i) / L + 0.5) * (to - from), s = arm(t), taper = 1 - 0.55 * Math.max(0, (t + 0.35 - 0) < 0.5 ? 1 - (t + 0.35) / 0.5 : t > to - 0.5 ? 1 - (to - t) / 0.5 : 0), r = s.r + 0.012 + A.getZ(i); A.setXYZ(i, Math.cos(s.a) * r, s.y - 0.07 + A.getY(i) * taper, -Math.sin(s.a) * r); }
   A.needsUpdate = true; q.geo.computeVertexNormals(); c.b.add(q.mat, q.geo, m, q.color, c.chunk, true, 0);
