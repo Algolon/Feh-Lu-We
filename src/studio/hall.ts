@@ -26,6 +26,7 @@ import { CHOICE, type Refine } from './variants';
 import { crown, crownAt, furnish } from './hallRoom';
 import { hallAir, hallField } from './hallLight';
 import { backStudy, type BackId } from './back';
+import { backFinal } from './backFinal';
 
 const e = 1.4e-3, { wallAt } = P_, S = HALL, X = S.x0, E = S.e, L = S.landing, K = S.rise / S.going;
 export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3; fine?: readonly Refine[]; /** VIS-06A */ back?: BackId };
@@ -60,8 +61,9 @@ const trodden = (x: number, z: number) => { const g = (d: number, s: number) => 
 const wear = (x: number, z: number) => 0.85 + 0.22 * trodden(x, z) + 0.03 * Math.sin(x * 9.1 + z * 4.3) * Math.sin(z * 7.7 - x * 3.1);
 function stone(c: Ctx) {
   const M = flagMat(), A = new P_.Slabs(), id = pick().floor, tone = look().stone;
-  for (const [x0, x1, z0, z1] of ROOMS) floor(c, x0, x1, z0, z1, GF - 0.007, M, '#857a68', 0.193, false, 1.6); // the bed: seen as the joint
-  P_.flags(A, id, ROOMS, GF);
+  const rooms = pick().back === 'D' ? ROOMS.slice(0, 2) : ROOMS; // the definitive back hall has a floor of its own
+  for (const [x0, x1, z0, z1] of rooms) floor(c, x0, x1, z0, z1, GF - 0.007, M, '#857a68', 0.193, false, 1.6); // the bed: seen as the joint
+  P_.flags(A, id, rooms, GF);
   if (id === 'C') { const w = 0.13, box = (x0: number, x1: number, z0: number, z1: number) => (o: number) => [{ x: x0 + o, z: z0 + o }, { x: x1 - o, z: z0 + o }, { x: x1 - o, z: z1 - o }, { x: x0 + o, z: z1 - o }];
     const foot = (o: number) => { const s = block(0), d = 0.3 - o, P = P_.lip(L.x0 - s.off - d, E, L.z0 - s.off - d, L.z1 + s.off + d, s.r + d, 10).filter((q) => q.x < E - 0.001).map(({ x, z }) => ({ x, z })), n = P.length / 2, top = Math.max(...P.map((q) => q.z)); /* from the wall round the south and west side to the stair's own side */ return [{ x: X - 0.002, z: top }, ...P.slice(n), ...P.slice(0, n), { x: 94.86, z: L.z0 - s.off - d }]; };
     P_.bands(A, GF + 0.002, [{ ring: box(85.5, 94.5, 81.0, 83.62), closed: true }, { ring: box(85.56, 91.72, 84.42, 97.55), closed: true }, { ring: foot, closed: false }], w); }
@@ -222,11 +224,11 @@ function panelling(c: Ctx) { const D = dadoOf(); for (const r of RUNS) { const m
 export const hallStudy: HallStudy = {
   get wood() { return EIK.piece; },
   get crate() { return fine('kratten') ? '#a5463a' : undefined; },
-  get back() { const b = pick().back; return b ? backStudy(b) : null; },
+  get back() { const b = pick().back; return b === 'D' ? backFinal() : b ? backStudy(b) : null; },
   get fixed() { return fine('licht'); },
   // one set of batches with the furniture (chunk of the room): counted from the garden too, see docs VIS-05B
   structure(w, _g, c) { w.relocate = offOldStair; const was = c.chunk; c.chunk = 'mHall'; stone(c); walkable(c); oakStair(c); gallery(c); passage(w, c); ceilings(c); panelling(c); c.chunk = was; },
-  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g, fine('licht'), crownAt().heart); }, leaf: (b) => leaf(b), crown, field: hallField,
+  room(w, g, c) { furnishing = true; furnish(w, g, c); furnishing = false; hallAir(w, g, fine('licht'), crownAt().heart); }, leaf: (b) => leaf(b), crown, field: (d, b) => hallField(d, b, pick().back === 'D'),
 };
 /** Lamps on the walls keep the places and names of the production hall. */
 export function sconce(c: Ctx, w: World, x: number, y: number, z: number, yaw: number, intensity: number, distance: number) {

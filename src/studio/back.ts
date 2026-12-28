@@ -24,27 +24,27 @@ import { EIK } from './heerdPlusParts';
 import type { Piece } from './sculpt';
 import * as V from './veluwe';
 
-export type BackId = 'A' | 'B' | 'C' | 'M';
+export type BackId = 'A' | 'B' | 'C' | 'M' | /** VIS-06B/C, the definitive rooms: backFinal.ts */ 'D';
 const e = 1.4e-3, { wallAt } = P_, HI = 0.86, U = CEIL - 0.035, W0 = 85.08, E0 = 91.92, S0 = 98.08, N0 = 103.92, E1 = 94.92, CH = 'mHall';
 const T = (g: THREE.BufferGeometry, tone: string, s = 1, d: 0 | 1 | 2 = 0) => F.timber(g, F.shadeOf(tone, s), d);
-type Run = [dir: P_.Dir, face: number, a: number, b: number];
+export type Run = [dir: P_.Dir, face: number, a: number, b: number];
 /** Free wall of the back hall between its doors, and of the landing. The cellar door with its three seals keeps its wall to itself. */
 const DOWN: Run[] = [['n', S0, W0, 86.3], ['n', S0, 90.7, E0], ['e', W0, S0, 100.36], ['e', W0, 101.64, N0], ['s', N0, W0, 85.92], ['w', E0, 99.5, N0]];
 const UP: Run[] = [['e', W0, 90.8, 99.36], ['e', W0, 100.64, N0], ['s', N0, W0, 86.92], ['w', E1, 98.42, N0]];
 /** wall between two doors on the north side, down: 87.08 … the frame of the billiard door */
-const along = (r: Run, y: number, f: (len: number) => Piece[], c: Ctx) => { const [dir, face, a, b] = r, m = (a + b) / 2, ns = dir === 'n' || dir === 's'; if (b - a > 0.06) lay(c, f(b - a), wallAt(ns ? m : face, y, ns ? face : m, dir), CH); };
+export const along = (r: Run, y: number, f: (len: number) => Piece[], c: Ctx) => { const [dir, face, a, b] = r, m = (a + b) / 2, ns = dir === 'n' || dir === 's'; if (b - a > 0.06) lay(c, f(b - a), wallAt(ns ? m : face, y, ns ? face : m, dir), CH); };
 /** Something with its back to the wall: `at` along the wall, `out` from it to the middle of the thing. */
 const stand = (c: Ctx, dir: P_.Dir, face: number, at: number, y: number, out: number, P: Piece[], yaw = 0) => { const ns = dir === 'n' || dir === 's', m = wallAt(ns ? at : face, y, ns ? face : at, dir).multiply(new THREE.Matrix4().makeTranslation(0, 0, -out)); if (yaw) m.multiply(new THREE.Matrix4().makeRotationY(yaw)); lay(c, P, m, CH); };
 
 // ------------------------------------------------------------------------------------------------ lamps
-let count = 0;
+let count = 0; /** a new world: lamps are numbered from 0 again */ export const restart = () => { count = 0; };
 /** The wall lamp of the hall, on any wall. */
-function lampOn(c: Ctx, w: World, dir: P_.Dir, face: number, at: number, y: number, intensity: number, distance: number) {
+export function lampOn(c: Ctx, w: World, dir: P_.Dir, face: number, at: number, y: number, intensity: number, distance: number) {
   const ns = dir === 'n' || dir === 's', x = ns ? at : face, z = ns ? face : at, m = wallAt(x, y, z, dir), { body, cap } = P_.wallLamp(), o = { n: [0, 0.4], s: [0, -0.4], e: [0.4, 0], w: [-0.4, 0] }[dir];
   registerArt(artFootprint(`sconce@${x.toFixed(2)},${z.toFixed(2)}`, x, y - 0.05, z, { n: 0, s: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 }[dir], 0.2, 0.4)); lay(c, named('wandlamp', body), m, CH);
   c.b.add(getKit().M.glow, cap, m, '#c99a5c', CH, false, 0); cap.dispose(); light(w, x + o[0], y + 0.1, z + o[1], intensity, distance);
 }
-const light = (w: World, x: number, y: number, z: number, intensity: number, distance: number) => { w.lamps.push({ id: `fixed.v6.${count++}`, pos: v3(x, y, z), color: 0xffc77a, intensity, distance, on: () => true }); };
+export const light = (w: World, x: number, y: number, z: number, intensity: number, distance: number) => { w.lamps.push({ id: `fixed.v6.${count++}`, pos: v3(x, y, z), color: 0xffc77a, intensity, distance, on: () => true }); };
 
 // ------------------------------------------------------------------------------------------------ what the house is made of
 /** Ceiling of the back hall: the hall's joists run on into it over one heavy beam, limed boards between. */
@@ -89,9 +89,9 @@ function nookFrame(c: Ctx) {
 // ------------------------------------------------------------------------------------------------ furnishing
 let birch: THREE.MeshLambertMaterial | null = null;
 const birchMat = () => { if (!birch) { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; birch = surface(new THREE.MeshLambertMaterial({ map: t }), 'paint') as THREE.MeshLambertMaterial; } return birch; };
-/** FLW-D2-021, Berkenstudie. Study only: the owner has not approved this work for the game (MANIFEST: REVIEW_READY). */
+/** FLW-D2-021, Berkenstudie. Approved by the owner as art (28 Dec 2026); provenance and rights are recorded apart from that in docs/reference/flw/MANIFEST.md. Review build only. */
 export async function loadBirches() { const t = birchMat().map!; if (t.image) return; const r = await fetch(new URL('./achterhal-berken.webp', import.meta.url).href); if (!r.ok) return; t.image = await createImageBitmap(await r.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }); t.flipY = false; t.needsUpdate = true; }
-function birches(c: Ctx, x: number, y: number, h: number) {
+export function birches(c: Ctx, x: number, y: number, h: number) {
   const w = h / 2, m = wallAt(x, y, N0, 's'), g = new THREE.PlaneGeometry(w, h).rotateY(Math.PI); registerArt(artFootprint(`painting@${x.toFixed(2)},${N0.toFixed(2)}`, x, y, N0, Math.PI, w + 0.08, h + 0.08));
   c.b.add(birchMat(), F.at(g, 0, 0, -0.03), m, new THREE.Color(1.5, 1.5, 1.52), CH, false, 0); g.dispose();
   lay(c, named('lijst', F.framed([[0.0, 0.026, 1], [-0.004, 0.04, 1], [-0.012, 0.045], [-0.022, 0.044, 1], [-0.026, 0.036], [-0.03, 0.034, 1], [-0.032, 0, 1]].map(([a, b, q]) => (q ? [b, a, 1] : [b, a]) as F.Pt).reverse(), w, h, 1e-3).map((q) => T(q, EIK.frame, 0.8))), m, CH);

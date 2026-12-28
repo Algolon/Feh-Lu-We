@@ -75,6 +75,8 @@ export const CONFIGS = {
   V6B: { ...PILOT, tight: true, name: 'Achterhal en overloop B: bewoond', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'B' } } },
   V6C: { ...PILOT, tight: true, name: 'Achterhal en overloop C: doorkijk', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'C' } } },
   V6M: { ...PILOT, tight: true, name: 'Achterhal en overloop, voorkeur', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'M' } } },
+  // VIS-06B…D: the definitive back hall and landing
+  V6D: { ...PILOT, tight: true, name: 'Achterhal en overloop, definitief', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' } } },
   HK: { ...PILOT, tight: true, name: 'Verfijnde hal, woonkamer als in het spel', study: { hall: { floor: 'C', mat: 2, fine: REFINED }, q: 0.4 } }, // what the hall costs by itself
   HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // studies for the start of the stair, each with only that change
