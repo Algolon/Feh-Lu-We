@@ -67,6 +67,8 @@ Er staat precies één meting in de opslag, van 26 december. Drie oorzaken:
 
 Nu bewaart elke ronde zichzelf, wordt het bewaarde meteen teruggelezen, en staat op de knop of het gelukt is. Lezen vanaf mijn kant is met een proefuitslag gecontroleerd.
 
+**De definitieve versie van de meting is op 28 december nog twee keer doorlopen** in een afgeschermd kader: snel, met de pagina halverwege ronde 2 afgesloten en hervat (3 van 3 ronden, bewaard), en uitgebreid (7 van 7 ronden, bewaard).
+
 ## 6. Waarom de vernieuwde versie bijna twee keer zo lang rekende
 
 **Kort:** niet door vormen of tekenopdrachten, maar door beeldpunten. Ze werden vaker doorgerekend, en elke keer was duurder. Het eerste is nu grotendeels opgelost, zonder zichtbaar verschil.
@@ -109,6 +111,8 @@ De tekenbibliotheek zet onderdelen op volgorde van materiaal. Een muur achter ee
 **Beeldcontrole:** 15 plekken, dag en avond. Meestal 0 tot 21 van 230.400 beeldpunten anders. Eén keer 125: een lijn van één beeldpunt hoog in de voorgevel, waar twee vlakken exact samenvallen.
 **Wat er mis kan gaan:** zo'n lijn kan tijdens het lopen één keer omspringen. En een telefoonchip slaat verborgen delen soms zelf al over; dan is de winst daar kleiner. Dat beslist de telefoonmeting.
 **Waar het staat:** `src/core/nearFirst.ts`, met schakelaar en vijf tests. Alleen aan in de testversie en in de vernieuwde helft van de telefoonmeting. Het gewone spel is niet veranderd.
+
+**Tweede bewijs, een hele wandeling in software** (uitgebreide meting, scherpte 1): 9,8 beelden per seconde nu, 7,5 vernieuwd, en 4,8 vernieuwd zonder alle besparingen samen. De absolute snelheid zegt niets over een telefoon, de verhouding is een aanwijzing.
 
 ### Hoe zeker is dit
 
