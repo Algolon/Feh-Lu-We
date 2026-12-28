@@ -73,6 +73,10 @@ float flwCandle = 0.0, flwPorch = 0.0;
 vec3 flwRoom = vec3(1.0), flwLime = vec3(1.0); float flwLimeK = 0.5, flwSunIn = 1.0, flwAo = 1.0, flwPt = 1.0, flwSkyW = 1.0, flwSun = 1.0;
 // x: near occlusion, y: sky weight, z: sun visibility
 vec3 flwFieldAt(vec3 p) {
+#ifdef FLW_HALL
+  // the wall between entrance and hall is thinner than a voxel: beside the glass passage each side keeps to its own voxels, or the corner shows a sliver of the other room
+  if (abs(-p.z - 84.0) < 0.125 && p.x > 85.0 && p.x < 95.0 && abs(p.x - 90.0) > 1.8 && p.y > 0.1 && p.y < 3.2) p.z = -84.0 + (p.z > -84.0 ? 0.125 : -0.125);
+#endif
   vec3 q = vec3(p.x - ${f(b.x0)}, -p.z - ${f(b.z0)}, p.y - ${f(b.y0)});
   const vec3 S = vec3(${f(b.nx * b.dx)}, ${f(b.nz * b.dz)}, ${f(+(b.ny * b.dy).toFixed(3))});
   vec2 e = min(q.xy, S.xy - q.xy);

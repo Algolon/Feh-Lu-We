@@ -31,7 +31,7 @@ export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3 };
 /** Three combinations on the same architecture (VIS-05C). 1: oak all round. 2: panelling in muted pine green, the stair stays oak. 3: panelling in lime grey, light and quiet. */
 export const LOOKS = {
   1: { dado: '', stone: '#bdb09c', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#5e6d74', rand: '#7a4a3c', runner: true },
-  2: { dado: '#7f8d7a', stone: '#c0b19a', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#6e7371', rand: '#7a5846', runner: true },
+  2: { dado: '#878d76', stone: '#c0b19a', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#717370', rand: '#7a5846', runner: true },
   3: { dado: '#c3bca6', stone: '#b5ab9b', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#4f5f69', rand: '#8a6a45', runner: true },
 } as const;
 export const pick = (): HallPick => CHOICE.hall ?? { floor: 'C', mat: 2 };
