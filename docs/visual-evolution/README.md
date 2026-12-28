@@ -13,6 +13,8 @@ Vervolg: [prestaties, materiaal en vorm](VIS-01B-02.md), daarna [ruimte, vormen 
 
 **VIS-05, hal en trap:** [vooronderzoek hal](VIS-05-vooronderzoek-hal.md) · [drie trappen, review 1](VIS-05A-ruimtelijke-compositie.md) · [aankomst en trap, laatste studie](VIS-05A2-aankomst-en-trap.md) · [de definitieve hal](VIS-05BE-definitieve-hal.md) · [**de verfijnde hal**](VIS-05F-verfijning-hal.md)
 
+**VIS-06B t/m E, PERF-01, REL-01:** [de definitieve achterhal en overloop](VIS-06BE-definitieve-achterhal.md) · [wat je telefoonmeting bewijst, en drie standen](PERF-01-telefoonmeting.md) · [23 open voorstellen en een proefomgeving](REL-01-voorstellen-en-staging.md)
+
 **VIS-05G en VIS-06A:** [waarom de testversie bleef laden, en de nieuwe telefoonmeting](VIS-05G-laden-en-meten.md) · [van experiment naar productie, in losse stappen](VIS-05G-consolidatie.md) · [achterhal en overloop, drie richtingen](VIS-06A-achterhal-overloop.md)
 
 ## 1. Diagnose

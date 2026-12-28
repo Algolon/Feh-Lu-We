@@ -6,9 +6,9 @@ const [out, cfgs = 'HV,V6A,V6B,V6C,V6M'] = process.argv.slice(2); mkdirSync(out,
 const K = 62, X0 = 84.2, X1 = 96.1, Z0 = 94.6, Z1 = 107.4, W = (X1 - X0) * K, H = (Z1 - Z0) * K, G = 40;
 /** what the colliders cannot say: names of rooms and doors, rugs, sight lines */
 const DOWN = [[88.5, 100.2, 'Achterhal', 1], [89.6, 96.4, 'Hoofdhal'], [84.62, 101, 'Bibliotheek', 2], [86.5, 104.75, 'Wc'], [90.4, 105.6, 'Biljartkamer'], [92.55, 98.9, 'Kelder', 2]], UP = [[90, 101.7, 'Overloop', 1], [88.6, 96.1, 'Vide met kroon'], [84.62, 100, 'Bibliotheekgalerij', 2], [87.5, 104.75, 'Bad'], [92.6, 106.2, 'Achternis, raam'], [95.5, 97.3, 'Slaapkamers', 2], [94, 95.4, 'Trap']];
-const RUG = { HV: [[90, 99.7, 4, 2.6]], V6A: [[90, 99.8, 4.2, 2.5]], V6B: [[92.3, 100.6, 2.1, 3], [88, 99.6, 1.3, 3.4]], V6C: [[93.3, 99.75, 1.25, 7]], V6M: [[90, 99.8, 4.2, 2.5]] };
-const EYE = { V6C: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]], V6M: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]] };
-const NAME = { HV: 'Nu', V6A: 'A, continuïteit', V6B: 'B, bewoond', V6C: 'C, doorkijk', V6M: 'Voorkeur' };
+const RUG = { A: [[90, 99.7, 4, 2.6]], V6D: [[92.95, 100.3, 1.2, 6.2], [92.95, 107.35, 2.1, 2.9]], HV: [[90, 99.7, 4, 2.6]], V6A: [[90, 99.8, 4.2, 2.5]], V6B: [[92.3, 100.6, 2.1, 3], [88, 99.6, 1.3, 3.4]], V6C: [[93.3, 99.75, 1.25, 7]], V6M: [[90, 99.8, 4.2, 2.5]] };
+const EYE = { V6D: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]], V6C: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]], V6M: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]] };
+const NAME = { A: 'Huidig spel', V6D: 'Definitief', HV: 'Nu', V6A: 'A, continuïteit', V6B: 'B, bewoond', V6C: 'C, doorkijk', V6M: 'Voorkeur' };
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 200, height: 120 } });
 await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=low&aa=0&dpr=1`); await p.waitForFunction(() => window.__bench, null, { timeout: 60000 }); await p.evaluate(() => __game.start(false));
 for (const cfg of cfgs.split(',')) {

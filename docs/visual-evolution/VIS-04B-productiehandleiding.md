@@ -216,6 +216,8 @@ Strengere laadcontroles (`rooms-check.mjs` met `PROVE=1`) horen bij kamers los l
 
 ## 7. Voorstel: volgorde van de overige kamers
 
+> **Bijgewerkt op 28 december.** Rij 1 is gebouwd in de testversie. Voorstel nu: eerst een kleine ronde voor de biljartkamer, die door de nieuwe glazen deur in beeld staat, daarna eetkamer en keuken. Zie [VIS-06](VIS-06BE-definitieve-achterhal.md), hoofdstuk 7.
+
 Nog niet begonnen; dit is een voorstel. Woonkamer, eetkamer, keuken en achterhal staan via een open doorgang met de hal in verbinding, dus zonder deur ertussen. Daar valt het verschil met de nieuwe stijl het eerst op.
 
 | # | Kamer | Zichtlijn | Deelt | Hangt af van | Verhaal en spel | Beeldwinst |

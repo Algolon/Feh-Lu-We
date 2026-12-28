@@ -384,17 +384,19 @@ De hoofdemotie per kamer komt van de eigenaar. De andere velden zijn een voorste
 
 ### Biljartkamer: ontspanning en karakter
 
+**Gecorrigeerd op 28 december.** De biljarttafel staat sinds BIL-R01 boven, op de voorgalerij (Biljartgalerij), met de ballen. In deze kamer staan nu een keurek, het paneel met de voorbeelden, een stoel en een lamp.
+
 | Veld | Paspoort |
 |---|---|
 | Stand | Nog productie |
 | Architectonische identiteit | Lage tuinkamer achter de glazen deur; vlak plafond |
-| Belangrijkste zichtlijn | Vanaf de achterhal langs de tafel naar de tuindeur |
-| Dominant materiaal | Laken en donker hout |
-| Accentkleur | Biljartgroen, en verder nergens groen |
-| Lichtkarakter | Eén lange lamp laag boven de tafel; overdag het tuinlicht ernaast |
-| Onderscheidend element | De tafel, met rondom vrije loopruimte |
+| Belangrijkste zichtlijn | Vanaf de voordeur, door de achterhal, recht de tuin in |
+| Dominant materiaal | Donker hout op ooghoogte, lichte vloer en zoldering |
+| Accentkleur | Biljartgroen, op de voorbeelden en één stuk stof |
+| Lichtkarakter | Tuinlicht van twee kanten; 's avonds één laag lichtpunt naast de zichtlijn |
+| Onderscheidend element | **Open:** hangt af van waar de tafel staat, zie VIS-06, hoofdstuk 7 |
 | Verhouding tot de buren | Is het decor achter het glas van de achterhal: wat hier staat, staat ook dáár in beeld |
-| Vermijden | Kasten of gordijnen in de zichtlijn naar buiten; groene wanden; een andere ligging van de ballen (bron G08) |
+| Vermijden | Iets in de zichtlijn of looplijn naar buiten; groene wanden. De ballen liggen als op de tafel boven (bron G08) en blijven zo |
 
 ### Kelder: ouderdom en mysterie
 

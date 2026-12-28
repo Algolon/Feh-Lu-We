@@ -1,5 +1,7 @@
 # VIS-05G: van experiment naar productie, in losse stappen
 
+> **Bijgewerkt door [REL-01](REL-01-voorstellen-en-staging.md):** de beoordeling van de 23 voorstellen daar is op inhoud gedaan en vervangt de tabel hier. De achterhal en overloop zijn een nieuwe stap 13.
+
 **Stand 28 december 2026.** Er is niets samengevoegd en niets uitgerold. Elke stap hieronder vraagt een apart akkoord. Dit vervangt de volgorde uit [VIS-04B](VIS-04B-integratie-en-risicos.md).
 
 ## 1. Waar alles staat
@@ -85,4 +87,4 @@ Dit oordeel over de oudere groep berust op titel, doel en datum. Ik heb hun inho
 - Snelheid van de vernieuwde kamers op een echte telefoon, op elke scherpte.
 - Of #137 naast stap 6 nog iets toevoegt.
 - Gebruiksrechten van FLW-D2-038. Het beeld is goedgekeurd, de administratie staat open.
-- Berkenstudie FLW-D2-021, gebruikt in de studies van VIS-06A: nog niet door jou goedgekeurd voor het spel.
+- Berkenstudie FLW-D2-021: **artistiek door jou goedgekeurd op 28 december.** Gebruiksrechten nog open.
