@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { World } from '../interactions/world';
 import type { Registry, WallPlane } from './openings';
 import { onFrame } from './vegbatch';
-import { TIGHT, emptyBatches, fuse, onePass } from './tight';
+import { TIGHT, buried, emptyBatches, fuse, onePass } from './tight';
 
 /** `house`: use it in the worlds built from now on (the review build says so; the game itself does not yet). `on`: off for comparison. */
 export const OCCLUSION = { house: false, on: true, /** from the garden and the conservatory too */ outside: true, /** points along the long side */ size: 224, /** large shapes taken apart per picture (once each) */ split: 1, /** for the check: draw these whatever the test says */ keep: new Set<object>() };
@@ -206,7 +206,7 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
         k.turn = turn; state.tested++; k.hide = pic.hides(k.world, 0.04); const q = k.parts; k.i = 0; k.j = q ? q.length - 1 : 0;
         if (!k.hide && q && q.length > 1) { while (k.i <= k.j && pic.hides(q[k.i].box, 0.04)) k.i++; if (k.i > k.j) k.hide = true; else while (k.j > k.i && pic.hides(q[k.j].box, 0.04)) k.j--; } // a large merged mesh: only the run of places in view
       }
-      const hide = k.hide || (high && k.world.max.y < -0.25 && k.world.min.y < -0.5 && k.world.distanceToPoint(eye) > TIGHT.buried), q = k.parts, r = m.geometry.drawRange;
+      const hide = k.hide || (high && buried(k.world) && k.world.distanceToPoint(eye) > TIGHT.buried), q = k.parts, r = m.geometry.drawRange;
       if (!hide && q && (k.i || k.j < q.length - 1) && r.start === 0 && r.count === Infinity && !OCCLUSION.keep.has(m)) { m.geometry.setDrawRange(q[k.i].from, q[k.j].to - q[k.i].from); cut.push(m.geometry); part.push(m); state.runs.set(m, [q[k.i].from, q[k.j].to]); }
       if (hide && !OCCLUSION.keep.has(m)) { m.visible = false; out.push(m); }
     }

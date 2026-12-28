@@ -3,16 +3,21 @@
 //     sheet of shade has no inside that the order could matter for: one pass (`forceSinglePass`);
 //  2. the painted pools of light under lamps came as two sets, hard and soft, with a small picture each: now one set and one picture (LightPatches.together);
 //  3. candles and rooms wholly below the ground were drawn for somebody in the garden, dozens of metres away. The walls list knows walls, not earth.
-//     This one works inside occlusion.ts, so scripts/occlusion-check.mjs compares it too. The pond lies 30 cm down, flat and in the open: it is
-//     not below the ground, so the thing must also reach half a metre down;
+//     This one works inside occlusion.ts, so scripts/occlusion-check.mjs compares it too. Water under the open sky is not below
+//     the ground: see `buried`;
 //  4. pieces of one room in one material came as two meshes, because their numbers were stored in another order: now one (`fuse`);
 //  5. a batch of plants without one plant in view was submitted all the same.
 // Only for a version that asks for it (review build). The game itself is not changed. Proof: scripts/vis-05f-same.mjs HD HDT.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { World } from '../interactions/world';
+import { POOL } from './layout';
 
 export const TIGHT = { house: false, /** metres: nearer than this somebody can look down a stairwell */ buried: 20 };
+/** Holes one can look into from afar, x and z of the world: the swimming pool behind its glass, and the well. */
+const OPEN = [[POOL.x0, POOL.x1, -POOL.z1, -POOL.z0], [142.8, 145.2, -40.2, -37.8]];
+/** Wholly below the ground, with earth or a floor on top. The pond lies 30 cm down, flat and in the open, so a thing must also reach half a metre down. */
+export const buried = ({ min, max }: THREE.Box3) => max.y < -0.25 && min.y < -0.5 && !OPEN.some(([x0, x1, z0, z1]) => max.x > x0 && min.x < x1 && max.z > z0 && min.z < z1);
 /** Call when the scene is complete, and again when a room arrived from a file. */
 export function onePass(w: World) {
   const done = new Set<THREE.Material>();
