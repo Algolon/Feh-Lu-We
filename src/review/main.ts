@@ -11,7 +11,7 @@ import '../ui/style.css';
 import './review.css';
 import { BUILD, Game } from '../core/game';
 import { defaultState, SAVE_KEY, SETTINGS_KEY, storage } from '../core/state';
-import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, near, room, SAVE, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, ROOM_SPOTS, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
+import { apply, CONFIGS, LATE, walkIn, cost, count, dusk, memory, near, room, SAVE, device, draw, FrameLog, goTo, nap, prepare, quality, resume, route, select, BACK_SPOTS, ROOM_SPOTS, SPOTS, summary, type Cfg, type CfgId, type Cost, type Frames } from './bench';
 import { boot } from './boot';
 import { pageScreen, undisturbed, Watch } from './watch';
 import { advice, ORDER, PACE, phoneRound, STEPS, WALK, type PhoneRound } from './phone';
@@ -30,9 +30,9 @@ import { COMPACT } from '../world/compact';
 import { OCCLUSION } from '../world/occlusion';
 
 type Memo = { quality: 'low' | 'high'; cfg: CfgId; later?: boolean; /** anti-aliasing and pixels per screen point, apart from the game's own two qualities; undefined = as the game does */ aa?: boolean; dpr?: number; sweep?: { cfg: CfgId; stage: number; rows: Row[]; at: number }; /** VIS-05F: the phone test, between two pages */ phone?: { step: number; rows: PhoneRound[]; bad: object[]; at: number; was: CfgId }; pose?: { x: number; y: number; z: number; yaw: number; pitch: number } };
-const memo: Memo = { quality: 'low', cfg: 'HV' };
+const memo: Memo = { quality: 'low', cfg: 'V6D' };
 try { Object.assign(memo, JSON.parse(window.name || '{}')); } catch { /* a fresh tab */ }
-if (!(memo.cfg in CONFIGS)) memo.cfg = 'HV';
+if (!(memo.cfg in CONFIGS)) memo.cfg = 'V6D';
 { const q = new URLSearchParams(location.search), v = q.get('v'); if (v && v in CONFIGS) memo.cfg = v as CfgId; if (q.get('rooms') === 'later') memo.later = true; if (q.get('q') === 'high') memo.quality = 'high'; if (q.has('aa')) memo.aa = q.get('aa') === '1'; if (q.has('dpr')) memo.dpr = +q.get('dpr')! || undefined; }
 quality.low = memo.quality === 'low'; LATE.on = !!memo.later;
 const remember = () => { window.name = JSON.stringify(memo); };
@@ -62,26 +62,26 @@ let busy = false;
 // ---------------------------------------------------------------- start card
 const start = document.getElementById('start')!;
 const card = el('div', 'card');
-card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: de hal in vijf uitvoeringen, de woonkamer in alle versies'));
-const go = el('button', 'btn primary', 'Meting starten'), play = el('button', 'btn', 'Eerst rondlopen');
-const row = el('div', 'row'); row.append(go, play);
-card.append(row, el('p', 'note', 'Houd je telefoon liggend, zet energiebesparing uit en laat dit scherm open. De meting duurt ongeveer 12 minuten en laadt zichzelf twee keer opnieuw; je hoeft niets te doen.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
+card.append(el('h1', '', 'Feh Lu We'), el('p', 'sub', 'Testversie: achterhal en overloop definitief, met de verfijnde hal en de woonkamer'));
+const play = el('button', 'btn primary', 'Eerst rondlopen'); // PERF-01: measuring a phone has a page of its own, so nobody runs the wrong one here
+const row = el('div', 'row'); row.append(play);
+card.append(row, el('p', 'note', 'Rechtsboven zit Meten: daar kies je een andere versie, een plek of het licht. Je telefoon meten doe je niet hier, maar op de aparte pagina Telefoonmeting.'), el('p', 'note', `Dit is niet je echte spel: je voortgang blijft ongemoeid. Build ${BUILD}`));
 start.append(card);
-const begin = async (measure: boolean) => {
+const begin = async () => {
   if (busy) return;
-  busy = true; go.disabled = play.disabled = true; boot.info({ keuze: memo.cfg, kwaliteit: memo.quality, scherpte: memo.dpr ?? null, randen: memo.aa ?? null, meting: memo.phone ? `telefoon ${memo.phone.step}` : memo.sweep ? `beeld ${memo.sweep.stage}` : null });
+  busy = true; play.disabled = true; boot.info({ keuze: memo.cfg, kwaliteit: memo.quality, scherpte: memo.dpr ?? null, randen: memo.aa ?? null, meting: memo.phone ? `telefoon ${memo.phone.step}` : memo.sweep ? `beeld ${memo.sweep.stage}` : null });
   try {
     // the world is built once, with the chosen version. VIS-05G: every step is named and ends (review/boot.js); the sound is not waited for
     boot.step('Kamers, stoffen en platen ophalen', 30, 0.2); await nap(30); await boot.guard(prepare(CONFIGS[memo.cfg])); select(CONFIGS[memo.cfg]);
     void game.audio.unlock().catch(() => {});
     boot.step('Huis opbouwen. Het beeld staat even stil, dat hoort zo', 60, 0.5); await nap(60); await boot.guard(game.start(false));
     boot.step('Eerste beeld tekenen', 30, 0.9); await nap(30); mount(); await boot.guard(new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); boot.done(); busy = false;
-    if (memo.phone) await phone(); else if (memo.sweep) await sweep(); else if (measure) startPhone();
+    if (memo.phone) await phone(); else if (memo.sweep) await sweep();
   } catch (e) { busy = false; memo.phone = memo.sweep = undefined; memo.dpr = memo.aa = undefined; remember(); boot.fail(e); }
 };
 boot.ready(); boot.info({ versie: BUILD }); if (!memo.sweep && !memo.phone) boot.done();
-go.onclick = () => begin(true); if (memo.sweep || memo.phone) queueMicrotask(() => void begin(false)); // the quality test goes on after a reload
- play.onclick = () => begin(false);
+if (memo.sweep || memo.phone) queueMicrotask(() => void begin()); // the quality test goes on after a reload
+play.onclick = () => begin();
 const fail = (e: unknown) => { console.error(e); say(`Er ging iets mis: ${e instanceof Error ? e.message : e}`); };
 
 // ---------------------------------------------------------------- panel
@@ -108,10 +108,10 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['A', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HV', 'HK', 'HS2', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  for (const id of ['A', 'V6D', 'V6M', 'V6A', 'V6B', 'V6C', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HV', 'HK', 'HS2', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E, E+ en E+ Assets)')); parts.append(l); }
   const spots = el('div', 'rv-row');
-  for (const p of [...SPOTS, ...ROOM_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
+  for (const p of [...SPOTS, ...ROOM_SPOTS, ...BACK_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
   // VIS-05: sketches to look at, laid over the house you stand in. Built anew every time, since a sketch cuts the old stair away for good.
   const hall = el('div', 'rv-row'); for (const [t, d] of [['Hal nu', null], ['I. Het voorhuis', 'I'], ['II. De trap als gastheer', 'II'], ['III. De lichte hal', 'III'], ['Voorstel (I + II)', 'V']] as const) hall.append(btn(t, () => { if (busy) return; const was = { ...SAVE }; if (d) SAVE.walls = SAVE.memory = false; /* a sketch cuts into plain shapes, and the list of what walls hide is made for the house as it is */
     void change({ ...current }).then(() => { Object.assign(SAVE, was); if (!cover.hidden) return; if (d) hallStudy(game.world!.scene, d); goTo(game, HALL_SPOT); log.reset(); }); }));
@@ -130,7 +130,7 @@ function mount() {
   for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
-  tests.append(btn('Telefoonmeting VIS-05F: alle hallen, drie scherptes (12 minuten)', () => startPhone()), btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws', () => void run('room')), btn('Meting: hal definitief en verfijnd', () => void run('hall')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
+  tests.append(btn('Oude telefoonmeting VIS-05F (12 minuten; telt alleen gevraagde beelden)', () => startPhone()), btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws', () => void run('room')), btn('Meting: hal definitief en verfijnd', () => void run('hall')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));
   const more = el('div', 'rv-row'); more.append(btn('Teller op nul', () => { log.reset(); paint(); }), btn('Kopieer deze stand', () => void copy(JSON.stringify(now(), null, 1))), q);
   const head = (t: string) => el('p', 'rv-h', t); body.append(live, head('Versie'), study, head('Licht'), light, head('Aankomst en trap: kies een trap, je kunt erop lopen'), five, head('Glazen doorgang bij die trap'), pass, tone, head('Eerste trapstudies (VIS-05A, neutrale kleuren)'), steps, head('Oudere schetsen van de hal (alleen kijken)'), hall, head('Plek'), spots, head('Beeldkwaliteit'), sharp, head('Metingen'), tests, head('Overig'), parts, more);
   const top = el('div', 'rv-top'); top.append(bar, ab);
