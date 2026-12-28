@@ -22,12 +22,12 @@ import { EIK, quarter } from './heerdPlusParts';
 import { define } from './response';
 import type { Piece } from './sculpt';
 import * as V from './veluwe';
-import { CHOICE } from './variants';
+import { CHOICE, type Refine } from './variants';
 import { crown, furnish } from './hallRoom';
 import { hallAir, hallField } from './hallLight';
 
 const e = 1.4e-3, { wallAt } = P_, S = HALL, X = S.x0, E = S.e, L = S.landing, K = S.rise / S.going;
-export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3 };
+export type HallPick = { floor: P_.FloorId; mat: 1 | 2 | 3; fine?: readonly Refine[] };
 /** Three combinations on the same architecture (VIS-05C). 1: oak all round. 2: panelling in muted pine green, the stair stays oak. 3: panelling in lime grey, light and quiet. */
 export const LOOKS = {
   1: { dado: '', stone: '#bdb09c', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#5e6d74', rand: '#7a4a3c', runner: true },
@@ -35,6 +35,7 @@ export const LOOKS = {
   3: { dado: '#c3bca6', stone: '#b5ab9b', frame: '#735840', tread: '#8b6a49', door: '#6f5138', rug: '#4f5f69', rand: '#8a6a45', runner: true },
 } as const;
 export const pick = (): HallPick => CHOICE.hall ?? { floor: 'C', mat: 2 };
+export const fine = (k: Refine) => pick().fine?.includes(k) ?? false;
 export const look = () => LOOKS[pick().mat];
 
 const mats = new Map<string, THREE.Material>();

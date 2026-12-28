@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { World } from '../interactions/world';
 import type { Registry, WallPlane } from './openings';
 import { onFrame } from './vegbatch';
+import { TIGHT, emptyBatches, fuse, onePass } from './tight';
 
 /** `house`: use it in the worlds built from now on (the review build says so; the game itself does not yet). `on`: off for comparison. */
 export const OCCLUSION = { house: false, on: true, /** from the garden and the conservatory too */ outside: true, /** points along the long side */ size: 224, /** large shapes taken apart per picture (once each) */ split: 1, /** for the check: draw these whatever the test says */ keep: new Set<object>() };
@@ -176,10 +177,11 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
   for (const o of reg.walls) for (const h of o.holes) { const s = reg.sweeps.find((q) => { const a = (h.a0 + h.a1) / 2, x = o.axis === 'x' ? a : o.f, z = o.axis === 'x' ? o.f : a; return x > q.x0 - 0.25 && x < q.x1 + 0.25 && z > q.z0 - 0.25 && z < q.z1 + 0.25 && q.y0 < h.y1 - 0.5 && q.y1 > h.y0 + 0.5; }); if (h.door && s && !glass.has(s.id) && w.rooms?.portals.some((p) => p.door === s.id)) leaf.set(h, s.id); }
   const open = (h: object) => { const d = leaf.get(h); return !d || w.doorShows(d); };
   // all large shapes are taken apart here, behind the loading screen; those from a room file when they arrive, one a picture (roomFiles.ts)
+  if (TIGHT.house) fuse(w);
   const t0 = performance.now(), fit = (m: THREE.Mesh) => !!m.userData.static && roomy(m) && !(m as THREE.InstancedMesh).isInstancedMesh && ![m.material].flat()[0].transparent;
   w.scene.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !fit(m) || m.userData.levels) return; for (const g of new Set([m.geometry, ...((m.userData.detail as { levels?: THREE.BufferGeometry[] } | undefined)?.levels ?? [])])) if (!apart.has(g)) { const q = takeApart(g); apart.set(g, q); if (q) { state.shapes++; state.indexMB += g.index!.array.byteLength / 1e6; } } });
   latest = state; state.prepared = performance.now() - t0;
-  let list: THREE.Mesh[] = [], split = 0, turn = 0, shut = '', dim = false; const doors = [...new Set(leaf.values())]; const crowds = () => (w.scene.userData.crowds ?? []) as Crowd[], hiddenTrees = new Set<object>();
+  const eye = new THREE.Vector3(), once = TIGHT.house ? onePass(w) : null, empty = TIGHT.house ? emptyBatches(w) : null; let kids = 0; let list: THREE.Mesh[] = [], split = 0, turn = 0, shut = '', dim = false; const doors = [...new Set(leaf.values())]; const crowds = () => (w.scene.userData.crowds ?? []) as Crowd[], hiddenTrees = new Set<object>();
   const back = () => { for (const m of out) m.visible = true; for (const g of cut) g.setDrawRange(0, Infinity); out.length = cut.length = 0; };
   const trees = (on: boolean) => { for (const c of crowds()) for (const t of c.items) { const hide = on && t.vis && !OCCLUSION.keep.has(t) && pic.hides(t.box, 0.35); if (hide !== hiddenTrees.has(t)) { c.show(t.id, t.vis && !hide); if (hide) hiddenTrees.add(t); else hiddenTrees.delete(t); } else if (hide) c.show(t.id, false); } state.trees = hiddenTrees.size; };
   // the room graph has just looked: a room that came into view is tested from its first picture on
@@ -189,8 +191,8 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
     if (!inside) { if (hiddenTrees.size) trees(false); shut = '-'; state.hidden = state.tested = 0; return; }
     const t0 = performance.now(); let d = ''; for (const id of doors) d += w.doorShows(id) ? 1 : 0; const still = !pic.begin(camera) && d === shut && !OCCLUSION.keep.size; shut = d;
     if (!still) { turn++; pic.clear(); for (const o of reg.walls) pic.wall(o, open); for (const s of reg.slabs) pic.slab(s); pic.finish(); }
-    if (--age <= 0) { age = 7; list = []; w.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && roomy(m)) list.push(m); }); }
-    split = OCCLUSION.split; state.tested = 0; state.runs.clear();
+    if (--age <= 0) { age = 7; if (once && w.scene.children.length !== kids) { kids = w.scene.children.length; once(); } list = []; w.scene.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && roomy(m)) list.push(m); }); }
+    split = OCCLUSION.split; state.tested = 0; state.runs.clear(); eye.setFromMatrixPosition(camera.matrixWorld); const high = TIGHT.house && eye.y > 0.8;
     for (const m of list) {
       if (!m.visible) continue; const inst = m as THREE.InstancedMesh; if (inst.isInstancedMesh && inst.instanceMatrix.usage === THREE.DynamicDrawUsage) continue;
       let k = known.get(m); /* a door leaf is `static` too, and moves */ const v = inst.isInstancedMesh ? inst.instanceMatrix.version * 1e5 + inst.count : 0;
@@ -204,10 +206,11 @@ export function occlusion(w: World, reg: Registry): OcclusionState {
         k.turn = turn; state.tested++; k.hide = pic.hides(k.world, 0.04); const q = k.parts; k.i = 0; k.j = q ? q.length - 1 : 0;
         if (!k.hide && q && q.length > 1) { while (k.i <= k.j && pic.hides(q[k.i].box, 0.04)) k.i++; if (k.i > k.j) k.hide = true; else while (k.j > k.i && pic.hides(q[k.j].box, 0.04)) k.j--; } // a large merged mesh: only the run of places in view
       }
-      const hide = k.hide, q = k.parts, r = m.geometry.drawRange;
+      const hide = k.hide || (high && k.world.max.y < -0.25 && k.world.distanceToPoint(eye) > TIGHT.buried), q = k.parts, r = m.geometry.drawRange;
       if (!hide && q && (k.i || k.j < q.length - 1) && r.start === 0 && r.count === Infinity && !OCCLUSION.keep.has(m)) { m.geometry.setDrawRange(q[k.i].from, q[k.j].to - q[k.i].from); cut.push(m.geometry); part.push(m); state.runs.set(m, [q[k.i].from, q[k.j].to]); }
       if (hide && !OCCLUSION.keep.has(m)) { m.visible = false; out.push(m); }
     }
+    empty?.(out as THREE.Object3D[]);
     gone.length = 0; gone.push(...out, ...part); part.length = 0; if (!still || shadows !== dim) trees(!shadows); dim = shadows; state.hidden = out.length; state.ms = performance.now() - t0;
     // High: the sun draws its own picture after this one was sorted out; there the hidden ones count again
     if (shadows) w.scene.traverseVisible((o) => { const l = o as THREE.DirectionalLight; if (!l.isLight || !l.castShadow || l.userData.occlusion) return; l.userData.occlusion = true; const f = l.shadow.updateMatrices.bind(l.shadow); l.shadow.updateMatrices = (q: THREE.Light) => { back(); f(q); }; });

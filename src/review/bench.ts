@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { Game } from '../core/game';
 import { LEAN, VE } from '../core/artflags';
 import { getKit } from '../world/kit';
-import { applyChoice, CHOICE, FAMILIES, type Curtain, type Dir, type Family, type Room } from '../studio/variants';
+import { applyChoice, CHOICE, FAMILIES, REFINED, type Curtain, type Dir, type Family, type Room } from '../studio/variants';
 import { finishLiving, showProbe, useProbe } from '../studio/ambitious';
 import { loadForged } from '../studio/forged';
 import { loadFabric, FABRIC } from '../studio/fabric';
@@ -21,13 +21,14 @@ import { NAMED, roomsLater } from '../world/roomFiles';
 import { firstDraws } from '../world/firstDraws';
 import { COMPACT } from '../world/compact';
 import { OCCLUSION, occlusion } from '../world/occlusion';
+import { TIGHT } from '../world/tight';
 import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
 import type { HallPick } from '../studio/hall';
 import { loadSeasons } from '../studio/hallRoom';
 
-export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study };
+export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study; /** VIS-05F: the measures of world/tight.ts */ tight?: boolean };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
 export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number; /** VIS-05B…E: the definitive hall */ hall: HallPick | null }>;
 const HOUSE: Study = { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'B', q: 0.4 };
@@ -65,6 +66,9 @@ export const CONFIGS = {
   X3: { ...PILOT, name: 'Indeling 3: grote tafel', study: { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'X3', q: 0.4 } },
   // VIS-05B…E: the house of LGB with the definitive hall; the others are the studies it was chosen from (three floors, three combinations of materials)
   HD: { ...PILOT, name: 'Definitieve hal (VIS-05)', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
+  // VIS-05F: the same hall refined, beside the approved one, which stays as it is. HDT: the approved hall with only the technical savings, to compare picture and count
+  HV: { ...PILOT, tight: true, name: 'Verfijnde hal (VIS-05F)', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED } } },
+  HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   HFA: { ...PILOT, name: 'Hal, vloer A: rustige platen', study: { ...HOUSE, hall: { floor: 'A', mat: 2 } } },
   HFB: { ...PILOT, name: 'Hal, vloer B: achthoeken', study: { ...HOUSE, hall: { floor: 'B', mat: 2 } } },
   HM1: { ...PILOT, name: 'Hal, materialen 1: eiken', study: { ...HOUSE, hall: { floor: 'C', mat: 1 } } },
@@ -140,7 +144,7 @@ export async function apply(g: Game, c: Cfg) {
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();
-  OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
+  TIGHT.house = !!c.tight; OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
   await g.loadScene('estate');
   if (OCCLUSION.house && !late(c)) occlusion(g.world!, g.world!.scene.userData.openings); // with rooms from a file roomFiles.ts does this
   if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g, true); // with rooms from a file roomFiles.ts does this

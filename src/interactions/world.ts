@@ -5,6 +5,7 @@ import { CollisionWorld, type Collider } from '../player/collision';
 import type { GameState, PlayerPose, SceneId } from '../core/state';
 import type { Outcome, Sfx } from '../puzzles/rules';
 import { type RoomGraph, type LampCandidate, type PortalDef, chooseLamps } from '../world/rooms';
+import { TIGHT } from '../world/tight';
 import type { RitualMix } from '../world/wickerRitual';
 
 export interface Interactable {
@@ -978,27 +979,42 @@ export class LightPatches {
   add(x: number, y: number, z: number, r: number, color: THREE.ColorRepresentation, on: () => boolean, strength = 0.55, o: { soft?: boolean; aspect?: number; yaw?: number } = {}) {
     this.items.push({ x, y, z, r, color: new THREE.Color(color).multiplyScalar(strength), on, soft: !!o.soft, aspect: o.aspect ?? 1, yaw: o.yaw ?? 0 });
   }
+  /** The picture of one pool, 64 points wide. */
+  private paint(x: CanvasRenderingContext2D, soft: boolean) {
+    if (soft) {
+      const img = x.createImageData(64, 64);
+      for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) {
+        const d = Math.hypot((i + 0.5) / 32 - 1, (j + 0.5) / 32 - 1);
+        const a = d >= 1 ? 0 : Math.exp(-3.2 * d * d) * (1 - d * d); // gaussian, forced to 0 at the rim
+        const k = (j * 64 + i) * 4;
+        img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.round(a * 255); img.data[k + 3] = 255;
+      }
+      x.putImageData(img, 0, 0);
+    } else {
+      const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    }
+  }
+  /** VIS-05F (tight.ts): hard and soft pools as one set with one picture: the hard one in red, the soft one in green, so that far away they do not mix. Blue: where the hard one has any paint; the old picture was black outside it, which dims it far away. */
+  private together(w: World) {
+    const items = [...this.items].sort((a, b) => Number(a.soft) - Number(b.soft)), [hard, soft] = [false, true].map((k) => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d')!; this.paint(x, k); return { cv, x, d: x.getImageData(0, 0, 64, 64) }; });
+    for (let i = 0; i < hard.d.data.length; i += 4) { hard.d.data[i] = hard.d.data[i + 3]; hard.d.data[i + 1] = soft.d.data[i]; hard.d.data[i + 2] = hard.d.data[i] ? 255 : 0; hard.d.data[i + 3] = 255; } hard.x.putImageData(hard.d, 0, 0);
+    const tex = w.texture(new THREE.CanvasTexture(hard.cv)), geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat = w.material(new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    geo.setAttribute('flwSoft', new THREE.InstancedBufferAttribute(Float32Array.from(items, (p) => (p.soft ? 1 : 0)), 1));
+    mat.onBeforeCompile = (s) => { s.vertexShader = `attribute float flwSoft;\nvarying float vFlwSoft;\n${s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvFlwSoft = flwSoft;')}`; s.fragmentShader = `varying float vFlwSoft;\n${s.fragmentShader.replace('#include <map_fragment>', 'vec3 flwPool = texture2D(map, vMapUv).rgb; diffuseColor *= vFlwSoft > 0.5 ? vec4(vec3(flwPool.g), 1.0) : vec4(vec3(flwPool.b), flwPool.r);')}`; }; mat.customProgramCacheKey = () => 'pools';
+    const m = new THREE.InstancedMesh(geo, mat, items.length), mtx = new THREE.Matrix4(), rot = new THREE.Matrix4();
+    items.forEach((p, i) => { mtx.makeScale(p.r * 2 * p.aspect, 1, p.r * 2); if (p.yaw) mtx.premultiply(rot.makeRotationY(-p.yaw)); m.setMatrixAt(i, mtx.setPosition(p.x, p.y, -p.z)); m.setColorAt(i, p.color); });
+    m.computeBoundingSphere(); m.renderOrder = 1; m.userData.noCull = m.userData.lightPatches = true; w.scene.add(m); this.meshes.push({ m, items }); w.onSync(() => this.sync());
+  }
   build(w: World) {
+    if (TIGHT.house && this.items.some((p) => p.soft) && this.items.some((p) => !p.soft)) { this.together(w); return; }
     for (const soft of [false, true]) {
       const items = this.items.filter((p) => p.soft === soft);
       if (!items.length) continue;
       const cv = document.createElement('canvas');
       cv.width = cv.height = 64;
-      const x = cv.getContext('2d')!;
-      if (soft) {
-        const img = x.createImageData(64, 64);
-        for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) {
-          const d = Math.hypot((i + 0.5) / 32 - 1, (j + 0.5) / 32 - 1);
-          const a = d >= 1 ? 0 : Math.exp(-3.2 * d * d) * (1 - d * d); // gaussian, forced to 0 at the rim
-          const k = (j * 64 + i) * 4;
-          img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.round(a * 255); img.data[k + 3] = 255;
-        }
-        x.putImageData(img, 0, 0);
-      } else {
-        const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-        g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-      }
+      this.paint(cv.getContext('2d')!, soft);
       const tex = w.texture(new THREE.CanvasTexture(cv));
       const geo = new THREE.PlaneGeometry(1, 1);
       geo.rotateX(-Math.PI / 2);
