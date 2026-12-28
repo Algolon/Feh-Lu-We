@@ -1,5 +1,5 @@
 // VIS-01B: drives the review build as a phone would (touch, 844 × 390) and checks that versions really differ and really return.
-// Usage: node scripts/review-build-check.mjs [url] [outDir] [quick|parts|room|toggle] [low|high]
+// Usage: node scripts/review-build-check.mjs [url] [outDir] [quick|parts|room|toggle|return] [low|high]
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 
@@ -37,6 +37,13 @@ if (mode === 'toggle') {
   await p.click('#rv-ab'); await p.waitForTimeout(300); await idle();
   const again = await state(); check(JSON.stringify(again.d) === JSON.stringify(first.d), 'pilot comes back complete', JSON.stringify(again));
   check(again.geo <= first.geo * 1.1, 'rebuilding does not pile up memory', `${first.geo} → ${again.geo} geometries, ${first.tex} → ${again.tex} textures`);
+} else if (mode === 'return') { // VIS-05G: with the light field, without it and with it again has to give the very same picture (parts used to vanish without a word)
+  await p.waitForSelector('.rv-tab', { timeout: 120000 });
+  const look = (id) => p.evaluate(async (id) => { const B = __bench, g = __game, gl = g.renderer.getContext(); await B.apply(B.CONFIGS[id]); const sums = [];
+    for (const [at, to] of [[[90, 84.9, 0.15], [90.3, 2.1, 95]], [[80.6, 84.4, 0.15], [72.6, 1.2, 86.9]]]) { B.goTo(at, to); g.mushroomVision.render(g.renderer, g.world.scene, g.camera, g.time, true, false, false); const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a); let s = 0; for (let i = 0; i < a.length; i++) s = (s * 31 + a[i]) >>> 0; sums.push(s.toString(16)); }
+    return sums.join(' '); }, id);
+  await look('HV'); const kept = await look('HV'), other = await look('A'), back = await look('HV');
+  check(kept !== other, 'the two versions differ', `${kept} / ${other}`); check(kept === back, 'the renewed version comes back exactly', `${kept} / ${back}`);
 } else {
   { await p.waitForSelector('.rv-tab', { timeout: 120000 }); await p.click('.rv-tab'); await p.getByRole('button', { name: mode === 'quick' ? 'Meting: oud en nieuw' : mode === 'room' ? 'Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws' : 'Meting: per onderdeel' }).click(); }
   await p.waitForFunction(() => window.__result, null, { timeout: 1500000, polling: 1000 });

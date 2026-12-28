@@ -152,6 +152,8 @@ export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.va
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
 export async function apply(g: Game, c: Cfg) {
   await prepare(c);
+  // A material that outlives the world keeps its old programs; coming back to one, three.js leaves out the light field's data and the card then skips the whole part.
+  if (g.world && VE.field !== c.field) { const seen = new Set<THREE.Material>(); g.world.scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) seen.add(m); }); for (const m of seen) m.dispose(); }
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();
