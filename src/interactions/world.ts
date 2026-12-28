@@ -69,6 +69,7 @@ export interface LampSource {
   distance: number;
   on: () => boolean;
   flicker?: number;
+  /** VIS-05F: the room draws this lamp's light itself, always (world/lightField.ts HALL_FIXED); it takes no place in the pool. */ own?: boolean;
   room?: string; // explicit room (otherwise derived from the position)
 }
 
@@ -925,7 +926,7 @@ export class LightPool {
       const byId = new Map<string, LampSource>();
       const cands: LampCandidate[] = [];
       for (const l of lamps) {
-        if (!l.on()) continue;
+        if (l.own || !l.on()) continue;
         const room = roomOf(l);
         if (stableRooms && !stableRooms.has(room) && !(rel && rel.has(room))) continue;
         const d = l.pos.distanceTo(eye);
