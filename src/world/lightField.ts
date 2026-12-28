@@ -40,7 +40,7 @@ export const HALL_TINT = { value: new THREE.Vector4(1, 1, 1, 0) };
 export const HALL_CROWN = { value: new THREE.Vector4(0, 0, 0, 0) }; // rgb: the candles of the crown; w: the lantern in the vestibule, in the same colour as the eye sees them
 /** VIS-05F: lamps that hang still need no moving light. Four in the hall: place (three.js world) and strength × fade. Fifth: height of the crown's heart. Without a
  *  place in the pool of three they glow whatever else is lit, and the pool is left for other rooms. */
-export const HALL_FIXED = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, -99, 0, 0)) };
+export const HALL_FIXED = { value: Array.from({ length: 5 }, () => new THREE.Vector4()) };
 export const HALL_AIR = { x0: 85.02, x1: 94.98, z0: 76.9, z1: 103.95, y1: 6.25 };
 export const FIELD_SUN = { elevation: 47, /** 0 = 47°, 1 = 24° and lower */ low: 0 };
 
@@ -121,10 +121,10 @@ void flwFieldInit(vec3 p) {
     flwIn = r; flwCandle = mix(flwCandle, max(flwCandle, 0.8 * r * flwFieldK.x * step(p.z, -84.0)), smoothstep(5.6, 5.8, p.y)); // between the joists the baked boxes are coarser than the wood
     vec3 q = vec3(90.0, flwFix[4].x, -90.0) - p; float q2 = dot(q, q); flwNear = r * smoothstep(1.55, 1.1, sqrt(q2)); flwCandle *= min(1.0 / (1.6 + 1.2 * q2), 0.15);
     flwCeil = d * r;
-    if (r > 0.0) for (int i = 0; i < 4; i++) { // each lamp: a soft source behind a shade, most of it up and down, on its own side of the glass and under its own floor
-      vec3 v = flwFix[i].xyz - p; float d2 = dot(v, v), far = clamp(1.0 - d2 * d2 / 1800.0, 0.0, 1.0); vec3 n = v / sqrt(d2 + 0.03);
-      float side = step(0.0, (p.z + 84.0) * (flwFix[i].z + 84.0)), under = flwFix[i].x < 87.0 ? 1.0 - smoothstep(3.0, 3.3, p.y) : 1.0;
-      flwLit += vec3(1.0, 0.6, 0.27) * (flwFix[i].w * side * under * far * far * clamp(dot(flwN, n) * 0.85 + 0.15, 0.0, 1.0) * mix(0.62, 1.5, smoothstep(0.35, 0.9, abs(n.y))) / (0.1 + d2)); }
+    if (r > 0.0) { // the four lamps at once, one per channel: a soft source behind a shade, most of it up and down, on its own side of the glass and under its own floor
+      vec4 lx = flwFix[0] - p.x, ly = flwFix[1] - p.y, lz = flwFix[2] - p.z, d2 = lx * lx + ly * ly + lz * lz, far = clamp(1.0 - d2 * d2 / 1800.0, 0.0, 1.0), q1 = inversesqrt(d2 + 0.03);
+      vec4 keep = step(0.0, (p.z + 84.0) * (flwFix[2] + 84.0)) * mix(vec4(1.0), vec4(1.0 - smoothstep(3.0, 3.3, p.y)), step(flwFix[0], vec4(87.0)));
+      flwLit = vec3(1.0, 0.6, 0.27) * dot(flwFix[3] * keep * far * far * clamp((flwN.x * lx + flwN.y * ly + flwN.z * lz) * q1 * 0.85 + 0.15, 0.0, 1.0), mix(vec4(0.62), vec4(1.5), smoothstep(0.35, 0.9, abs(ly * q1))) / (0.1 + d2)); }
     flwLit *= flwPt;
 #else
     vec3 q = vec3(90.0, 4.72, -90.0) - p; flwCandle *= min(1.0 / (4.0 + dot(q, q)), 0.09);

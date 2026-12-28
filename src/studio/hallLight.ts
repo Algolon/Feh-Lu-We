@@ -26,9 +26,9 @@ const OWN: Record<string, number> = { 'fixed.85.08.83.20': 2.3, 'fixed.94.92.88.
 export function hallAir(w: World, g: GameApi, own = false, heart = 4.72) {
   if (own) { // when all lamps of the house are there
     const at = HALL_FIXED.value, S: { l: World['lamps'][number]; k: number; now: number }[] = []; let ready = false; at[4].set(heart, 0, 0, 0);
-    w.onUpdate((dt = 1) => { if (!ready) { ready = true; for (const l of w.lamps) { if (l.id === 'lamp.hallChandelier') l.own = true; const k = OWN[l.id]; if (!k || S.length === 4) continue; l.own = true; S.push({ l, k, now: l.on() ? 1 : 0 }); at[S.length - 1].set(l.pos.x + (l.id.startsWith('fixed') ? (l.pos.x > 90 ? 0.2 : -0.2) : 0), l.pos.y, l.pos.z, 0); } }
-      S.forEach((s, i) => { s.now += ((s.l.on() ? 1 : 0) - s.now) * Math.min(1, dt * 5); at[i].w = s.k * s.now; }); });
-    const undo = w.dispose.bind(w); w.dispose = () => { for (const v of at) v.set(0, -99, 0, 0); undo(); };
+    w.onUpdate((dt = 1) => { if (!ready) { ready = true; for (const l of w.lamps) { if (l.id === 'lamp.hallChandelier') l.own = true; const k = OWN[l.id]; if (!k || S.length === 4) continue; l.own = true; S.push({ l, k, now: l.on() ? 1 : 0 }); [l.pos.x + (l.id.startsWith('fixed') ? (l.pos.x > 90 ? 0.2 : -0.2) : 0), l.pos.y, l.pos.z].forEach((v, axis) => at[axis].setComponent(S.length - 1, v)); } }
+      S.forEach((s, i) => { s.now += ((s.l.on() ? 1 : 0) - s.now) * Math.min(1, dt * 5); at[3].setComponent(i, s.k * s.now); }); });
+    const undo = w.dispose.bind(w); w.dispose = () => { for (const v of at) v.set(0, 0, 0, 0); undo(); };
   }
   const on = () => g.state.lit['lamp.hallChandelier'] ?? true; let lit = on() ? 1 : 0;
   const L = own ? FINE_LOOK : HALL_LOOK, fresh = (dt = 1) => { lit += ((on() ? 1 : 0) - lit) * Math.min(1, dt * 4); const el = FIELD_SUN.elevation, day = ss(el, -3, 18), gold = FIELD_SUN.low * ss(el, 2, 16), blue = ss(el, -10.5, -4) * (1 - day), warm = (1 - day) * (1 - blue), sum = Math.max(day + 0.75 * blue + 0.55 * warm, 1e-3);
