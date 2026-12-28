@@ -1,0 +1,26 @@
+// VIS-06A: floor plans of the back hall and the landing, drawn from the colliders that stand in the built house, so a plan cannot differ from what one walks through.
+//   REVIEW_URL=… node scripts/vis-06-plattegrond.mjs OUT [HV,V6A,V6B,V6C,V6M]      → plan-<config>.svg and .png
+import { chromium } from 'playwright-core';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [out, cfgs = 'HV,V6A,V6B,V6C,V6M'] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const K = 62, X0 = 84.2, X1 = 96.1, Z0 = 94.6, Z1 = 107.4, W = (X1 - X0) * K, H = (Z1 - Z0) * K, G = 40;
+/** what the colliders cannot say: names of rooms and doors, rugs, sight lines */
+const DOWN = [[88.5, 100.2, 'Achterhal', 1], [89.6, 96.4, 'Hoofdhal'], [84.62, 101, 'Bibliotheek', 2], [86.5, 104.75, 'Wc'], [90.4, 105.6, 'Biljartkamer'], [92.55, 98.9, 'Kelder', 2]], UP = [[90, 101.7, 'Overloop', 1], [88.6, 96.1, 'Vide met kroon'], [84.62, 100, 'Bibliotheekgalerij', 2], [87.5, 104.75, 'Bad'], [92.6, 106.2, 'Achternis, raam'], [95.5, 97.3, 'Slaapkamers', 2], [94, 95.4, 'Trap']];
+const RUG = { HV: [[90, 99.7, 4, 2.6]], V6A: [[90, 99.8, 4.2, 2.5]], V6B: [[92.3, 100.6, 2.1, 3], [88, 99.6, 1.3, 3.4]], V6C: [[93.3, 99.75, 1.25, 7]], V6M: [[90, 99.8, 4.2, 2.5]] };
+const EYE = { V6C: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]], V6M: [[[90, 95], [90.9, 107.2]], [[94, 95], [92.7, 107.2]]] };
+const NAME = { HV: 'Nu', V6A: 'A, continuïteit', V6B: 'B, bewoond', V6C: 'C, doorkijk', V6M: 'Voorkeur' };
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 200, height: 120 } });
+await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=low&aa=0&dpr=1`); await p.waitForFunction(() => window.__bench, null, { timeout: 60000 }); await p.evaluate(() => __game.start(false));
+for (const cfg of cfgs.split(',')) {
+  const cut = await p.evaluate(async ([c, r]) => { await __bench.apply(__bench.CONFIGS[c]); __game.state.open['door.library'] = false; const col = __game.world.col, all = new Set(); for (const v of Object.values(col)) { const take = (q) => { if (q && q.kind && 'minY' in q) all.add(q); }; if (v instanceof Map) for (const l of v.values()) (Array.isArray(l) ? l : l instanceof Set ? [...l] : [l]).forEach(take); else if (Array.isArray(v)) v.flat().forEach(take); }
+    return [0.15, 3.35].map((y) => [...all].filter((q) => q.enabled && q.solid && q.minY < y + 1.0 && q.maxY > y + 0.12 && (q.kind === 'circle' ? q.x > r[0] && q.x < r[1] && q.z > r[2] && q.z < r[3] : q.kind === 'box' && q.maxX > r[0] && q.minX < r[1] && q.maxZ > r[2] && q.minZ < r[3])).map((q) => q.kind === 'circle' ? { r: q.r, x: q.x, z: q.z } : { x0: q.minX, x1: q.maxX, z0: q.minZ, z1: q.maxZ, wall: q.maxY - y > 1.95, door: /door/.test(q.tag ?? '') })); }, [cfg, [X0, X1, Z0, Z1]]);
+  const px = (x) => (x - X0) * K, pz = (z) => (Z1 - z) * K, esc = (t) => t.replaceAll('&', '&amp;');
+  const floor = (list, i) => { const L = i ? UP : DOWN; return `<g transform="translate(${G + i * (W + G)} ${G + 34})"><clipPath id="k${i}"><rect width="${W}" height="${H}"/></clipPath><rect width="${W}" height="${H}" fill="#f4f1ea"/><g clip-path="url(#k${i})">`
+    + (i ? RUG[cfg].map(([x, z, w, l]) => `<rect x="${px(x - w / 2)}" y="${pz(z + l / 2)}" width="${w * K}" height="${l * K}" fill="#bccbd2"/>`).join('') : '')
+    + (EYE[cfg]?.[i] ? `<line x1="${px(EYE[cfg][i][0][0])}" y1="${pz(EYE[cfg][i][0][1])}" x2="${px(EYE[cfg][i][1][0])}" y2="${pz(EYE[cfg][i][1][1])}" stroke="#c2701c" stroke-width="3" stroke-dasharray="9 7"/>` : '')
+    + list.sort((a, c) => !!a.wall - !!c.wall).map((q) => q.r ? `<circle cx="${px(q.x)}" cy="${pz(q.z)}" r="${q.r * K}" fill="#7f9a72"/>` : `<rect x="${px(q.x0)}" y="${pz(q.z1)}" width="${(q.x1 - q.x0) * K}" height="${(q.z1 - q.z0) * K}" fill="${q.door ? '#b98a52' : q.wall ? '#38423b' : '#c9a273'}"/>`).join('')
+    + L.map(([x, z, t, s]) => `<text x="${px(x)}" y="${pz(z)}" font-size="${s === 1 ? 26 : 19}" text-anchor="middle" fill="#1d231f" stroke="#f4f1ea" stroke-width="5" paint-order="stroke"${s === 2 ? ` transform="rotate(-90 ${px(x)} ${pz(z)})"` : ''}>${esc(t)}</text>`).join('') + `</g><text x="0" y="-12" font-size="22" fill="#1d231f">${i ? 'Boven' : 'Beneden'}</text></g>`; };
+  const TW = 2 * W + 3 * G, TH = H + 2 * G + 40, svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TW} ${TH}" width="${TW}" height="${TH}" font-family="system-ui, sans-serif"><rect width="100%" height="100%" fill="#fff"/>${cut.map(floor).join('')}<g transform="translate(${TW - G - 2 * K} ${TH - 22})"><path d="M0 0H${2 * K}M0 -6V6M${2 * K} -6V6" stroke="#1d231f" stroke-width="2"/><text x="-10" y="6" font-size="17" text-anchor="end">2 meter, noord is boven</text></g><text x="${G}" y="${TH - 16}" font-size="22">${NAME[cfg]}</text></svg>`;
+  writeFileSync(`${out}/plan-${cfg}.svg`, svg); const q = await b.newPage({ viewport: { width: Math.ceil(TW), height: Math.ceil(TH) } }); await q.setContent(`<style>body{margin:0}</style>${svg}`); await q.screenshot({ path: `${out}/plan-${cfg}.png` }); await q.close(); console.log(cfg, cut.map((l) => l.length).join(' en '), 'delen');
+}
+await b.close();
