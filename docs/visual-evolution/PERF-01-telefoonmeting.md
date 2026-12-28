@@ -69,7 +69,9 @@ Ze lopen mee op jouw telefoon, vóór de eerste ronde. Uitkomst hier, in softwar
 | Videokaart krijgt extra werk | – | 46 → 121 → 204 ms per beeld | – | **Ja**, en twee keer zoveel werk geeft twee keer zoveel extra tijd |
 | Videokaart overbelast tijdens het lopen | 4,8 | 4,8 | 4,4 | **Ja** |
 
-**Ook deze meting had een fout, en die is hersteld.** Op de uiteindelijke versie meldde ze dat onderweg een deel van het huis ontbrak. Dat was vals alarm: het natekenen zette de camera onder de overloop in plaats van erop, en telde schaduwwerk mee dat niet in beeld komt. De drempel is niet versoepeld. Het zoeken leverde wel een echte fout op, zie [VIS-06, hoofdstuk 6](VIS-06BE-definitieve-achterhal.md).
+**Ook deze meting had een fout, en die is hersteld.** Op de uiteindelijke versie meldde ze dat onderweg een deel van het huis ontbrak. Dat was vals alarm, met twee oorzaken. Het natekenen zette de camera onder de overloop in plaats van erop. En met schaduwen tekent de zon binnen elk vierde beeld mee; dat beeld vergeleek ze met een beeld zonder zon. De drempel is niet versoepeld, en te weinig vergelijkbare plekken telt nu zelf als twijfel. Tegenproef: een kwart van de vaste vormen tijdens het lopen weggelaten gaf 15% en dus alarm; met alles erop 100%. Het zoeken leverde wel een echte fout op, zie [VIS-06, hoofdstuk 6](VIS-06BE-definitieve-achterhal.md).
+
+**Verloor de videokaart haar tekenvlak tussen twee stappen, dan ging de meting stil door.** De foutmelding werd overschreven. Nu stopt ze altijd met de reden, en gaat ze na opnieuw openen verder waar ze was.
 
 **De eerste proef ving meteen een echte fout.** Na heel kort pauzeren liepen er twee tekenlussen naast elkaar, zodat het spel dubbel tekende. Hersteld in `resume()`. In jouw meting zat er tussen pauzeren en hervatten steeds een heel huis bouwen; daar speelde dit vrijwel zeker niet.
 
@@ -163,4 +165,4 @@ Mijn voorkeur: alleen in Gebalanceerd, tussen 1,25 en 1,5.
 
 ## 8. Naspelen
 
-`tests/perf-01.test.ts` (regels en nagebootste telefoons) · `scripts/meting-loop.mjs URL gewoon|draai|weg|opslag` (hele meting, met verstoringen) · `scripts/meting-check.mjs MAP` (elf expres veroorzaakte startfouten) · `scripts/perf-01-geheugen.mjs precies|gewoon|bevroren`.
+`tests/perf-01.test.ts` (regels en nagebootste telefoons) · `scripts/meting-loop.mjs URL gewoon|draai|weg|opslag` (hele meting, met verstoringen) · `scripts/meting-check.mjs MAP` (twaalf expres veroorzaakte fouten) · `scripts/perf-01-geheugen.mjs precies|gewoon|bevroren`.
