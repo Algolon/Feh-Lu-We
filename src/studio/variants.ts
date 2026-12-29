@@ -1,5 +1,6 @@
 // The A / B / C directions, applied through the hooks of core/study.ts. A = production (all hooks empty).
 import * as THREE from 'three';
+import { salon, type SalonId } from './salon';
 import { LATER, STUDY, type Part } from '../core/study';
 import { getKit, planMatrix, type Batcher } from '../world/kit';
 import { artMats } from '../world/artkit';
@@ -35,7 +36,7 @@ export type Curtain = 'A' | 'B' | 'C';
 /** VIS-05F: what is refined in the definitive hall, each by itself, so that every change can be judged alone. Empty = the hall as approved. */
 export type Refine = 'steen' | 'licht' | 'kroon' | 'gebruik' | 'kratten' | 'loper' | /** a study, not advised */ 'vorm';
 export const REFINED: readonly Refine[] = ['steen', 'loper', 'licht', 'kroon', 'gebruik', 'kratten'];
-export const CHOICE = { /** VIS-05B: the definitive hall, with one of three floors and one of three combinations of materials. null = the hall of production */ hall: null as { floor: 'A' | 'B' | 'C'; mat: 1 | 2 | 3; fine?: readonly Refine[]; back?: 'A' | 'B' | 'C' | 'M' | 'D' } | null, assets: null as readonly Family[] | null, curtain: null as Curtain | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, /** points per repeat of the fabrics, for the comparison of resolutions */ sheet: 0, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
+export const CHOICE = { /** VIS-07: the billiard room */ salon: null as SalonId | null, /** VIS-05B: the definitive hall, with one of three floors and one of three combinations of materials. null = the hall of production */ hall: null as { floor: 'A' | 'B' | 'C'; mat: 1 | 2 | 3; fine?: readonly Refine[]; back?: 'A' | 'B' | 'C' | 'M' | 'D' } | null, assets: null as readonly Family[] | null, curtain: null as Curtain | null, /** VIS-04A: the same parts without regard to cost, to compare with */ ceiling: false, /** points per repeat of the fabrics, for the comparison of resolutions */ sheet: 0, material: 'A' as Dir, armchair: 'A' as Dir, bookcase: 'A' as Dir, newel: 'A' as Dir, living: 'A' as Room, lamps: false, low: false, q: 1 };
 
 const lam = (o: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o });
 const made = new Map<string, THREE.Material>();
@@ -83,8 +84,8 @@ const parts = (k: string, f: () => Piece[]) => { let p = memo.get(k); if (!p) me
 /** In a room that comes from a file, what the generators made beforehand need not be there. */
 const quiet = <A extends unknown[], R>(f: (...a: A) => R) => (...a: A) => { LATER.idle = LATER.dry('mLiv'); try { return f(...a); } finally { LATER.idle = false; } };
 export function applyChoice() {
-  placed.length = 0; STUDY.hall = CHOICE.hall ? hallStudy : null; { const p = PORTALS.find((q) => q.door === 'door.billiard')!; p.seeThrough = !!STUDY.hall?.back?.billiard.leaf; } // VIS-06A: a glass door in that place is seen through
-  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'E' || lr[0] === 'X'; STUDY.day = lr[0] === 'E'; STUDY.artOwn = lr === 'E+'; STUDY.plant = lr === 'E+' && CHOICE.assets?.includes('plants') ? quiet((...a: Parameters<typeof plantPlus>) => plantPlus(...a) || (!!CHOICE.hall && hallPlant(a[0], a[1], a[2], a[3]))) : null; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : lr === 'E' ? quiet(hearthHeerd) : lr === 'E+' ? quiet(hearthPlus) : null;
+  placed.length = 0; STUDY.billiard = CHOICE.salon ? salon(CHOICE.salon) : null; STUDY.hall = CHOICE.hall ? hallStudy : null; { const p = PORTALS.find((q) => q.door === 'door.billiard')!; p.seeThrough = !!STUDY.hall?.back?.billiard.leaf; } // VIS-06A: a glass door in that place is seen through
+  const lr = CHOICE.living; STUDY.livingOwn = lr === 'D' || lr[0] === 'E' || lr[0] === 'X'; STUDY.day = lr[0] === 'E'; STUDY.artOwn = lr === 'E+'; STUDY.plant = lr === 'E+' && CHOICE.assets?.includes('plants') ? quiet((...a: Parameters<typeof plantPlus>) => (!!CHOICE.salon && a[1] > 85 && a[1] < 95 && a[2] > 104 && a[2] < 110 && a[3] < 2) /* VIS-07: these studies set their own; it stood where a cue swings */ || plantPlus(...a) || (!!CHOICE.hall && hallPlant(a[0], a[1], a[2], a[3]))) : null; STUDY.hearth = lr === 'D' ? quiet(hearthPlace) : lr === 'E' ? quiet(hearthHeerd) : lr === 'E+' ? quiet(hearthPlus) : null;
   STUDY.living = lr === 'A' ? null : lr === 'B' || lr === 'C' ? quiet(dressLiving({ level: lr })) : lr === 'D' ? quiet(dressPlace) : lr === 'E' ? quiet(dressHeerd) : lr === 'E+' ? quiet(dressPlus) : blockout(lr);
   const { material: m, armchair: ac, bookcase: bc, newel: nw } = CHOICE;
   if (m === 'A') STUDY.part = null;

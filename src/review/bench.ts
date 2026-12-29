@@ -27,12 +27,13 @@ import { probeOf, roomsOf } from '../studio/roomPilot';
 import { studyMaterials } from '../studio/variants';
 import { picture } from '../studio/place';
 import type { HallPick } from '../studio/hall';
+import type { SalonId } from '../studio/salon';
 import { loadSeasons } from '../studio/hallRoom';
 import { loadBirches } from '../studio/back';
 
 export type Cfg = { name: string; field: boolean; relief: boolean; sheen: boolean; joinery: boolean; lean: boolean; study?: Study; /** VIS-05F: the measures of world/tight.ts */ tight?: boolean; /** VIS-05G: opaque parts from near to far (core/nearFirst.ts); goes along with `tight` unless said */ near?: boolean };
 /** VIS-02 directions on top of the pilot; what is left out stays as in production. */
-export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number; /** VIS-05B…E: the definitive hall */ hall: HallPick | null }>;
+export type Study = Partial<{ material: Dir; armchair: Dir; bookcase: Dir; newel: Dir; living: Room; lamps: boolean; q: number; /** VIS-04A, only with living 'E+' */ assets: readonly Family[] | null; /** VIS-04B, with assets */ curtain: Curtain | null; ceiling: boolean; sheet: number; /** VIS-05B…E: the definitive hall */ hall: HallPick | null; /** VIS-07: a direction for the billiard room */ salon: SalonId | null }>;
 const HOUSE: Study = { material: 'C', armchair: 'C', bookcase: 'B', newel: 'C', living: 'E+', assets: FAMILIES, curtain: 'B', q: 0.4 };
 const PILOT = { field: true, relief: true, sheen: true, joinery: true, lean: true };
 export const CONFIGS = {
@@ -77,6 +78,10 @@ export const CONFIGS = {
   V6M: { ...PILOT, tight: true, name: 'Achterhal en overloop, voorkeur', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'M' } } },
   // VIS-06B…D: the definitive back hall and landing
   V6D: { ...PILOT, tight: true, name: 'Achterhal en overloop, definitief', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' } } },
+  // VIS-07: three directions for the billiard room on the house of V6D. Studies: no light of their own yet
+  S7A: { ...PILOT, tight: true, name: 'Biljartkamer A: tuinkamer', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'A' } },
+  S7B: { ...PILOT, tight: true, name: 'Biljartkamer B: klassiek', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'B' } },
+  S7C: { ...PILOT, tight: true, name: 'Biljartkamer C: tuinsalon met biljart', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'C' } },
   HK: { ...PILOT, tight: true, name: 'Verfijnde hal, woonkamer als in het spel', study: { hall: { floor: 'C', mat: 2, fine: REFINED }, q: 0.4 } }, // what the hall costs by itself
   HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // studies for the start of the stair, each with only that change
@@ -152,7 +157,7 @@ export function select(c: Cfg) {
   CURRENT.cfg = c;
   VE.field = c.field; VE.relief = c.relief; VE.sheen = c.sheen; VE.joinery = c.joinery;
   LEAN.pos = LEAN.foyer = LEAN.relief = c.lean;
-  Object.assign(CHOICE, { hall: null, material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', assets: null, curtain: null, ceiling: false, sheet: 0, lamps: false, q: 1, low: quality.low }, c.study); FABRIC.size = c.study?.sheet ?? (c.study?.ceiling ? 1024 : 0);
+  Object.assign(CHOICE, { salon: null, hall: null, material: 'A', armchair: 'A', bookcase: 'A', newel: 'A', living: 'A', assets: null, curtain: null, ceiling: false, sheet: 0, lamps: false, q: 1, low: quality.low }, c.study); FABRIC.size = c.study?.sheet ?? (c.study?.ceiling ? 1024 : 0);
   if (late(c)) showProbe(null);
   roomsLater(late(c) ? roomsOf(setOf(c)).map((r) => (r.info.chunk === 'mLiv' && CHOICE.living !== 'A' ? { ...r, also: () => reflect(probeOf(setOf(c))!, /^[DE]/.test(CHOICE.living), CHOICE.living[0] === 'E') } : r)) : []);
   applyChoice();

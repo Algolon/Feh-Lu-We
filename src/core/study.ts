@@ -12,7 +12,7 @@ export interface BackStudy {
   /** Opening between landing and rear nook, and where the painting beside it hangs. */ nook: { at: number; w: number; h: number }; art: number;
   /** Opening to the billiard room; the door in it keeps its id, place and width. */ billiard: { at: number; w: number; h: number; leaf?: (b: Batcher) => void; /** the garden is drawn behind the closed glass too */ clear?: boolean };
   /** Bench, wall lamp, rug and the landing's lamp are placed by `room`; gets the landing's lamp back, same switch and name. */
-  room: (w: World, g: GameApi, c: Ctx) => void; landing: (w: World, g: GameApi, c: Ctx) => { x: number; z: number };
+  room: (w: World, g: GameApi, c: Ctx) => void; landing: (w: World, g: GameApi, c: Ctx) => { x: number; z: number; /** a lamp less bright than the game's */ dim?: number };
   /** VIS-06B/C: the chair by the window behind the landing, in place of the game's. */ rear?: (w: World, g: GameApi, c: Ctx) => void;
   /** Colour of the casings of both openings, and of the two pale doors. */ frame?: string; doors?: { wc: string; bath: string; leaf?: (b: Batcher, color: string) => void }; /** its own floor and its own light field */ tiled?: boolean; /** boards of the landing */ boards?: string;
 }
@@ -27,7 +27,13 @@ export interface HallStudy {
   /** Commode and other pieces that stay: their wood. */ wood: string;
   /** VIS-06A, studies only: back hall and landing in one of three directions. null = both rooms as they are. */ back?: BackStudy | null;
 }
+/** VIS-07, studies only: what stands in the billiard room and on the gallery over the front door. Panel, sketches, doors and the lamp's name and switch stay the game's. */
+export interface BilliardStudy {
+  room: (w: World, g: GameApi, c: Ctx) => void; /** in place of the standing lamp; same switch */ lamp: (w: World, c: Ctx) => LampModel; /** it hangs over the table: no pool of light on the floor, and less of it */ over: boolean;
+  /** in place of the table upstairs */ gallery: (c: Ctx) => void;
+}
 export const STUDY: {
+  /** VIS-07 */ billiard: BilliardStudy | null;
   /** Every part of every asset passes here on its way into a merged batch. */
   part: ((mat: THREE.Material, geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation, chunk?: string) => Part | null) | null;
   /** Return true when the study built the piece itself. */
@@ -48,7 +54,7 @@ export const STUDY: {
   artOwn: boolean;
   /** VIS-05B: the definitive hall (world/hallPlan.ts). When filled, the house is built with it from the start: the old stair, passage, floor and railings are never made. */
   hall: HallStudy | null;
-} = { hall: null, plant: null, artOwn: false, day: false, part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
+} = { billiard: null, hall: null, plant: null, artOwn: false, day: false, part: null, armchair: null, bookcase: null, newel: null, living: null, livingOwn: false, hearth: null };
 
 /**
  * VIS-02J: rooms whose merged shapes come from a file when somebody is on the way there (world/roomFiles.ts). Empty in the

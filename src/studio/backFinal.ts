@@ -178,7 +178,7 @@ export function backFinal(): BackStudy {
   return {
     nook: NOOK, art: 89.55, billiard: { ...GLASS, leaf, clear: true }, tiled: true, boards: '#a98a66', frame: BACK.white, doors: { wc: BACK.white, bath: BACK.white, leaf: quietDoor },
     room(w, _g, c) { restart(); tiles(c); ceilingDown(c); panel(c, DADO, GF, BACK.dado); for (const r of WALLS) along(r, U - 0.066, (l) => cove(l, BACK.white), c); sheet(c, W0, E0, GF, U, [[86.03, 86.97, 2.22], [88.5, 91.5, GLASS.h]]); screen(c, w); libraryDoor(c); readyWall(c); birches(c, 87.72, GF + 1.86, 1.3); lampOn(c, w, 'e', W0, 99.72, 2.1, 2.6, 5.5); lampOn(c, w, 'w', E0, 100.1, 2.1, 2.8, 6); },
-    landing(_w, _g, c) { ceilingUp(c); panel(c, UP, UF, BACK.linen); nookCase(c); sheet(c, W0, E1, UF, UCEIL, [[87.03, 87.97, 2.22], [NOOK.at - NOOK.w / 2, NOOK.at + NOOK.w / 2, NOOK.h]]); rug(c, 92.95, 100.3, 1.2, 6.2, BACK.heather, BACK.oat); shelves(c, 89.55); middle(c); return { x: 88.42, z: 103.9 }; },
+    landing(_w, _g, c) { ceilingUp(c); panel(c, UP, UF, BACK.linen); nookCase(c); sheet(c, W0, E1, UF, UCEIL, [[87.03, 87.97, 2.22], [NOOK.at - NOOK.w / 2, NOOK.at + NOOK.w / 2, NOOK.h]]); rug(c, 92.95, 100.3, 1.2, 6.2, BACK.heather, BACK.oat); shelves(c, 89.55); middle(c); return { x: 88.42, z: 103.9, /* so close to the corner 4 burnt a white spot in both walls */ dim: 1.7 }; },
     rear(w, _g, c) { readingPlace(c, w); },
   };
 }

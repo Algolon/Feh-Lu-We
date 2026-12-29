@@ -108,7 +108,7 @@ function mount() {
     l.append(i, document.createTextNode(t)); parts.append(l);
   }
   const study = el('div', 'rv-row');
-  for (const id of ['A', 'V6D', 'V6M', 'V6A', 'V6B', 'V6C', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HV', 'HK', 'HS2', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
+  for (const id of ['A', 'V6D', 'S7A', 'S7B', 'S7C', 'V6M', 'V6A', 'V6B', 'V6C', 'LP', 'LD', 'LE', 'LEP', 'LEA', 'LGA', 'LGB', 'LGC', 'HD', 'HV', 'HK', 'HS2', 'HFA', 'HFB', 'HM1', 'HM3', 'LC', 'LB', 'MB', 'MC', 'GB', 'GC', 'N'] as const) study.append((kinds[id] = btn(CONFIGS[id].name, () => void change({ ...CONFIGS[id] }))));
   { const l = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = LATE.on; i.id = 'rv-later'; i.onchange = () => { LATE.on = memo.later = i.checked; void change({ ...current }); }; l.append(i, document.createTextNode('Kamers later laden (B, B+, D, E, E+ en E+ Assets)')); parts.append(l); }
   const spots = el('div', 'rv-row');
   for (const p of [...SPOTS, ...ROOM_SPOTS, ...BACK_SPOTS]) spots.append(btn(p.name, () => { goTo(game, p); log.reset(); }));
@@ -128,6 +128,7 @@ function mount() {
   const reload = (f: () => void) => () => { f(); memo.pose = game.player.pose(); remember(); location.reload(); };
   const sharp = el('div', 'rv-row'); sharp.append(btn(memo.aa ?? memo.quality === 'high' ? 'Randen verzachten: aan' : 'Randen verzachten: uit', reload(() => { memo.aa = !(memo.aa ?? memo.quality === 'high'); })));
   for (const d of [1, 1.25, 1.5, 2]) { const b = btn(`Scherpte ${d.toLocaleString('nl')}`, () => { memo.dpr = d; remember(); game.resize(); for (const x of sharp.querySelectorAll('[data-d]')) x.setAttribute('aria-pressed', String(x === b)); log.reset(); paint(); }); b.dataset.d = String(d); b.setAttribute('aria-pressed', String(game.renderer.getPixelRatio() === d)); sharp.append(b); }
+  { const b = btn('Scherpte 2 met zachte randen', reload(() => { memo.dpr = 2; memo.aa = true; })); b.id = 'rv-dpr2'; b.setAttribute('aria-pressed', String(memo.dpr === 2 && !!game.renderer.getContext().getContextAttributes()?.antialias)); sharp.prepend(b); } // VIS-07: both at once, one reload
   const q = btn(memo.quality === 'low' ? 'Naar hoge kwaliteit' : 'Naar lage kwaliteit', () => { memo.quality = memo.quality === 'low' ? 'high' : 'low'; memo.pose = game.player.pose(); remember(); location.reload(); });
   const tests = el('div', 'rv-row');
   tests.append(btn('Oude telefoonmeting VIS-05F (12 minuten; telt alleen gevraagde beelden)', () => startPhone()), btn('Meting: oud en nieuw', () => void run('quick')), btn('Meting: per onderdeel', () => void run('parts')), btn('Meting: materiaal en vorm', () => void run('study')), btn('Meting: woonkamer A, D, E+, E+ Assets en gordijn Veluws', () => void run('room')), btn('Meting: hal definitief en verfijnd', () => void run('hall')), btn('Meting: beeldkwaliteit (jouw keuze)', () => void startSweep()), btn('Meting: kamers later laden (D)', () => void runLater()), btn('Meting: hapering bij binnenkomst (E+)', () => void runLater('eerste')), btn('Meting: achter muren weglaten (jouw keuze)', () => void runWalls()), btn('Duurtest: 10 minuten (jouw keuze)', () => void runLong()));

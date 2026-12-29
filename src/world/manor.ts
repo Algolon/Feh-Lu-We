@@ -1030,6 +1030,7 @@ function drawLibraryPlan(x: CanvasRenderingContext2D, W: number, H: number) {
 // batch so they are visible from the foyer, the hall and while walking upstairs.
 // Do not render these in mBil, whose visibility is scoped to the old room.
 function billiardGalleryTable(c: Ctx) {
+  if (STUDY.billiard) { STUDY.billiard.gallery(c); return; } // VIS-07, review build only
   const { tableX: x, tableZ: z, width: w, length: L } = BILLIARD_GALLERY_R02;
   billiardTable(c, x, z, UF, 0, w, L);
   // Physical table top is y0 + ~0.9. Retain old collision dimensions but put
@@ -1056,8 +1057,10 @@ function billiard(w: World, g: GameApi, c: Ctx) {
   // upstairs (mHall), not inside this independently culled mBil room.
   // Keep the rack/puzzle clues/lighting here until a separate owner-approved
   // billiard-setup move; IDs, hints, panel state and saves stay unchanged.
+  if (STUDY.billiard) STUDY.billiard.room(w, g, c); else { // VIS-07, review build only
   cueRack(c, 93.6, 104.08, GF, 0);
   armchair(c, 86.0, 108.6, GF, Math.PI * 0.64, '#7a3a3a');
+  }
   const pnl = compound((b) => {
     box(b, k.M.wood, '#4a2f1a', 0, 0, 0, 0.6, 0.6, 0.05);
     for (let r = 0; r < 3; r++) for (let cc = 0; cc < 3; cc++) box(b, k.M.paint, '#3a2a1a', -0.18 + cc * 0.18, 0.12 + r * 0.18, 0.03, 0.12, 0.12, 0.02);
@@ -1088,8 +1091,8 @@ function billiard(w: World, g: GameApi, c: Ctx) {
   place(ex, 94.88, 1.4, 105.6, -Math.PI / 2);
   w.scene.add(ex);
   makeInspect(w, g, { id: 'inspect.billiardExamples', obj: ex, clue: 'c.billiardExamples', hit: [1.1, 0.5, 0.3], hitOffset: [0, 0.2, 0] });
-  const bl = floorLamp(w, 88.6, GF, 108.9); // v0.2: moved out of the new guest WC (same lamp id)
-  makeLamp(w, g, { id: 'lamp.billiard', ...bl, name: 'staande lamp', defaultOn: false, hit: [0.5, 1.9, 0.5], intensity: 5, distance: 8, patch: { y: GF + 0.03, r: 1.5 } });
+  const bl = STUDY.billiard ? STUDY.billiard.lamp(w, c) : floorLamp(w, 88.6, GF, 108.9); // v0.2: moved out of the new guest WC (same lamp id)
+  makeLamp(w, g, { id: 'lamp.billiard', ...bl, name: 'staande lamp', defaultOn: false, hit: [0.5, 1.9, 0.5], intensity: STUDY.billiard?.over ? 3.2 : 5, distance: 8, ...(STUDY.billiard?.over ? {} : { patch: { y: GF + 0.03, r: 1.5 } }) });
 }
 
 // ---------------------------------------------------------------- kitchen
@@ -1345,7 +1348,7 @@ function upperRooms(w: World, g: GameApi, c: Ctx) {
   plant(c, 85.6, 103.3, UF, 1.0);
   flwPainting(c, 'FLW-D2-028', BK?.art ?? 90, UF + 1.65, 103.92, Math.PI); // DEV-04D D1-R: the upstairs anchor on the hall axis, 1.6 m; top on the door-head line
   const ls = wallSconce(w, lamp?.x ?? 93.7, UF + 1.9, lamp?.z ?? 103.9, Math.PI); // DEV-04A: it hung in the rear-nook arch (x 91.4–92.6)
-  makeLamp(w, g, { id: 'lamp.landing', ...ls, name: 'wandlamp', defaultOn: true, intensity: 4, distance: 7, hit: [0.4, 0.5, 0.4], patch: { y: UF + 0.03, r: 1.3 } });
+  makeLamp(w, g, { id: 'lamp.landing', ...ls, name: 'wandlamp', defaultOn: true, intensity: lamp?.dim ?? 4, ...(lamp?.dim ? { onColor: '#d9a862' } : {}), distance: 7, hit: [0.4, 0.5, 0.4], patch: { y: UF + 0.03, r: 1.3 } });
   // DEV-04D D1-R: the walkway's procedural placeholder (atlas #5, z 93) is retired; the bay right of the Sterrenkamer door
   // stays empty until a later deliberate choice (owner decision D-1)
   // DEV-04B: the gallery bench is the joinery bench; the gallery walkway carries no rug (it only filled floor)
