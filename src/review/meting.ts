@@ -42,6 +42,7 @@ async function open(p: Plan) {
   if (game && surface !== p.aa) { memo!.door = true; write(memo); location.reload(); await new Promise(() => {}); }
   if (!game) {
     boot.step('Bestanden ophalen', 25); await nap(30); quality.low = true; await boot.guard(prepare(CONFIGS.V6D)); // all of them now: nothing is fetched during a round
+    { const gone = Object.entries(boot.state.files).filter(([, f]) => /fout|mislukt/.test(f.stand)).map(([k]) => k); if (gone.length) throw new Error(`${gone.join(', ')} ontbreekt of kwam niet over`); } // a file that a room can do without fails quietly there; a measurement can't
     boot.step('Tekenvlak maken', 20); await nap(30);
     storage.set(SETTINGS_KEY, JSON.stringify({ quality: 'low', muted: true })); storage.remove(SAVE_KEY);
     const canvas = document.getElementById('game') as HTMLCanvasElement, gl = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: p.aa, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
