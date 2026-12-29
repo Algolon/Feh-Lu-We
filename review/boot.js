@@ -19,7 +19,8 @@
   }, true);
   W.addEventListener('unhandledrejection', function (e) { err('belofte', e.reason); });
   D.addEventListener('webglcontextlost', function () { err('grafische kaart', new Error('tekenvlak verloren')); S.lost = true; if (S.state === 'laden') halt(new Error('de grafische kaart heeft het tekenvlak losgelaten (vaak te weinig geheugen)')); }, true);
-  D.addEventListener('visibilitychange', function () { S.seen = now(); if (D.hidden) S.away = (S.away || 0) + 1; });
+  // Time with the screen away is not time of the step: a phone in the pocket stops the page, and its first beat afterwards came as if it had been busy all along (PERF-02).
+  var hid = 0; D.addEventListener('visibilitychange', function () { var t = now(); S.seen = t; if (D.hidden) { S.away = (S.away || 0) + 1; hid = t || 1; } else if (hid) { var d = t - hid; hid = 0; beat = t; S.awayS = (S.awayS || 0) + d / 1000; if (S.cur && S.cur.t) S.cur.t += d; } });
 
   // ---- every file: counted, and never waited for without end
   var real = W.fetch && W.fetch.bind(W);
@@ -73,7 +74,7 @@
   function guard(work) { return new Promise(function (ok, no) { S.stop.push(no); var out = function () { S.stop = S.stop.filter(function (f) { return f !== no; }); }; Promise.resolve(work).then(function (v) { out(); ok(v); }, function (e) { out(); no(e); }); }); }
   // the beat: how long nothing could happen at all (the page was busy), and whether the step is still getting somewhere
   var beat = now(); setInterval(function () {
-    var t = now(), gap = t - beat; beat = t; if (D.hidden) { S.seen = t; if (S.cur && S.cur.t) S.cur.t += gap; return; } if (gap > 1500 && S.blocks.length < 40) S.blocks.push({ s: sec(gap), bij: S.cur ? S.cur.naam : '' });
+    var t = now(), gap = t - beat; beat = t; if (D.hidden) { S.seen = t; return; } if (gap > 1500 && S.blocks.length < 40) S.blocks.push({ s: sec(gap), bij: S.cur ? S.cur.naam : '' });
     if (gap > 1500) S.seen = t; // it was working, only not listening
     if (S.state !== 'laden') return; var still = t - S.seen, c = S.cur; if (c && still > c.max && !S.slow) { S.slow = true; err('traag', new Error('al ' + sec(t - c.t) + ' s bij deze stap')); keep('diagnose', report()); } if (c && still > 3 * c.max) halt(new Error('deze stap kwam niet verder: ' + c.naam.toLowerCase())); paint();
   }, 250);
@@ -81,7 +82,7 @@
   // ---- what you can pass on
   function report() {
     var gl = {}, m = performance.memory; try { var cv = D.getElementById('game'), g = cv && cv.getContext('webgl2'); if (g) { var x = g.getExtension('WEBGL_debug_renderer_info'); gl = { kaart: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?', kwijt: g.isContextLost(), textuur: g.getParameter(g.MAX_TEXTURE_SIZE) }; } } catch (e) { gl = { fout: text(e) }; }
-    var c = S.cur; return { soort: 'diagnose', datum: new Date().toISOString(), stand: S.state, reden: S.why, seconden: sec(now() - t0), nu: c ? { stap: c.naam, seconden: c.s !== undefined ? c.s : sec(now() - c.t) } : null, plek: location.protocol === 'file:' || location.protocol === 'content:' ? 'los bestand' : /claudeusercontent|claude\.ai/.test(location.hostname) ? 'Claude' : location.protocol, kader: W.top !== W, toestel: { browser: navigator.userAgent, scherm: [innerWidth, innerHeight, devicePixelRatio], draaiing: screen.orientation && screen.orientation.type, geheugenGB: navigator.deviceMemory, kernen: navigator.hardwareConcurrency, heapMB: m && Math.round(m.usedJSHeapSize / 1048576), heapMaxMB: m && Math.round(m.jsHeapSizeLimit / 1048576), verbinding: navigator.connection && navigator.connection.effectiveType, online: navigator.onLine }, gl: gl, info: S.info, stappen: S.steps.map(function (s) { return { naam: s.naam, op: s.op, s: s.s, goed: s.goed, reden: s.reden }; }), bestanden: S.files, fouten: S.errors, bezet: S.blocks, weg: S.away || 0 };
+    var c = S.cur; return { soort: 'diagnose', datum: new Date().toISOString(), stand: S.state, reden: S.why, seconden: sec(now() - t0), nu: c ? { stap: c.naam, seconden: c.s !== undefined ? c.s : sec(now() - c.t) } : null, plek: location.protocol === 'file:' || location.protocol === 'content:' ? 'los bestand' : /claudeusercontent|claude\.ai/.test(location.hostname) ? 'Claude' : location.protocol, kader: W.top !== W, toestel: { browser: navigator.userAgent, scherm: [innerWidth, innerHeight, devicePixelRatio], draaiing: screen.orientation && screen.orientation.type, geheugenGB: navigator.deviceMemory, kernen: navigator.hardwareConcurrency, heapMB: m && Math.round(m.usedJSHeapSize / 1048576), heapMaxMB: m && Math.round(m.jsHeapSizeLimit / 1048576), verbinding: navigator.connection && navigator.connection.effectiveType, online: navigator.onLine }, gl: gl, info: S.info, stappen: S.steps.map(function (s) { return { naam: s.naam, op: s.op, s: s.s, goed: s.goed, reden: s.reden }; }), bestanden: S.files, fouten: S.errors, bezet: S.blocks, weg: S.away || 0, wegS: Math.round(S.awayS || 0) };
   }
   function copy(o, b) {
     var s = typeof o === 'string' ? o : JSON.stringify(o), say = function (t) { if (b) { var w = b.dataset.t = b.dataset.t || b.textContent; b.textContent = t; setTimeout(function () { b.textContent = w; }, 3000); } }, hand = function () { var a = ui.x || (ui.x = el('textarea', '', b && b.closest('#boot') ? box : b ? b.parentElement : box)); a.value = s; a.readOnly = true; a.focus(); a.select(); try { if (D.execCommand('copy')) return say('Gekopieerd'); } catch (e) { /* by hand */ } say('Kopieer de tekst hieronder'); };

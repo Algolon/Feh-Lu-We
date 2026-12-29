@@ -167,21 +167,22 @@ export const prepare = async (c: Cfg) => { const s = c.study; if (s && Object.va
 let order: NearFirst | null = null;
 export const near = (g: Game, on: boolean) => (order ??= new NearFirst(g.renderer, () => priv(g).camera)).set(on);
 /** Rebuild the world with exactly these visual systems and wait until everything it streams in has arrived. */
-export async function apply(g: Game, c: Cfg) {
-  await prepare(c);
+export async function apply(g: Game, c: Cfg, part: (name: string) => void = () => {}) {
+  part('bestanden'); await prepare(c); part('wereld bouwen');
   // A material that outlives the world keeps its old programs; coming back to one, three.js leaves out the light field's data and the card then skips the whole part.
   if (g.world && VE.field !== c.field) { const seen = new Set<THREE.Material>(); g.world.scene.traverse((o) => { for (const m of [(o as THREE.Mesh).material ?? []].flat()) seen.add(m); }); for (const m of seen) m.dispose(); }
   select(c);
   pause(g);
   g.state.player.estate = priv(g).player.pose();
   near(g, !!(c.near ?? c.tight)); TIGHT.house = !!c.tight; OCCLUSION.house = SAVE.walls && !LATE.live; COMPACT.house = SAVE.memory && !LATE.live;
-  await g.loadScene('estate');
+  const make = g.renderer.compile.bind(g.renderer); g.renderer.compile = ((...a: Parameters<typeof make>) => { part('materialen vertalen'); return make(...a); }) as typeof make;
+  try { await g.loadScene('estate'); } finally { g.renderer.compile = make; } part('lichtveld');
   if (OCCLUSION.house && !late(c)) occlusion(g.world!, g.world!.scene.userData.openings); // with rooms from a file roomFiles.ts does this
   if (!late(c) && CHOICE.living !== 'A') firstDraws(g.world!, g, true); // with rooms from a file roomFiles.ts does this
   const t0 = performance.now();
   while (g.world!.scene.userData.lightField === 'loading' && performance.now() - t0 < 20000) await nap(50);
   if (c.field && g.world!.scene.userData.lightField !== 'ready') throw new Error('het lichtveld kon niet worden geladen');
-  await nap(800); // texture atlases
+  part('inspelen'); await nap(800); // texture atlases
   for (let i = 0; i < 40; i++) priv(g).tick(1 / 30); // light field fades in, doors and lamps settle
   const file = quality.low && !late(c) && !LATE.live && probeOf(setOf(c));
   // the file was made in Low; High keeps its own, live picture
