@@ -25,8 +25,8 @@ export function makeCtx(col: CollisionWorld, chunk: string, b = new Batcher()): 
   return { b, col, k: getKit(), chunk };
 }
 
-export interface Opening { at: number; w: number; h?: number }
-export interface Win { at: number; w?: number; h?: number; sill?: number; side?: 1 | -1 | 0; inside?: boolean; transparent?: boolean }
+export interface Opening { at: number; w: number; h?: number; /** cut, but framed by somebody else */ bare?: boolean }
+export interface Win { at: number; w?: number; h?: number; sill?: number; side?: 1 | -1 | 0; inside?: boolean; transparent?: boolean; /** cut, but framed by somebody else */ bare?: boolean }
 
 export interface WallOpts {
   mat?: THREE.Material;
@@ -147,7 +147,7 @@ export function wall(c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: number,
       }
     }
     // Normal doors keep their joinery. The old full-height south-wall opening does not.
-    if(o.frameOpenings!==false) frame(c, axis, f, s, e, y0, y0 + (op.h ?? 2.3), t, o.frameColor, o.frameStyle);
+    if(o.frameOpenings!==false&&!op.bare) frame(c, axis, f, s, e, y0, y0 + (op.h ?? 2.3), t, o.frameColor, o.frameStyle);
     cur = e;
   }
   piece(cur, hi, y0, y1);
@@ -191,6 +191,7 @@ export function wall(c: Ctx, axis: 'x' | 'z', f: number, a0: number, a1: number,
     const ext = o.exterior ?? 0;
     const wy = y0 + (wdef.sill ?? 0.9), ww = wdef.w ?? 1.1;
     registerOpening({ kind: 'window', axis, f, t, a0: wdef.at - ww / 2, a1: wdef.at + ww / 2, y0: wy, y1: wy + (wdef.h ?? 1.5) });
+    if (wdef.bare) continue;
     const sides: (1 | -1)[] = wdef.side ? [wdef.side] : ext ? [ext as 1 | -1, (-ext) as 1 | -1] : [1, -1];
     for (const s of sides) {
       const outside = ext !== 0 && s === ext;

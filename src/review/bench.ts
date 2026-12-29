@@ -79,9 +79,12 @@ export const CONFIGS = {
   // VIS-06B…D: the definitive back hall and landing
   V6D: { ...PILOT, tight: true, name: 'Achterhal en overloop, definitief', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' } } },
   // VIS-07: three directions for the billiard room on the house of V6D. Studies: no light of their own yet
-  S7A: { ...PILOT, tight: true, name: 'Biljartkamer A: tuinkamer', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'A' } },
-  S7B: { ...PILOT, tight: true, name: 'Biljartkamer B: klassiek', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'B' } },
-  S7C: { ...PILOT, tight: true, name: 'Biljartkamer C: tuinsalon met biljart', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'C' } },
+  S7A: { ...PILOT, tight: true, name: 'Tuinkamer A: bestaande gevel', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'A' } },
+  S7B: { ...PILOT, tight: true, name: 'Tuinkamer B: met biljart, klassiek', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'B' } },
+  S7C: { ...PILOT, tight: true, name: 'Tuinkamer C: tuinsalon met biljart', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'C' } },
+  // VIS-07B: the garden room with another garden front, the table upstairs turned right and with everything that belongs to it
+  S7P: { ...PILOT, tight: true, name: 'Tuinkamer A+: klassiek', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'P' } },
+  S7Q: { ...PILOT, tight: true, name: 'Tuinkamer A++: lichte tuinsalon', study: { ...HOUSE, hall: { floor: 'C', mat: 2, fine: REFINED, back: 'D' }, salon: 'Q' } },
   HK: { ...PILOT, tight: true, name: 'Verfijnde hal, woonkamer als in het spel', study: { hall: { floor: 'C', mat: 2, fine: REFINED }, q: 0.4 } }, // what the hall costs by itself
   HDT: { ...PILOT, tight: true, name: 'Definitieve hal, alleen techniek', study: { ...HOUSE, hall: { floor: 'C', mat: 2 } } },
   // studies for the start of the stair, each with only that change

@@ -8,6 +8,7 @@ import { exteriorMats, dressedLatheUV } from './exteriorStudy';
 import { surface } from './surfaces';
 import { mulberry32 } from '../core/rng';
 import type { WallFace } from '../interactions/world';
+import { STUDY } from '../core/study';
 
 export const EXTERIOR_GREENERY = typeof location === 'undefined' || new URLSearchParams(location.search).get('greenery') !== 'base';
 export type GreenFace = 'W' | 'N';
@@ -28,9 +29,11 @@ const WINDOWS = {
 /** Full leaf/branch envelope keeps clear of reveals, not merely the glass centre. */
 export function greenClear(face: GreenFace, at: number, y: number, radius: number) {
   if (y + radius > 5.88 || at - radius < (face === 'W' ? 81 : 72.65) || at + radius > (face === 'W' ? 109.35 : 107.35)) return false;
+  const F = face === 'N' ? STUDY.billiard?.facade : null; // VIS-07B, review build only
+  if (F) for (const q of [F.door, ...F.windows]) if (Math.abs(at-q.at) < q.w/2+.36+radius && y-radius < 3.3) return false;
   for (const row of WINDOWS[face]) for (const a of row.ats)
     if (Math.abs(at-a) < .94+radius && y+radius > row.lo-.28 && y-radius < row.hi+.4) return false;
-  if (face === 'N' && [91.5,101].some(a=>Math.abs(at-a)<.95+radius) && y-radius<2.85) return false;
+  if (face === 'N' && (F ? [101] : [91.5,101]).some(a=>Math.abs(at-a)<.95+radius) && y-radius<2.85) return false;
   return true;
 }
 export function climberPlan(): Climber[] {

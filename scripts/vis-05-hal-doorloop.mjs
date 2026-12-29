@@ -7,6 +7,8 @@ const cut = (a, b, from = 0) => { const i = src.indexOf(a, from), j = src.indexO
 const swap = (t, a, b) => { if (t.split(a).length !== 2) throw new Error(`e2e.mjs changed: ${a}`); return t.replace(a, b); };
 const UP = '[90, 86], [91.6, 88.8], [93.2, 90.1], [94, 91.4], [94.0, 96.3]', DOWN = '[94.0, 96.3], [94, 91.4], [93.2, 90.1], [91.6, 88.8], [90, 86]';
 let steps = cut('    // --- arrival', "    const st = await E(page"); if (/^[HV]/.test(cfg)) { steps = swap(steps, '[90, 92], [94.0, 85.6], [94.0, 96.3]', UP); steps = swap(steps, '[94.0, 96.3], [94.0, 85.6]', DOWN); }
+// VIS-07B: the garden door on the axis of the house
+if (/^S7[PQ]/.test(cfg)) { steps = swap(steps, '[90, 121], [91.5, 111.0]', '[90, 121], [90, 111.0]'); steps = swap(steps, '[91.5, 108.6], [92.4, 106.5], [91.6, 104.6]', '[90, 108.6], [90, 106.5], [90.4, 104.8]'); }
 // (stepping back from the lock takes 0.4 s by the clock, and the steps run faster than the clock)
 steps = swap(steps, "await step('D: down the stair under", "await page.waitForTimeout(1500); await step('D: down the stair under");
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await b.newPage({ viewport: { width: 640, height: 360 } }), bad = [];

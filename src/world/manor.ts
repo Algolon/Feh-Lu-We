@@ -64,6 +64,7 @@ export { GF, CEIL, UF, UCEIL, TOP };
 /** Chunks: 'manor' (exterior shell + inner skins), 'mIn' (ground + upper interiors), 'mB' (basement). */
 export function buildManor(w: World, g: GameApi, c: Ctx, cIn: Ctx, cB: Ctx) {
   shell(w, c);
+  STUDY.billiard?.facade?.build(w, g, c, cIn); // VIS-07B, review build only
   if (EXTERIOR_STUDY && EXTERIOR_GREENERY) buildExteriorGreenery(w.scene,c);
   interiorStructure(w, g, cIn);
   groundRooms(w, g, cIn);
@@ -88,7 +89,9 @@ function shell(w: World, c: Ctx) {
   // WINDOW-R02: all normal main-manor windows use the same opt-in physical aperture,
   // exterior-set sash, inset pane and oak sill. Layout is authored once, including portals.
   // Special decorative windows in the porch, roof/attic and other buildings stay untouched.
-  for (const face of MANOR_WINDOW_WALLS.filter(face => !face.id.startsWith('wing-'))) {
+  const FS = STUDY.billiard?.facade ?? null; // VIS-07B, review build only: another garden front for one room
+  for (const was of MANOR_WINDOW_WALLS.filter(face => !face.id.startsWith('wing-'))) {
+    const face = FS && was.id === 'north-g' ? { ...was, openings: was.openings.map(o => (o.at === 91.5 ? { ...FS.door, bare: true } : o)), windows: was.windows.flatMap(v => (v.at === 88 ? FS.windows.map(q => ({ ...q, bare: true })) : [v])) } : was;
     const facade = EXTERIOR_STUDY ? { mat: exteriorMats().wall, color: '#ffffff' } : stone;
     wall(c, face.axis, face.f, face.a0, face.a1, face.y0, face.y1, {
       ...facade, t: 0.4, exterior: face.exterior, frameColor: face.axis==='x'&&face.f===80.2?'#252725':undefined, frameStyle: face.axis==='x'&&face.f===80.2?'slim-metal':undefined, skin, uv: 2.4, winStyle: 'manor',
@@ -97,7 +100,7 @@ function shell(w: World, c: Ctx) {
       frameOpenings: !face.id.startsWith('south-'),
     });
   }
-  for (const site of MANOR_WINDOWS) buildManorWindow(w, c, site);
+  for (const site of MANOR_WINDOWS) if (!FS || site.id !== 'north-g-3') buildManorWindow(w, c, site);
   // DEV-03 facade grammar: a proud sandstone plinth with a weathered top, rusticated quoins at the corners, a string
   // course at the first floor and a moulded cornice under the eaves on all four sides (one family with the wing).
   const sand = '#cdbb98', dressed = TRIM.dressed;
@@ -136,14 +139,14 @@ function shell(w: World, c: Ctx) {
   // runs end 2 cm behind each door reveal, so a run's end face never shares the door lining's plane (z-fighting)
   const span = (at: number, wd: number): [number, number] => [at - wd / 2 - 0.02, at + wd / 2 + 0.02];
   const mainRuns = (p: number): Runs => ({
-    S: gaps(72 - p, 108 + p, [span(90, 1.7)]), N: gaps(72 - p, 108 + p, [span(91.5, 1.2), span(101, 1.0)]),
+    S: gaps(72 - p, 108 + p, [span(90, 1.7)]), N: gaps(72 - p, 108 + p, [...(FS ? [span(FS.door.at, FS.door.w), ...(FS.low ? FS.windows.map(q => span(q.at, q.w)) : [])] : [span(91.5, 1.2)]), span(101, 1.0)]),
     E: [[80, 92.0]], // the service wing covers Z 92–110 of the east face: no plinth inside its rooms
   });
   const wingRuns = (p: number): Runs => ({ S: gaps(108, 116 + p, [span(112, 1.1)]), N: [[108, 116 + p]], W: [], E: gaps(92.2, 109.8, [span(102.5, 1.3)]) });
   ring(-0.1, 0.62, 0.1, sand, 72, 108, 80, 110, k.M.stone, mainRuns(0.1)); // plinth
   ring(0.62, 0.7, 0.06, '#d9c9a6', 72, 108, 80, 110, k.M.paint, mainRuns(0.06)); // weathered plinth top
   // stone thresholds through the wall depth of the ground-floor exterior doors (flush walking line, no knee-high sill)
-  for (const [x0, x1, z0, z1] of [[89.15, 90.85, ENTRANCE_R02.faceZ - 0.02, ENTRANCE_R02.frontWallBackZ], [90.9, 92.1, 109.58, 110.1], [100.5, 101.5, 109.58, 110.1], [107.58, 108.42, 102, 103]] as const) threshold(c, x0, x1, z0, z1, GF, EXTERIOR_STUDY ? '#d6d1bd' : '#d6c8a8', EXTERIOR_STUDY ? exteriorMats().dressed : k.M.stone);
+  for (const [x0, x1, z0, z1] of [[89.15, 90.85, ENTRANCE_R02.faceZ - 0.02, ENTRANCE_R02.frontWallBackZ], FS ? [FS.door.at - FS.door.w / 2, FS.door.at + FS.door.w / 2, 109.58, 110.1] : [90.9, 92.1, 109.58, 110.1], [100.5, 101.5, 109.58, 110.1], [107.58, 108.42, 102, 103]] as const) threshold(c, x0, x1, z0, z1, GF, EXTERIOR_STUDY ? '#d6d1bd' : '#d6c8a8', EXTERIOR_STUDY ? exteriorMats().dressed : k.M.stone);
   ring(UF - 0.12, UF + 0.08, 0.07, dressed, 72, 108, 80, 110, k.M.paint); // string course
   ring(TOP - 0.42, TOP - 0.26, 0.06, dressed, 72, 108, 80, 110, k.M.paint); // cornice: frieze band
   ring(TOP - 0.26, TOP - 0.12, 0.13, '#e9dcc0', 72, 108, 80, 110, k.M.paint); // corona
@@ -502,7 +505,7 @@ function interiorStructure(w: World, g: GameApi, c: Ctx) {
   makeDoor(w, g, { id: 'door.workshop', x: 111.5, z: 101, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: -1, style: 'plank', color: '#7a5a3a' });
   makeDoor(w, g, { id: 'door.pantry', x: 111.5, z: 104, dir: 'x+', width: 1.0, height: 2.25, y0: GF, swing: 1, style: 'plank', color: '#7a5a3a' });
   makeDoor(w, g, { id: 'door.workshopOut', x: 111.45, z: 92.2, dir: 'x+', width: 1.1, height: 2.25, y0: GF, swing: -1, style: 'plank', color: '#6b4a2a' });
-  makeDoor(w, g, { id: 'door.billiardOut', x: 90.9, z: 109.8, dir: 'x+', width: 1.2, height: 2.4, y0: GF, swing: -1, style: 'glass' });
+  if (!STUDY.billiard?.facade) makeDoor(w, g, { id: 'door.billiardOut', x: 90.9, z: 109.8, dir: 'x+', width: 1.2, height: 2.4, y0: GF, swing: -1, style: 'glass' });
   makeDoor(w, g, { id: 'door.kitchenBack', x: 100.5, z: 109.8, dir: 'x+', width: 1.0, height: 2.3, y0: GF, swing: -1, style: 'glass' });
   makeDoor(w, g, { id: 'door.reis', x: 85, z: 81.72, dir: 'z+', width: 0.95, height: 2.2, y0: UF, swing: -1 });
   makeDoor(w, g, { id: 'door.sterren', x: 85, z: 89.72, dir: 'z+', width: 0.95, height: 2.2, y0: UF, swing: -1 });
@@ -1065,7 +1068,8 @@ function billiard(w: World, g: GameApi, c: Ctx) {
     box(b, k.M.wood, '#4a2f1a', 0, 0, 0, 0.6, 0.6, 0.05);
     for (let r = 0; r < 3; r++) for (let cc = 0; cc < 3; cc++) box(b, k.M.paint, '#3a2a1a', -0.18 + cc * 0.18, 0.12 + r * 0.18, 0.03, 0.12, 0.12, 0.02);
   });
-  place(pnl, 94.88, 1.2, 107.4, -Math.PI / 2);
+  const UP = STUDY.billiard?.upstairs; // VIS-07B, review build only: with the table
+  if (UP) place(pnl, ...UP.panel); else place(pnl, 94.88, 1.2, 107.4, -Math.PI / 2);
   w.scene.add(pnl);
   const pnlLit = new THREE.Group();
   pnl.add(pnlLit);
@@ -1088,11 +1092,12 @@ function billiard(w: World, g: GameApi, c: Ctx) {
     box(b, k.M.paint, '#2f6b3f', -0.3, 0.06, 0.025, 0.36, 0.3, 0.01);
     box(b, k.M.paint, '#2f6b3f', 0.3, 0.06, 0.025, 0.36, 0.3, 0.01);
   });
-  place(ex, 94.88, 1.4, 105.6, -Math.PI / 2);
+  if (UP) place(ex, ...UP.sketches); else place(ex, 94.88, 1.4, 105.6, -Math.PI / 2);
   w.scene.add(ex);
   makeInspect(w, g, { id: 'inspect.billiardExamples', obj: ex, clue: 'c.billiardExamples', hit: [1.1, 0.5, 0.3], hitOffset: [0, 0.2, 0] });
   const bl = STUDY.billiard ? STUDY.billiard.lamp(w, c) : floorLamp(w, 88.6, GF, 108.9); // v0.2: moved out of the new guest WC (same lamp id)
   makeLamp(w, g, { id: 'lamp.billiard', ...bl, name: 'staande lamp', defaultOn: false, hit: [0.5, 1.9, 0.5], intensity: STUDY.billiard?.over ? 3.2 : 5, distance: 8, ...(STUDY.billiard?.over ? {} : { patch: { y: GF + 0.03, r: 1.5 } }) });
+  UP?.build(w, g, c);
 }
 
 // ---------------------------------------------------------------- kitchen

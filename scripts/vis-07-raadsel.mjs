@@ -1,0 +1,24 @@
+// VIS-07B: the billiard puzzle solved from what a player sees. The picture is taken at the end of the table with the window straight ahead, the coloured balls are
+// found in the picture by their colour (of each colour the largest spot: wood and lamplight give small ones), read as three by three with the window side up, and typed into the panel. No position is taken from the code (review build; REVIEW_URL)
+//   node scripts/vis-07-raadsel.mjs S7A,S7P,S7Q [dir for the pictures]
+import { chromium } from 'playwright-core'; import { mkdirSync } from 'node:fs';
+const [cfgs = 'S7A,S7P,S7Q', out = ''] = process.argv.slice(2); if (out) mkdirSync(out, { recursive: true });
+const OLD = { x: 90.35, z: 80.55, w: 1.9, L: 3.5 }, NEW = { x: 90, z: 80.55, w: 1.72, L: 3.14 }, UP = 3.35, WANT = '0,5,8'; let bad = 0;
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.on('pageerror', (e) => { bad++; console.log('ERR', e.message.slice(0, 200)); });
+await p.goto(`${process.env.REVIEW_URL ?? 'http://localhost:4180/'}?q=low&aa=0&dpr=1`); await p.waitForFunction(() => window.__bench, null, { timeout: 60000 }); await p.evaluate(() => __game.start(false));
+for (const c of cfgs.split(',')) {
+  const T = /S7[PQ]/.test(c) ? NEW : OLD; await p.evaluate((c) => __bench.apply(__bench.CONFIGS[c]), c);
+  const seen = await p.evaluate(([T, UP]) => { const g = __game, G = g.renderer; g.running = false; __bench.goTo([T.x, T.z + T.L / 2 + 0.75, UP], [T.x, UP + 0.75, T.z - 0.2]); const P = g.player, o = P.applyCamera; P.applyCamera = function (k) { o.call(this, k); k.updateMatrixWorld(); }; P.applyCamera(g.camera);
+    G.setRenderTarget(null); G.render(g.world.scene, g.camera); const gl = G.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, d = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, d);
+    // where a point of the picture lies on the cloth: straight line from the eye to the height of the balls
+    const V = g.camera.position.constructor, eye = g.camera.position, at = (x, y) => { const v = new V((x / W) * 2 - 1, (y / H) * 2 - 1, 0.5).unproject(g.camera).sub(eye), t = (UP + 0.88 - eye.y) / v.y; return t > 0 ? [eye.x + v.x * t, -(eye.z + v.z * t)] : null; };
+    const spots = []; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = (y * W + x) * 4, [r, k, u] = [d[i], d[i + 1], d[i + 2]], col = r > 60 && r > 3.5 * k && r > 3.5 * u ? 'rood' : u > 35 && u > 1.5 * r && u > 1.35 * k ? 'blauw' : r > 110 && k > 80 && k < r * 0.95 && u < 0.33 * k ? 'geel' : ''; if (!col) continue; const q = at(x, y); if (!q || Math.abs(q[0] - T.x) > T.w / 2 - 0.25 || Math.abs(q[1] - T.z) > T.L / 2 - 0.25) continue; const s = spots.find((e) => e.col === col && Math.hypot(e.x / e.n - q[0], e.z / e.n - q[1]) < 0.16); if (s) { s.x += q[0]; s.z += q[1]; s.n++; } else spots.push({ col, x: q[0], z: q[1], n: 1 }); }
+    // up in the picture = towards the window (south); right in the picture = west
+    return ['rood', 'geel', 'blauw'].flatMap((k) => spots.filter((s) => s.col === k && s.n > 12).sort((a, b) => b.n - a.n).slice(0, 1)).map((s) => { const x = s.x / s.n, z = s.z / s.n, row = Math.min(2, Math.max(0, Math.floor((z - (T.z - T.L / 2 + 0.15)) / ((T.L - 0.3) / 3)))), k = Math.min(2, Math.max(0, Math.floor(((T.x + T.w / 2 - 0.15) - x) / ((T.w - 0.3) / 3)))); return { col: s.col, cell: row * 3 + k, n: s.n }; }); }, [T, UP]);
+  if (out) await p.screenshot({ path: `${out}/${c}-raadsel.png` });
+  const cells = [...new Set(seen.map((s) => s.cell))].sort((a, b) => a - b), right = cells.join() === WANT;
+  // through the panel itself, in the game's own window
+  const done = await p.evaluate(async (cells) => { const g = __game; g.state.flags.billiardSolved = false; g.changed(); const it = g.world.byId.get('billiard.panel'); it.run(); await new Promise((r) => setTimeout(r, 60)); for (const c of cells) document.querySelector(`#overlay .grid9 [data-c="${c}"]`).click(); document.querySelector('#overlay [data-try]').click(); await new Promise((r) => setTimeout(r, 60)); const ok = !!g.state.flags.billiardSolved, label = typeof it.label === 'function' ? it.label() : it.label; await new Promise((r) => setTimeout(r, 700)); g.ui.closeModal(); return { ok, label, clue: g.state.clues?.includes?.('mem.billiard.scoreboard') ?? null, at: [it.focus.x, it.focus.y, -it.focus.z].map((v) => +v.toFixed(2)) }; }, cells);
+  console.log(c, 'gezien', seen.map((s) => `${s.col}→${s.cell}`).join(' '), '| vakken', cells.join(), '| paneel', done.ok ? 'opgelost' : 'afgewezen', JSON.stringify(done)); if (T === NEW && !(right && done.ok)) bad++;
+}
+await b.close(); process.exit(bad ? 1 : 0);

@@ -86,7 +86,7 @@ export function buildInteriorGreenery(w:World,c:Ctx) {
         chosen={room:room.id,x,z,y,family:brief.family,variant:index%3,scale,style:brief.style,hang:brief.hang?floor+2.85:undefined,reason:brief.reason,chunk:`green.${room.id}`};break;
       }if(chosen)break;
     }
-    if(STUDY.billiard&&room.id==='billiard')continue; // VIS-07, review build only: that room sets its own
+    if(STUDY.billiard&&(room.id==='billiard'||(STUDY.billiard.upstairs&&room.id==='frontGalleryExt')))continue; // VIS-07, review build only: that room sets its own
     if(!chosen){missing.push(room.id);continue;}
     const place=(p:GreenPlacement)=>{
       const previous=c.chunk;c.chunk=p.chunk;

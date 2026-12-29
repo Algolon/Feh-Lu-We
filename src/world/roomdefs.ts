@@ -41,7 +41,7 @@ export const ROOMS: RoomDef[] = [
   R('hall', 'Hal', 'g', 85, 95, 84, 98, G0, U1),
   R('lobby', 'Achterhal', 'g', 85, 92, 98, 104, G0, G1),
   R('guestWC', 'WC', 'g', 85, 88, 104, 107, G0, G1),
-  R('billiard', 'Biljartkamer', 'g', 85, 95, 104, 109.6, G0, G1),
+  R('billiard', 'Tuinkamer', 'g', 85, 95, 104, 109.6, G0, G1),
   R('living', 'Woonkamer', 'g', 72.4, 85, 80.4, 94, G0, G1),
   R('library', 'Bibliotheek', 'g', 72.4, 85, 94, 109.6, G0, U1),
   R('dining', 'Eetkamer', 'g', 95, 107.6, 80.4, 92, G0, G1),

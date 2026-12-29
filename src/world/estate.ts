@@ -202,7 +202,8 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
       if (!it) continue;
       it.hit[0].updateWorldMatrix(true, false);
       const v = it.hit[0].getWorldPosition(new THREE.Vector3());
-      w.exteriorDoors.push({ door: p.door, x: v.x, y: v.y, z: -v.z, r: 0.9, seeThrough: p.seeThrough });
+      const F = p.door === 'door.billiardOut' ? STUDY.billiard?.facade : null; // VIS-07B, review build only: two leaves
+      w.exteriorDoors.push({ door: p.door, x: F ? F.door.at : v.x, y: v.y, z: -v.z, r: F ? F.door.w / 2 + 0.1 : 0.9, seeThrough: p.seeThrough });
     } else if (p.kind === 'glass') {
       // a glass room shows the outdoors: its doors from the house count as exterior openings
       const glassRoom = p.a === 'out' ? p.b : p.a;
@@ -240,6 +241,7 @@ export function buildEstate(g: GameApi): { world: World; extras: SceneExtras } {
   installLightField(w, () => (g.state.open['door.front'] ? 1 : 0));
   if (COMPACT.house) compactWorld(w); // VIS-03G: off in the game itself until the owner says so
   LATER.start?.(w, g); // VIS-02J: rooms that come from a file
+  STUDY.billiard?.facade?.afar?.(w); // VIS-07B, review build only
   return { world: w, extras: { env, isIndoor, surfaceAt, rooms: R } };
 }
 

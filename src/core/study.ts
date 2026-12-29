@@ -31,6 +31,15 @@ export interface HallStudy {
 export interface BilliardStudy {
   room: (w: World, g: GameApi, c: Ctx) => void; /** in place of the standing lamp; same switch */ lamp: (w: World, c: Ctx) => LampModel; /** it hangs over the table: no pool of light on the floor, and less of it */ over: boolean;
   /** in place of the table upstairs */ gallery: (c: Ctx) => void;
+  /** VIS-07B: another garden front for that room: its door on the axis of the house, larger windows. Null = the front as it is. */ facade?: FacadeStudy | null;
+  /** VIS-07B: everything that belongs to the table hangs beside the table: panel, sketches, lamp and switch. */ upstairs?: { panel: [x: number, y: number, z: number, yaw: number]; sketches: [x: number, y: number, z: number, yaw: number]; build: (w: World, g: GameApi, c: Ctx) => void } | null;
+}
+export interface FacadeStudy {
+  /** The garden door keeps its id and its saved state. `h`: top of the opening, with the light over it. */ door: { at: number; w: number; h: number };
+  /** In place of the one window. Heights from the foot of the wall. */ windows: { at: number; w: number; sill: number; h: number }[];
+  /** Light versions of the rooms that show through it, once the house stands. */ afar?: (w: World) => void;
+  /** Does the opening cut the plinth? */ low: boolean;
+  /** Joinery, glass, reveals and stone round the openings, and the door; `inner`: the batches of the rooms. */ build: (w: World, g: GameApi, c: Ctx, inner: Ctx) => void;
 }
 export const STUDY: {
   /** VIS-07 */ billiard: BilliardStudy | null;

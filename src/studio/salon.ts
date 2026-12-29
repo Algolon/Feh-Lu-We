@@ -5,16 +5,19 @@
 // The room is an L: 6.84 m from the washroom wall to the east wall, a corner in the west with a window of its own. East of x 91.92 the back stair takes 0.8 m
 // off the south side: the bay there is 4.69 m deep. That, and not the 5.5 m of the rest, decides which table can be played on.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BilliardStudy } from '../core/study';
-import type { World } from '../interactions/world';
+import type { GameApi, World } from '../interactions/world';
+import { makeAction, makeLamp } from '../interactions/props';
 import type { Ctx } from '../world/arch';
 import { artMats, softBox } from '../world/artkit';
 import type { LampModel } from '../world/furniture';
 import { getKit, planMatrix, v3 } from '../world/kit';
-import { BILLIARD_GALLERY_R02, GF, UF } from '../world/layout';
+import { BILLIARD_GALLERY_R02, GF, UCEIL, UF } from '../world/layout';
 import { light, type Run } from './back';
 import { BALL, BED, HOUSE_SIZE, SEVEN, ball, ballShade, cue, tableParts, type TableSpec } from './billiard';
 import * as B from './botany';
+import { FRONT, front, glassArea, type FrontId } from './facade';
 import type { Fabric } from './fabric';
 import * as F from './families';
 import { flagMat, lay as put_ } from './hall';
@@ -22,11 +25,11 @@ import * as P_ from './hallParts';
 import { named, rugParts } from './hallRoom';
 import * as H from './heerdParts';
 import { EIK } from './heerdPlusParts';
-import { stuffedCushion, type Piece } from './sculpt';
+import { cord, patch, stuffedCushion, type Piece } from './sculpt';
 import { soft } from './soft';
 import * as V from './veluwe';
 
-export type SalonId = 'A' | 'B' | 'C';
+export type SalonId = 'A' | 'B' | 'C' | FrontId;
 /** Inner faces of the room; the washroom takes the corner x < 88, z < 107. */
 export const ROOM = { w: 85.08, wc: 88.08, e: 94.92, s: 104.08, wcN: 107.08, n: 109.572, /** the back stair: its corner and its face */ jx: 91.92, js: 104.885 } as const;
 /** Where the table stands, centre and long side ('z' = towards the garden). */
@@ -35,7 +38,8 @@ const e = 1.4e-3, CH = 'mBil', U = 3.112, /* the boards of the old ceiling hang 
 const K = { moss: '#6f7a5e', laken: '#3c6847', dark: '#6d4c34', oak: EIK.piece, linen: '#cbbf9f', chalk: '#e6dcc4', sage: '#9aa088', stone: '#dccfb2', leather: '#6b4630' } as const;
 const T = (g: THREE.BufferGeometry, col: string, s = 1, d: 0 | 1 | 2 = 0) => F.timber(g, F.shadeOf(col, s), d), PT = (g: THREE.BufferGeometry, col: string, s = 1) => F.paint(g, F.shadeOf(col, s));
 /** Nothing glazed in this room: the pots, balls and shades take the paint and the metal that are here already. One more glazed batch and the hall can no longer draw its own in one go (five calls more from the front door). */
-const lay: typeof put_ = (c, P, m, chunk, cloth, shadow) => { const G = F.glazed(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)), '#fff').mat, pot = (P as { called?: string }).called === 'pot', shiny = /^(bal|biljartlamp)$/.test((P as { called?: string }).called ?? ''); put_(c, Object.assign(P.map((p) => (p.mat === G || pot ? { ...p, mat: shiny ? artMats().brass : getKit().M.paint } : p)), { called: (P as { called?: string }).called }) as Piece[], m, chunk, cloth, shadow); };
+let noMetal = false; // VIS-07B: the few nails of the sofa are painted and the stalks of three plants take the wood, or each costs a draw call of its own
+const lay: typeof put_ = (c, P, m, chunk, cloth, shadow) => { const G = F.glazed(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3)), '#fff').mat, pot = (P as { called?: string }).called === 'pot', shiny = /^(bal|biljartlamp)$/.test((P as { called?: string }).called ?? ''); put_(c, Object.assign(P.map((p) => (noMetal && p.mat === getKit().M.bark ? { ...p, mat: artMats().timber } : p)).map((p) => (p.mat === G || pot || (noMetal && p.mat === artMats().brass) ? { ...p, mat: shiny ? artMats().brass : getKit().M.paint } : p)), { called: (P as { called?: string }).called }) as Piece[], m, chunk, cloth, shadow); };
 const at = (c: Ctx, P: Piece[], x: number, y: number, z: number, yaw = 0, cloth: Fabric = 'wool') => lay(c, P, planMatrix(x, y, z, yaw), CH, cloth);
 const box = (c: Ctx, x: number, z: number, w: number, d: number, h: number, y = GF) => c.col.addBox(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y, y + h);
 
@@ -98,34 +102,34 @@ function ground(c: Ctx, w: World, list: [x: number, z: number, w: number, d: num
 // ------------------------------------------------------------------------------------------------ the table and what goes with it
 /** Balls as the game has them: a grid of three by three, the window at the top. `up`: which way that is on the plan. */
 const BALLS: [r: number, c: number, col: string][] = [[0, 0, '#b2332b'], [1, 2, '#d9ae35'], [2, 2, '#2f4f9a'], [2, 1, '#efe8d6']];
-export function setTable(c: Ctx, o: { x: number; z: number; along: 'x' | 'z'; w: number; L: number }, y: number, spec: Omit<TableSpec, 'w' | 'L'>, chunk = CH) {
+export function setTable(c: Ctx, o: { x: number; z: number; along: 'x' | 'z'; w: number; L: number }, y: number, spec: Omit<TableSpec, 'w' | 'L'>, chunk = CH, /** the window is on the other side: whoever stands with it before him sees the same nine places */ turn = false) {
   const yaw = o.along === 'x' ? Math.PI / 2 : 0, put = (P: Piece[], x: number, h: number, z: number, a = 0, f: Fabric = 'wool') => lay(c, P, planMatrix(x, h, z, a), chunk, f);
   put(named('biljarttafel', tableParts({ ...spec, w: o.w, L: o.L })), o.x, y, o.z, yaw); const sx = o.along === 'x' ? o.L : o.w, sz = o.along === 'x' ? o.w : o.L; c.col.addBox(o.x - sx / 2, o.x + sx / 2, o.z - sz / 2, o.z + sz / 2, y, y + 0.95);
-  const bx = (sx - 0.34) / 3, bz = (sz - 0.34) / 3; for (const [r, k, col] of BALLS) { const x = o.x + (k - 1) * bx, z = o.z + (1 - r) * bz; put(named('bal', [ballShade(spec.cloth)]), x, y + BED, z); put(named('bal', ball(col, spec.level)), x, y + BED + 0.0004, z); } void BALL;
+  const bx = (sx - 0.34) / 3, bz = (sz - 0.34) / 3; for (const [r, k, col] of BALLS) { const s = turn ? -1 : 1, x = o.x + s * (k - 1) * bx, z = o.z + s * (1 - r) * bz; put(named('bal', [ballShade(spec.cloth)]), x, y + BED, z); put(named('bal', ball(col, spec.level)), x, y + BED + 0.0004, z); } void BALL;
   // laid down where no ball is, on the side away from the door
-  { const lx = o.along === 'x'; lay(c, named('keu', cue(spec.level).map((p) => ({ ...p, g: F.at(F.at(p.g, 0, -0.72, 0), 0, 0, 0, Math.PI / 2) }))), planMatrix(o.x + (lx ? 0.55 : 0.12), y + BED + 0.0145, o.z + (lx ? 0.42 : 0.24), lx ? Math.PI / 2 + 0.1 : 0.09), chunk); }
+  { const lx = o.along === 'x', s = turn ? -1 : 1; lay(c, named('keu', cue(spec.level).map((p) => ({ ...p, g: F.at(F.at(p.g, 0, -0.72, 0), 0, 0, 0, Math.PI / 2) }))), planMatrix(o.x + s * (lx ? 0.55 : 0.12), y + BED + 0.0145, o.z + s * (lx ? 0.42 : 0.24), lx ? Math.PI / 2 + 0.1 : 0.09), chunk); }
 }
 /** Three shades of green glass on a brass bar, hung low enough to leave the eyes of the players in the dark. Same switch as the standing lamp. */
-function barLamp(w: World, c: Ctx, o: { x: number; z: number; along: 'x' | 'z'; L: number }): LampModel {
-  const half = o.L * 0.27, y = GF + 1.72, top = U - 0.02, m = planMatrix(o.x, 0, o.z, o.along === 'x' ? 0 : Math.PI / 2), P: Piece[] = [F.brass(F.at(F.turned([[0.011, -half - 0.16, 1], [0.011, half + 0.16, 1]], e).rotateZ(Math.PI / 2), 0, y + 0.26, 0), BR)];
+function barLamp(w: World, c: Ctx, o: { x: number; z: number; along: 'x' | 'z'; L: number }, y = GF + 1.72, top = U - 0.02, chunk = CH): LampModel {
+  const half = o.L * 0.27, m = planMatrix(o.x, 0, o.z, o.along === 'x' ? 0 : Math.PI / 2), P: Piece[] = [F.brass(F.at(F.turned([[0.011, -half - 0.16, 1], [0.011, half + 0.16, 1]], e).rotateZ(Math.PI / 2), 0, y + 0.26, 0), BR)];
   for (const s of [-1, 1]) { P.push(F.brass(F.at(F.turned([[0.007, y + 0.26, 1], [0.007, top, 1]], e), s * half * 0.62, 0, 0), BR), F.brass(F.at(F.turned([[0.008, 0, 1], [0.045, 0.012], [0.05, 0.03, 1], [0, 0.03, 1]], e), s * half * 0.62, top - 0.03, 0), BR), F.brass(F.at(new THREE.SphereGeometry(0.02, 10, 8), s * (half + 0.17), y + 0.26, 0), BR)); }
   const bowls: THREE.BufferGeometry[] = []; for (const k of [-1, 0, 1]) { const x = k * half, r = 0.19, out: F.Pt[] = [[r, 0, 1], [r * 1.01, 0.006], [r * 0.96, 0.03], [r * 0.72, 0.105], [r * 0.4, 0.15], [0.045, 0.165, 1], [0.045, 0.2, 1]], inn: F.Pt[] = [[0.02, 0.15, 1], [r * 0.4, 0.14], [r * 0.7, 0.098], [r * 0.94, 0.028], [r * 0.985, 0.002, 1]];
-    P.push(F.glazed(F.at(F.turned(out, e), x, y, 0), '#3f5a40'), F.brass(F.at(F.turned([[0.047, 0, 1], [0.05, 0.02], [0.03, 0.05], [0.012, 0.07, 1]], e), x, y + 0.195, 0), BR)); bowls.push(F.at(F.turned(inn, e), x, y, 0)); }
-  lay(c, named('biljartlamp', P), m, CH);
+    P.push((chunk === CH ? F.glazed : F.paint)(F.at(F.turned(out, e), x, y, 0), '#3f5a40'), F.brass(F.at(F.turned([[0.047, 0, 1], [0.05, 0.02], [0.03, 0.05], [0.012, 0.07, 1]], e), x, y + 0.195, 0), BR)); bowls.push(F.at(F.turned(inn, e), x, y, 0)); }
+  lay(c, named('biljartlamp', P), m, chunk);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(bowls.flatMap((b) => Array.from(b.toNonIndexed().attributes.position.array)), 3)); g.applyMatrix4(m); g.translate(-o.x, -y, o.z);
   const mat = w.material(new THREE.MeshBasicMaterial({ color: '#ffd27a', side: THREE.DoubleSide })), obj = new THREE.Group(); obj.add(new THREE.Mesh(g, mat)); obj.position.set(o.x, y, -o.z); w.scene.add(obj); return { obj, glow: [mat], light: v3(o.x, y - 0.08, o.z) };
 }
 /** A standing lamp with a linen shade, for the direction without a table. */
-function standing(w: World, c: Ctx, x: number, z: number): LampModel {
-  at(c, named('staande lamp', [F.brass(F.turned([[0, 0, 1], [0.13, 0, 1], [0.133, 0.008], [0.125, 0.018], [0.03, 0.03], [0.015, 0.05], [0.012, 1.42, 1], [0, 1.425, 1]], e), BR)]), x, GF, z); box(c, x, z, 0.24, 0.24, 1.6);
+function standing(w: World, c: Ctx, x: number, z: number, make: (g: THREE.BufferGeometry, col: string) => Piece = F.brass, col: string = BR): LampModel {
+  at(c, named('staande lamp', [make(F.turned([[0, 0, 1], [0.13, 0, 1], [0.133, 0.008], [0.125, 0.018], [0.03, 0.03], [0.015, 0.05], [0.012, 1.42, 1], [0, 1.425, 1]], e), col)]), x, GF, z); box(c, x, z, 0.24, 0.24, 1.6);
   const mat = w.material(new THREE.MeshBasicMaterial({ color: '#ffd27a', side: THREE.DoubleSide })), obj = new THREE.Group(); obj.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.21, 0.24, 20, 1, true).translate(0, 1.5, 0), mat)); obj.position.set(x, GF, -z); w.scene.add(obj); return { obj, glow: [mat], light: v3(x, GF + 1.45, z) };
 }
 /** Six cues upright in an oak rack, a shelf for the balls under a rail of brass. Back to the wall. */
-function rack(c: Ctx, dir: P_.Dir, face: number, a: number, wood: string) {
+function rack(c: Ctx, dir: P_.Dir, face: number, a: number, wood: string, floor = GF, chunk = CH) {
   const w = 0.86, P: Piece[] = [T(F.at(new THREE.BoxGeometry(w, 1.5, 0.014), 0, 0.98, -0.008), wood, 0.86, 1), T(F.at(softBox(w + 0.05, 0.05, 0.13, 0.006, 1), 0, 0.25, -0.066), wood), T(F.at(softBox(w + 0.02, 0.07, 0.05, 0.006, 1), 0, 1.5, -0.03), wood, 0.96), T(F.run([[0, 1.72, 1], [0.03, 1.72, 1], [0.036, 1.735], [0.075, 1.765], [0.08, 1.785, 1], [0, 1.79, 1]], w + 0.05, e, 1), wood, 1.05)];
   for (const s of [-1, 1]) P.push(T(F.at(softBox(0.045, 1.5, 0.03, 0.004, 1), s * (w / 2 - 0.02), 0.98, -0.02), wood, 1, 1));
   for (let i = 0; i < 6; i++) { if (i === 4) continue; for (const p of cue('B', i % 2 ? '#4a2c1c' : '#2f2621')) P.push({ ...p, g: F.at(p.g, -0.3 + i * 0.12, 0.277, -0.07, -0.02) }); } for (let i = 0; i < 6; i++) P.push(F.brass(F.at(new THREE.TorusGeometry(0.014, 0.003, 4, 10, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI), -0.3 + i * 0.12, 1.5, -0.056), BR));
-  const ns = dir === 'n' || dir === 's'; lay(c, named('keuenrek', P), wallAt(ns ? a : face, GF, ns ? face : a, dir), CH);
+  const ns = dir === 'n' || dir === 's'; lay(c, named('keuenrek', P), wallAt(ns ? a : face, floor, ns ? face : a, dir), chunk);
 }
 /** A long bench with a leather pad, for those who wait their turn. */
 function pad(c: Ctx, x: number, z: number, w: number, yaw: number, col: string = K.leather) { const P: Piece[] = [...H.bench(w, 0.42, 0.4, EIK.piece)]; at(c, named('bank', P), x, GF, z, yaw); const n = 2; for (let i = 0; i < n; i++) at(c, named('kussen', [F.cloth(stuffedCushion({ w: w / n - 0.02, h: 0.07, d: 0.42, n: 11, fill: 1.15, seat: true }).g, col)]), x + Math.cos(yaw) * (i - 0.5) * w / n, GF + 0.4, z - Math.sin(yaw) * (i - 0.5) * w / n * -1, yaw, 'leather'); const t = Math.abs(Math.sin(yaw)) > 0.5; box(c, x, z, t ? 0.44 : w, t ? w : 0.44, 0.46); }
@@ -186,8 +190,54 @@ function roomC(w: World, c: Ctx) {
   ground(c, w, [[92.875, 107.23, 0.95, 1.9, 0.46, 0.5], [85.86, 108.72, 0.66, 0.66, 0.45, 0.25], [86.6, 107.68, 0.66, 0.62, 0.45, 0.25], [88.38, 105.6, 0.36, 1.5, 0.4, 0.2], [88.52, 109.18, 0.28, 0.28, 0.5, 0.16], [90.42, 109.22, 0.24, 0.24, 0.5, 0.14]]); light(w, 88.6, 2.4, 107.6, 2.4, 6);
 }
 
+// ================================================================================================ P and Q: the garden room with another front (VIS-07B)
+// Not a second conservatory: no trellis, no potting table, three plants. A room to sit in that looks out: linen, cane, pale stone, and the purple of the heath as its own colour.
+const HEATH = '#7d6577', CANE = '#b3905c', LIME = '#f4f0e6';
+/** An armchair of bent cane: a low woven tub, open stakes above it, a linen cushion. Its back is at local +z, as the sofa's. */
+function cane(cushion: string): Piece[] {
+  const P: Piece[] = [], N = 26, A0 = 1.98, bar = (g: THREE.BufferGeometry, k = 1) => P.push(T(g, CANE, k, 1)), at3 = (a: number, r: number, y: number) => new THREE.Vector3(Math.sin(a) * r * 1.06, y, Math.cos(a) * r), rim = (a: number) => 0.66 + 0.2 * (0.5 + 0.5 * Math.cos(a * 1.35)), line = (r: number, y: (a: number) => number, n = 18) => Array.from({ length: n + 1 }, (_, i) => { const a = -A0 + 2 * A0 * i / n; return at3(a, r, y(a)); });
+  bar(cord(line(0.375, rim), 0.017, false, 6, 26), 1.06); bar(cord(line(0.355, (a) => rim(a) - 0.13), 0.008, false, 5, 22), 0.94); bar(cord(Array.from({ length: 16 }, (_, i) => at3(i * Math.PI / 8, 0.315, 0.05)), 0.016, true, 6, 22), 0.9);
+  P.push(F.cloth(patch((u, v, o) => { const a = (u - 0.5) * 2 * Math.PI, y = 0.06 + v * 0.31; o.copy(at3(a, 0.31 + 0.025 * v, y)); }, 22, 2, { closeU: true, dir: [0, 0, 1] }), F.shadeOf(CANE, 0.86)));
+  for (let i = 0; i <= N; i++) { const a = -A0 + 2 * A0 * i / N, p = at3(a, 0.335, 0.36), q = at3(a, 0.372, rim(a)); const g = new THREE.CylinderGeometry(0.0055, 0.0065, p.distanceTo(q), 4, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize())); const m = p.clone().add(q).multiplyScalar(0.5); g.translate(m.x, m.y, m.z); bar(g, i % 2 ? 0.9 : 1); }
+  P.push(F.cloth(stuffedCushion({ w: 0.56, h: 0.12, d: 0.54, n: 11, fill: 1.1, seat: true }).g.translate(0, 0.35, -0.02), '#d9cfb6'), F.cloth(stuffedCushion({ w: 0.4, h: 0.12, d: 0.36, n: 9, fill: 1.2 }).g.rotateX(-1.18).translate(0, 0.62, 0.2), cushion)); return P;
+}
+const chair = (c: Ctx, x: number, z: number, yaw: number, cushion: string) => { at(c, named('rotanstoel', cane(cushion)), x, GF + 0.014, z, yaw, 'linen'); box(c, x, z, 0.72, 0.72, 0.8); };
+/** Linen on a brass rail: pushed aside, so that the daylight has the whole window. */
+function drapes(c: Ctx, at_: number, wd: number, top: number, w: number, seed: number) { const len = wd + 2 * w + 0.1, y = top + 0.13; lay(c, named('gordijnroede', F.railParts(len, y - GF, -0.1, 3e-3, []).map((p) => F.timber(p.g, '#b59a6d', 0))), wallAt(at_, GF, ROOM.n, 's'), CH); for (const s of [-1, 1] as const) lay(c, named('gordijn', F.curtainParts({ w: w * 1.2, h: y - GF - 0.03, e: 2e-3, color: '#e3d8bf', side: s, seed: seed + s, folds: 5, loose: true })), wallAt(at_ + s * (wd / 2 + w * 0.62 + 0.03), GF, ROOM.n - 0.09, 's'), CH, 'linen'); }
+function roomT(w: World, g: GameApi, c: Ctx, id: FrontId) {
+  const S = FRONT[id], wide = id === 'Q', D = S.door, holes = [...S.windows.map((q) => ({ a: q.at - q.w / 2 - 0.09, b: q.at + q.w / 2 + 0.09, lo: q.sill as number, hi: q.sill + q.h + 0.09 })), { a: D.at - D.w / 2 - 0.09, b: D.at + D.w / 2 + 0.09, lo: 0, hi: D.h + 0.09 }].sort((p, q) => p.a - q.a);
+  flags(c, FLOOR, '#fff3da'); const N = ROOM.n, piers: Run[] = []; let x = ROOM.w as number; for (const h of holes) { piers.push(['s', N, x, h.a]); x = h.b; } piers.push(['s', N, x, ROOM.e]);
+  const REST: Run[] = [POST, JOG, SOUTH_E, EAST, SOUTH_W, WC_E, WC_N, WEST]; lime(c, [...REST, ...piers], GF, U, LIME); lime(c, [['n', ROOM.s, 88.5, 91.5]], 2.75, U, LIME); for (const h of holes) { lime(c, [['s', N, h.a, h.b]], h.hi, U, LIME); if (h.lo > GF + 0.05) lime(c, [['s', N, h.a, h.b]], GF, h.lo - 0.03, LIME); }
+  panels(c, REST, 0.82, '#dcd8c8', false, 0.74); panels(c, wide ? piers : [...piers.slice(0, 1), ...piers], 0.82, '#dcd8c8', false, 0.74); if (!wide) for (const q of S.windows) along2(['s', N, q.at - q.w / 2 - 0.09, q.at + q.w / 2 + 0.09], GF, (l) => P_.dado(l, q.sill - GF - 0.05, (k) => (g) => PT(g, '#dcd8c8', k), { wide: 0.74, cap: false }), c); sky(c, '#f6f3ea', '#f0ebdd'); cornice(c, TOP, LIME);
+  // the seat: everybody looks out, nobody sits in the way from the glass door to the garden (90 ± 0.95)
+  const sx = 93.35, sz = 105.5; at(c, named('kleed', rugParts(2.35, 2.9, '#cfc3a6', HEATH)), 93.2, GF + 0.016, 107.05); at(c, named('bank', soft('sofa', '#d6cbb0', { ochre: HEATH, heather: '#a893a0', linen: '#e4dac2', throw: '#a99b88', throwBand: HEATH })), sx, GF + 0.016, sz, 0, 'linen'); box(c, sx, sz - 0.05, 2.7, 0.9, 0.8);
+  chair(c, 94.2, 107.75, Math.PI * (wide ? 0.36 : 0.4), HEATH); chair(c, 91.95, 107.3, -Math.PI * 0.3, '#a893a0'); at(c, named('lage tafel', F.tableParts({ w: 1.0, d: 0.58, h: 0.4, e, wood: '#9a7a4e', shelf: true })), 93.15, GF + 0.016, 106.88); box(c, 93.15, 106.88, 1.0, 0.58, 0.43); at(c, named('boek', F.openBook(e, '#5d6550')), 93.35, GF + 0.418, 106.85, 0.3); at(c, named('heide', [...F.ceramic('gourd', '#b9ab95', e, 0.62), ...B.heather(9, 0.3, 4)]), 92.86, GF + 0.418, 106.93);
+  // breakfast by the west window, big enough for two
+  const tx = 86.95, tz = 108.35; at(c, named('ontbijttafel', F.pedestalParts({ r: 0.44, h: 0.74, e, wood: '#9a7a4e' })), tx, GF + 0.012, tz); box(c, tx, tz, 0.72, 0.72, 0.76); at(c, named('kop', F.ceramic('mug', '#c9bda6', e, 1)), tx - 0.2, GF + 0.752, tz - 0.1, 0.8); at(c, named('kop', F.ceramic('mug', '#a893a0', e, 1)), tx + 0.18, GF + 0.752, tz + 0.12, 2.1); at(c, named('kan', F.ceramic('jar', '#d8ccb2', e, 0.7)), tx, GF + 0.752, tz + 0.05); chair(c, 86.0, 107.95, -Math.PI * 0.42, '#d9cfb6'); chair(c, 87.75, 107.75, Math.PI * 0.2, HEATH);
+  pots(c, 94.42, 109.05, 0.42, 0.25, '#cbbfa5', B.linden(1.5, 14)); pots(c, 88.56, 104.55, 0.36, 0.22, '#cbbfa5', B.aspidistra(1.05, 3)); pots(c, 85.5, 109.12, 0.36, 0.22, '#b9ab95', B.fern(0.95, 5));
+  for (const [i, x] of [92.45, 93.35, 94.25].entries()) herb(c, 'n', ROOM.js, x, 1.72, 0.6, 0.8, i % 3, '#b59a6d'); herb(c, 'e', ROOM.wc, 105.6, 1.72, 0.9, 0.66, 1, '#b59a6d');
+  for (const [i, q] of S.windows.entries()) drapes(c, q.at, q.w, q.sill + q.h, wide ? 0.27 : 0.32, 3 + i * 4);
+  ground(c, w, [[sx, sz - 0.05, 2.5, 0.7, 0.36, 0.3], [94.2, 107.75, 0.5, 0.5, 0.36, 0.2], [91.95, 107.3, 0.5, 0.5, 0.36, 0.2], [93.15, 106.88, 0.85, 0.44, 0.28, 0.2], [tx, tz, 0.4, 0.4, 0.3, 0.3], [86.0, 107.95, 0.5, 0.5, 0.36, 0.2], [87.75, 107.75, 0.5, 0.5, 0.36, 0.2], [94.42, 109.05, 0.34, 0.34, 0.46, 0.18], [88.56, 104.55, 0.28, 0.28, 0.46, 0.16], [85.5, 109.12, 0.28, 0.28, 0.46, 0.16]]);
+  // stand-in for the daylight of the larger openings until the real light is worked out: strength after the area of glass, pale as a sky in the north, gone in the evening
+  { const k = glassArea(id) / glassArea('Q'); for (const [i, x] of [88.6, 92.6].entries()) w.lamps.push({ id: `fixed.v7b.${i}`, pos: v3(x, 1.75, 108.5), color: 0xe9eef2, intensity: 2.1 * k, distance: 7.5, on: () => ((g as unknown as { dusk?: number }).dusk ?? 0) < 0.6 }); 
+    w.lamps.push({ id: 'fixed.v7b.lamp', pos: v3(88.4, 1.5, 107.6), color: 0xffc77a, intensity: 1.7, distance: 6.5, on: () => ((g as unknown as { dusk?: number }).dusk ?? 0) >= 0.6 && !!g.state.lit['lamp.billiard'] }); } // what the standing lamp gives back from walls and ceiling
+}
+/** The table upstairs, VIS-07B: a regular ten-foot table (bed 1.42 × 2.84 m) on the line of the window, everything that belongs to it on the west wall. */
+export const TEN = { w: 1.72, L: 3.14, x: 90, z: 80.55, wall: 86.622 } as const;
+const UPSTAIRS: NonNullable<BilliardStudy['upstairs']> = {
+  panel: [TEN.wall + 0.04, UF + 1.05, 78.8, Math.PI / 2], sketches: [TEN.wall + 0.03, UF + 1.22, 79.82, Math.PI / 2],
+  build(w: World, g: GameApi, c: Ctx) {
+    setTable(c, { x: TEN.x, z: TEN.z, along: 'z', w: TEN.w, L: TEN.L }, UF, { level: 'B', wood: '#6b452c', cloth: K.laken }, 'mHall', true); rack(c, 'e', TEN.wall, 77.7, K.oak, UF, 'mHall');
+    const L = barLamp(w, c, { x: TEN.x, z: TEN.z, along: 'z', L: TEN.L }, UF + 1.86, UCEIL - 0.02, 'mHall'); makeLamp(w, g, { id: 'lamp.billiardGallery', ...L, name: 'biljartlamp', defaultOn: true, intensity: 7, distance: 7.5, hit: [0.5, 0.45, 2.1], hitOffset: [0, 0.1, 0] });
+    // the switch by the panel, for who does not want to reach over the table
+    const s = new THREE.Group(); s.add(new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.042, 0.046, 0.014, 18).rotateX(Math.PI / 2), new THREE.BoxGeometry(0.014, 0.042, 0.02).translate(0, 0, 0.012)])!, artMats().brass)); s.position.copy(v3(TEN.wall + 0.012, UF + 1.12, 78.29)); s.rotation.y = Math.PI / 2; w.scene.add(s);
+    const on = () => g.state.lit['lamp.billiardGallery'] ?? true; makeAction(w, { id: 'switch.billiardGallery', obj: s, hit: [0.2, 0.22, 0.14], label: () => (on() ? 'Uitdoen: biljartlamp' : 'Aandoen: biljartlamp'), run: () => { g.state.lit['lamp.billiardGallery'] = !on(); g.sfx('switch'); g.changed(); } });
+  },
+};
+
 export function salon(id: SalonId): BilliardStudy {
   const G = BILLIARD_GALLERY_R02;
+  if (id === 'P' || id === 'Q') return { over: false, room: (w, g, c) => { noMetal = true; roomT(w, g, c, id); noMetal = false; }, lamp: (w, c) => standing(w, c, 94.7, 106.42, F.timber, '#8a6a42'), gallery() {}, facade: front(id), upstairs: UPSTAIRS };
   return {
     over: id !== 'A', room(w, _g, c) { ({ A: roomA, B: roomB, C: roomC })[id](w, c); },
     lamp: (w, c) => (id === 'A' ? standing(w, c, 94.66, 106.32) : barLamp(w, c, PLACE[id])),
