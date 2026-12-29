@@ -221,7 +221,7 @@ De hoofdemotie per kamer komt van de eigenaar. De andere velden zijn een voorste
 
 | Terugkerend onderdeel | Waar wel | Waar niet |
 |---|---|---|
-| Zichtbare eiken balken | Vestibule, hoofdhal, woonkamer, één op de overloop | Achterhal (gekalkt), slaapkamers, serre, biljartkamer |
+| Zichtbare eiken balken | Vestibule, hoofdhal, woonkamer, één op de overloop | Achterhal (gekalkt), slaapkamers, serre |
 | Betimmering in kleur | Dennengroen in de hal, salie in de achterhal, linnen op de overloop | Een derde kamer in dennengroen |
 | Groot kleed | Hoofdhal en woonkamer | Achterhal, keuken, kelder |
 | Leesplek | Woonkamer, overloop, bibliotheek | Elke andere kamer |
@@ -382,21 +382,32 @@ De hoofdemotie per kamer komt van de eigenaar. De andere velden zijn een voorste
 | Verhouding tot de buren | Klimaatsprong na de donkere dienstgang |
 | Vermijden | Tropisch decor overal; planten voor de vier tekens in het bad |
 
-### Biljartkamer: ontspanning en karakter
+### Tuinkamer: buiten zitten, maar dan binnen
 
-**Gecorrigeerd op 28 december.** De biljarttafel staat sinds BIL-R01 boven, op de voorgalerij (Biljartgalerij), met de ballen. In deze kamer staan nu een keurek, het paneel met de voorbeelden, een stoel en een lamp.
+**Besluit van de eigenaar, 28 december (VIS-07B).** Deze kamer beneden heette biljartkamer; die naam is achterhaald. De biljarttafel staat boven en blijft daar. De interne naam `billiard` blijft, vanwege opgeslagen spellen.
 
 | Veld | Paspoort |
 |---|---|
-| Stand | Nog productie |
-| Architectonische identiteit | Lage tuinkamer achter de glazen deur; vlak plafond |
+| Stand | Studie: gevelkeuze tussen A, A+ en A++ staat open |
+| Architectonische identiteit | Achterste kamer van het huis, geopend naar de tuin; stenen gevel, houten kozijnen |
 | Belangrijkste zichtlijn | Vanaf de voordeur, door de achterhal, recht de tuin in |
-| Dominant materiaal | Donker hout op ooghoogte, lichte vloer en zoldering |
-| Accentkleur | Biljartgroen, op de voorbeelden en één stuk stof |
-| Lichtkarakter | Tuinlicht van twee kanten; 's avonds één laag lichtpunt naast de zichtlijn |
-| Onderscheidend element | **Open:** hangt af van waar de tafel staat, zie VIS-06, hoofdstuk 7 |
-| Verhouding tot de buren | Is het decor achter het glas van de achterhal: wat hier staat, staat ook dáár in beeld |
-| Vermijden | Iets in de zichtlijn of looplijn naar buiten; groene wanden. De ballen liggen als op de tafel boven (bron G08) en blijven zo |
+| Dominant materiaal | Lichte natuursteen, linnen en rotan |
+| Accentkleur | Heidepaars, alleen in textiel |
+| Lichtkarakter | Egaal, koel noordlicht; 's avonds lage lampen bij de zithoek. Er valt geen zon naar binnen |
+| Onderscheidend element | De zithoek kijkt naar buiten; de tuindeur ligt op de as van het huis (A+ en A++) |
+| Verhouding tot de buren | Is het decor achter het glas van de achterhal |
+| Vermijden | Latwerk, oppottafel, veel planten: dat is de serre. Niets op de as |
+
+### Biljartkamer boven: ontspanning en karakter
+
+| Veld | Paspoort |
+|---|---|
+| Stand | Studie, in A+ en A++; het gewone spel heeft nog de oude opstelling |
+| Belangrijkste zichtlijn | Van de overloop over de tafel naar het raam |
+| Accentkleur | Biljartgroen |
+| Lichtkarakter | Eén lage lamp boven de tafel, verder schemer |
+| Onderscheidend element | De tafel zelf; rek, schakelaar, paneel en schetsen hangen aan één wand ernaast |
+| Vermijden | Iets binnen 1,40 m van de tafel. De ballen liggen zoals de schets zegt, met het raam bovenaan |
 
 ### Kelder: ouderdom en mysterie
 
