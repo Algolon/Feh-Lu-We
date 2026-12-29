@@ -1,4 +1,5 @@
 // Room-by-room planting composition. Preferred anchors are authored; local fitting respects existing geometry.
+import { STUDY } from '../core/study';
 import type { World } from '../interactions/world';
 import type { Ctx } from './arch';
 import { ROOMS } from './roomdefs';
@@ -85,6 +86,7 @@ export function buildInteriorGreenery(w:World,c:Ctx) {
         chosen={room:room.id,x,z,y,family:brief.family,variant:index%3,scale,style:brief.style,hang:brief.hang?floor+2.85:undefined,reason:brief.reason,chunk:`green.${room.id}`};break;
       }if(chosen)break;
     }
+    if(STUDY.billiard&&room.id==='billiard')continue; // VIS-07, review build only: that room sets its own
     if(!chosen){missing.push(room.id);continue;}
     const place=(p:GreenPlacement)=>{
       const previous=c.chunk;c.chunk=p.chunk;
